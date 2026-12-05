@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="English Check - English learning and assessment for Grades 5–12.">
+  <title>English Check | Student Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="English Check home">
+        <span class="brand-mark">E<span>C</span></span>
+        <span class="brand-name">English<span>Check</span></span>
+      </a>
+      <div class="topbar-right">
+        <span class="student-chip"><span class="status-dot"></span> Student Area</span>
+        <button class="avatar" type="button" aria-label="Student profile">S</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section class="welcome-section">
+        <div>
+          <p class="eyebrow">YOUR LEARNING SPACE</p>
+          <h1>Welcome back, <span>Student!</span> <span class="wave">✦</span></h1>
+          <p class="welcome-copy">Ready to practise, improve and do your best today?</p>
+        </div>
+        <div class="grade-pill">
+          <span class="grade-icon">✎</span>
+          <span><small>YOUR GRADE</small><strong>Grade 10</strong></span>
+        </div>
+      </section>
+
+      <section class="section-heading">
+        <div>
+          <p class="eyebrow">LEARN & PRACTISE</p>
+          <h2>Choose your subject</h2>
+        </div>
+        <span class="section-note">5 learning areas</span>
+      </section>
+
+      <section class="subject-grid" aria-label="Learning sections">
+        <a class="subject-card listening" href="#" data-section="Listening">
+          <span class="card-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 25v-2a16 16 0 0 1 32 0v2" /><rect x="6" y="23" width="9" height="15" rx="4" /><rect x="33" y="23" width="9" height="15" rx="4" /><path d="M38 37c-2 4-6 5-12 5" /></svg></span>
+          <span class="card-content"><strong>Listening</strong><small>Train your ears and understand more.</small></span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="subject-card grammar" href="#" data-section="Grammar and Vocabulary">
+          <span class="card-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 8h28v32H10z" /><path d="M17 17h14M17 24h14M17 31h8" /><path d="m29 31 3 3 6-7" /></svg></span>
+          <span class="card-content"><strong>Grammar & Vocabulary</strong><small>Build strong language skills.</small></span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="subject-card reading" href="#" data-section="Reading">
+          <span class="card-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 13c-5-5-12-5-18-3v27c7-2 13-2 18 3 5-5 11-5 18-3V10c-6-2-13-2-18 3Z" /><path d="M24 13v27M11 17c3 0 6 1 8 2M11 24c3 0 6 1 8 2M37 17c-3 0-6 1-8 2M37 24c-3 0-6 1-8 2" /></svg></span>
+          <span class="card-content"><strong>Reading</strong><small>Explore texts and find meaning.</small></span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="subject-card writing" href="#" data-section="Writing">
+          <span class="card-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="m9 34-2 8 8-2L39 16l-6-6L9 34Z" /><path d="m29 14 6 6M7 42h34" /></svg></span>
+          <span class="card-content"><strong>Writing</strong><small>Express your ideas with confidence.</small></span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="subject-card exams" href="#" data-section="Exams Models">
+          <span class="exam-badge">TEST YOURSELF</span>
+          <span class="card-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 7h22a3 3 0 0 1 3 3v31H10V10a3 3 0 0 1 3-3Z" /><path d="M18 7V4h12v3M17 18h14M17 25h14M17 32h8" /><path d="m29 32 2 2 5-6" /></svg></span>
+          <span class="card-content"><strong>Exams Models</strong><small>Take a complete exam and check your progress.</small></span>
+          <span class="exam-cta">Explore exams <span>→</span></span>
+        </a>
+      </section>
+
+      <section class="bottom-grid">
+        <a class="results-card" href="#" data-section="My Results">
+          <span class="results-icon">↗</span>
+          <span><strong>My Results</strong><small>Review your scores and teacher feedback.</small></span>
+          <span class="card-arrow">→</span>
+        </a>
+        <div class="encouragement-card">
+          <span class="sparkle">✦</span>
+          <div><strong>Small steps make big progress.</strong><small>Keep practising. Every question helps you grow.</small></div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span>© 2026 English Check</span>
+        <span>Learn · Practise · Improve</span>
+      </footer>
+    </main>
+  </div>
+  <script src="script.js"></script>
+</body>
+</html>
