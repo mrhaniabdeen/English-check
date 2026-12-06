@@ -239,6 +239,57 @@ document.addEventListener("DOMContentLoaded", () => {
     }));
   };
 
+  let previewGrade = null;
+
+  const showTeacherPreviewGrades = async () => {
+    const { data } = await supabaseClient.auth.getSession();
+    if (data.session?.user?.email?.toLowerCase() !== TEACHER_EMAIL) { window.alert("Teacher access is required."); showTeacherLogin(); return; }
+    setView(
+      '<button class="back-link" data-action="teacher-panel">← Back to Teacher Panel</button>' +
+      '<div class="teacher-panel"><p class="eyebrow">ENGLISH CHECK · TEACHER PREVIEW</p><h2 class="view-title">Preview as Student</h2>' +
+      '<p class="view-description">Choose a grade. Drafts are visible only in this teacher preview.</p><div class="type-grid">' +
+      [5,6,7,8,9,10,11,12].map(g => '<button type="button" class="type-card" data-preview-grade="' + g + '"><strong>Grade ' + g + '</strong><span> → </span></button>').join("") +
+      '</div></div>');
+  };
+
+  const showTeacherPreviewHome = (grade) => {
+    previewGrade = Number(grade);
+    setView(
+      '<div class="preview-notice"><strong>Teacher preview</strong> · Grade ' + previewGrade + ' · No student results saved</div>' +
+      '<button class="back-link" data-action="preview-grades">← Choose another grade</button>' +
+      '<h2 class="view-title">Grade ' + previewGrade + ' · Choose a subject</h2><div class="type-grid">' +
+      ["Listening","Grammar and Vocabulary","Reading","Writing","Exams Models"].map(section => '<button type="button" class="type-card" data-preview-section="' + escapeHtml(section) + '"><strong>' + escapeHtml(section) + '</strong><span> → </span></button>').join("") +
+      '</div><button class="teacher-submit" data-action="teacher-panel" type="button">Back to Teacher Panel</button>');
+  };
+
+  const showTeacherPreviewExercises = async (section) => {
+    setView('<div class="preview-notice"><strong>Teacher preview</strong> · Grade ' + previewGrade + '</div><button class="back-link" data-action="preview-home">← Back to subjects</button><h2 class="view-title">' + escapeHtml(section) + '</h2><div id="previewExerciseList">Loading...</div>');
+    const list = document.getElementById("previewExerciseList");
+    const { data, error } = await supabaseClient.from("exercises").select("id,grade,section,question_type,exercise_number,title,instructions,content,is_published").eq("grade", previewGrade).eq("section", section).order("exercise_number", { ascending: true });
+    if (!list) return;
+    if (error) { list.textContent = "Unable to load exercises. Please try again."; return; }
+    if (!data?.length) { list.textContent = "No exercises have been added in this section yet."; return; }
+    list.innerHTML = '<div class="exercise-list">' + data.map(ex => '<button type="button" class="exercise-row" data-preview-exercise="' + ex.id + '"><strong>' + escapeHtml(ex.title || ("Exercise " + ex.exercise_number)) + '</strong><span class="exercise-status">' + (ex.is_published ? "Published" : "Draft · Preview only") + '</span> →</button>').join("") + '</div>';
+  };
+
+  const showTeacherPreviewExercise = async (id) => {
+    const { data: ex, error } = await supabaseClient.from("exercises").select("id,grade,section,title,instructions,content").eq("id", id).single();
+    if (error || !ex) { window.alert("Could not load this exercise."); return; }
+    let questions = ex.content;
+    if (typeof questions === "string") { try { questions = JSON.parse(questions); } catch (_) { questions = []; } }
+    if (!Array.isArray(questions) || !questions.length) { window.alert("This exercise has no readable questions."); return; }
+    const { data: keyRow, error: keyError } = await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id", id).maybeSingle();
+    if (keyError) { window.alert("Could not load the answer key."); return; }
+    const key = keyRow?.answer_key || {};
+    setView('<div class="preview-notice"><strong>Teacher preview</strong> · Answers are checked here only; nothing is saved.</div><button class="back-link" data-action="preview-section" data-preview-section="' + escapeHtml(ex.section) + '">← Back to exercises</button><h2 class="view-title">' + escapeHtml(ex.title || "Exercise") + '</h2><p class="view-description">' + escapeHtml(ex.instructions || "Choose the correct answer.") + '</p><form id="teacherPreviewForm"><div class="listening-questions">' +
+      questions.map((q,i) => '<section class="question-card"><h3>' + (i+1) + '. ' + escapeHtml(q.text) + '</h3><div class="answer-options">' + (q.options || []).map((opt,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(opt) + '</span></label>').join("") + '</div></section>').join("") +
+      '</div><button class="teacher-submit" type="submit">Check my answers</button><div id="previewResult"></div></form>');
+    document.getElementById("teacherPreviewForm")?.addEventListener("submit", (event) => {
+      event.preventDefault(); const form = event.currentTarget; let score = 0;
+      const feedback = questions.map((q,i) => { const chosen = form.querySelector('input[name="q' + i + '"]:checked'); const correct = Number(key[String(i)]); const ok = chosen && Number(chosen.value) === correct; if (ok) score++; return '<p>' + (i+1) + '. ' + (ok ? "Correct" : "Incorrect — correct answer: " + escapeHtml(q.options?.[correct] || "Not set")) + '</p>'; }).join("");
+      document.getElementById("previewResult").innerHTML = '<h3>Your score: ' + score + ' / ' + questions.length + '</h3>' + feedback;
+    });
+  };
   const showTeacherPanel = (email) => {
     setView(`
       <button class="back-link" data-action="home">← Back to home</button>
@@ -246,11 +297,12 @@ document.addEventListener("DOMContentLoaded", () => {
         <p class="eyebrow">ENGLISH CHECK · ADMINISTRATION</p>
         <h2 class="view-title">Teacher Panel</h2>
         <p class="view-description">Signed in as <strong>${escapeHtml(email)}</strong></p>
-        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div><div class="teacher-management-actions"><button type="button" class="add-exercise-button" id="addExerciseButton">+ Add Exercise</button><button type="button" class="edit-exercise-button" id="editExerciseButton">Edit Exercise</button></div></div>
+        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div><div class="teacher-management-actions"><button type="button" class="add-exercise-button" id="addExerciseButton">+ Add Exercise</button><button type="button" class="edit-exercise-button" id="editExerciseButton">Edit Exercise</button><button type="button" class="edit-exercise-button" id="previewAsStudentButton">Preview as Student</button></div></div>
         <div id="teacherExerciseList" class="teacher-exercise-list" hidden><p>Loading exercises...</p></div>
         <button class="teacher-submit teacher-logout" id="teacherLogoutButton" type="button">Log out</button>
       </div>`);
     document.getElementById("addExerciseButton")?.addEventListener("click", () => showExerciseEditor());
+    document.getElementById("previewAsStudentButton")?.addEventListener("click", showTeacherPreviewGrades);
     const exerciseList = document.getElementById("teacherExerciseList");
     document.getElementById("editExerciseButton")?.addEventListener("click", () => {
       exerciseList.hidden = !exerciseList.hidden;
@@ -386,6 +438,12 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("teacherLoginButton")?.addEventListener("click", openTeacherArea);
 
   main.addEventListener("click", (event) => {
+    const gradeChoice = event.target.closest("[data-preview-grade]");
+    if (gradeChoice) { showTeacherPreviewHome(gradeChoice.dataset.previewGrade); return; }
+    const previewSection = event.target.closest("[data-preview-section]");
+    if (previewSection) { showTeacherPreviewExercises(previewSection.dataset.previewSection); return; }
+    const previewExercise = event.target.closest("[data-preview-exercise]");
+    if (previewExercise) { showTeacherPreviewExercise(previewExercise.dataset.previewExercise); return; }
     const card = event.target.closest("[data-section]");
     if (card) {
       event.preventDefault();
@@ -397,6 +455,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (action) {
       if (action.dataset.action === "home") showHome();
       if (action.dataset.action === "teacher-panel") showTeacherPanel(TEACHER_EMAIL);
+      if (action.dataset.action === "preview-grades") showTeacherPreviewGrades();
+      if (action.dataset.action === "preview-home") showTeacherPreviewHome(previewGrade);
+      if (action.dataset.action === "preview-section") showTeacherPreviewExercises(action.dataset.previewSection);
       if (action.dataset.action === "types") showListeningTypes();
       if (action.dataset.action === "exercises") showExercises(action.dataset.type);
       return;
