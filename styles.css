@@ -40,7 +40,7 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .card-icon { flex: 0 0 61px; width: 61px; height: 61px; display: grid; place-items: center; border-radius: 19px; }
 .card-icon svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .card-content { display: flex; flex-direction: column; gap: 6px; padding-right: 16px; }
-.card-content strong { font-size: 19px; font-weight: 900; letter-spacing: -.4px; }
+.card-content strong { font-size: 22px; font-weight: 600; letter-spacing: 0; }
 .card-content small { max-width: 270px; color: #777e99; font-size: 12px; line-height: 1.5; font-weight: 700; }
 .card-arrow { position: absolute; top: 20px; right: 21px; color: #9ba0b4; font-size: 19px; }
 .listening { background: #fff; border-color: #dce8fa; border-left: 4px solid #548ce9; }
@@ -53,7 +53,7 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .writing .card-icon { background: #ffe6cb; color: #e99a4e; }
 .exams { grid-column: 1 / -1; min-height: 175px; padding: 29px 31px; color: white; background: linear-gradient(112deg,#6559d9 0%,#8870ed 58%,#a17bea 100%); box-shadow: 0 12px 24px #7868df2b; }
 .exams .card-icon { background: #ffffff25; color: white; }
-.exams .card-content strong { font-size: 22px; }
+.exams .card-content strong { font-size: 24px; font-weight: 600; letter-spacing: 0; }
 .exams .card-content small { color: #e9e5ff; max-width: 390px; }
 .exams .card-arrow { color: #e6e0ff; }
 .exam-badge { position: absolute; top: 20px; right: 54px; padding: 6px 10px; border: 1px solid #ffffff4a; border-radius: 30px; color: #f2efff; font-size: 9px; font-weight: 900; letter-spacing: 1.2px; }
@@ -78,9 +78,9 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
   .subject-grid { grid-template-columns: 1fr; gap: 12px; }
   .subject-card { min-height: 126px; padding: 20px; gap: 14px; }
   .card-icon { flex-basis: 54px; width: 54px; height: 54px; border-radius: 16px; }
-  .card-content strong { font-size: 17px; }
+  .card-content strong { font-size: 20px; font-weight: 600; letter-spacing: 0; }
   .exams { grid-column: auto; min-height: 170px; padding: 23px 20px; }
-  .exams .card-content strong { font-size: 20px; }
+  .exams .card-content strong { font-size: 22px; font-weight: 600; letter-spacing: 0; }
   .exam-badge { top: 14px; right: 15px; font-size: 8px; }
   .exam-cta { right: 20px; bottom: 18px; }
   .bottom-grid { grid-template-columns: 1fr; gap: 12px; }
