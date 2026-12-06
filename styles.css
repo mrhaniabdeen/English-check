@@ -348,3 +348,12 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .teacher-management-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .teacher-management-actions .edit-exercise-button { min-height:44px; padding:0 16px; font-size:13px; }
 @media (max-width:650px) { .teacher-management-actions { width:100%; } .teacher-management-actions button { flex:1 1 auto; } }
+
+
+/* Per-question answer feedback in teacher preview */
+.preview-question-feedback { margin-top: 14px; padding-top: 10px; border-top: 1px solid #edf0f7; font-size: 13px; font-weight: 800; }
+.preview-question-feedback:empty { display: none; }
+.preview-question-feedback p { margin: 0; line-height: 1.5; }
+.preview-correct { color: #23845a; }
+.preview-incorrect { color: #bd4052; }
+.preview-incorrect strong { color: #23845a; }
