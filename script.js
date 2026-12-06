@@ -18,6 +18,25 @@ document.addEventListener("DOMContentLoaded", () => {
     homeContent.forEach((el) => { el.hidden = false; });
   };
 
+  const showTeacherLogin = () => setView(`
+    <button class="back-link" data-action="home">← Back to home</button>
+    <div class="teacher-login-wrap">
+      <div class="teacher-login-card">
+        <div class="teacher-login-mark">EC</div>
+        <p class="eyebrow">ENGLISH CHECK · ADMINISTRATION</p>
+        <h2 class="view-title">Teacher Login</h2>
+        <p class="view-description">Sign in to manage exercises, answer keys and student progress.</p>
+        <form class="teacher-login-form">
+          <label for="teacherEmail">Email address</label>
+          <input id="teacherEmail" type="email" placeholder="Enter your teacher email" autocomplete="username" required>
+          <label for="teacherPassword">Password</label>
+          <input id="teacherPassword" type="password" placeholder="Enter your password" autocomplete="current-password" required>
+          <button class="teacher-submit" type="submit" disabled>Login</button>
+        </form>
+        <p class="login-setup-note">Teacher sign-in will be activated after the secure account is created and connected.</p>
+      </div>
+    </div>`);
+
   const showListeningTypes = () => setView(`
     <button class="back-link" data-action="home">← Back to home</button>
     <p class="eyebrow">LISTENING PRACTICE</p>
@@ -78,6 +97,8 @@ document.addEventListener("DOMContentLoaded", () => {
       <h2 class="view-title">Exercise ${number}</h2>
       <div class="empty-exercise"><span class="empty-icon">♫</span><h3>This exercise is not ready yet.</h3><p>The audio recording and questions will be added here.</p></div>`);
   };
+
+  document.getElementById("teacherLoginButton")?.addEventListener("click", showTeacherLogin);
 
   main.addEventListener("click", (event) => {
     const card = event.target.closest("[data-section]");
