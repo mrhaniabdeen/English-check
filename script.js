@@ -180,7 +180,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!list || !supabaseClient) return;
     list.innerHTML = "<p>Loading exercises...</p>";
     const { data, error } = await supabaseClient.from("exercises")
-      .select("id,grade,section,question_type,exercise_number,title,is_published,updated_at")
+      .select("id,grade,section,question_type,exercise_number,title,instructions,content,is_published,updated_at")
       .order("grade", { ascending: true }).order("section", { ascending: true }).order("exercise_number", { ascending: true });
     if (error) {
       list.innerHTML = "<p class='editor-error'>Unable to load exercises. Please refresh and try again.</p>";
