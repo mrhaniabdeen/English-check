@@ -48,7 +48,13 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const showExerciseEditor = (exercise = null, answerKey = {}) => {
-    const content = Array.isArray(exercise?.content) && exercise.content.length ? exercise.content : [{ text: "", options: ["", "", ""] }];
+    let savedContent = exercise?.content;
+    if (typeof savedContent === "string") {
+      try { savedContent = JSON.parse(savedContent); } catch (_) { savedContent = null; }
+    }
+    const content = Array.isArray(savedContent) && savedContent.length
+      ? savedContent
+      : [{ text: "", options: ["", "", ""] }];
     setView(`
       <button class="back-link" data-action="teacher-panel">← Back to Teacher Panel</button>
       <div class="teacher-panel">
@@ -81,6 +87,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <textarea name="instructions" rows="2" placeholder="Write the instructions shown to students">${escapeHtml(exercise?.instructions || "")}</textarea>
           </label>
           <div class="editor-questions-heading"><h3>Questions</h3><button type="button" class="add-question-button" id="addQuestionButton">+ Add question</button></div>
+          <p id="questionLoadStatus" class="editor-load-status" role="status">Loaded ${content.length} question(s) from the saved exercise.</p>
           <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, answerKey[String(index)] ?? 0)).join("")}</div>
           <label class="publish-toggle"><input name="is_published" type="checkbox" ${exercise?.is_published ? "checked" : ""}> Publish this exercise for students</label>
           <div class="editor-actions"><button class="teacher-submit" type="submit">Save exercise</button><p id="exerciseSaveMessage" role="status"></p></div>
@@ -94,6 +101,11 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     const questionContainer = document.getElementById("editorQuestions");
+    const questionLoadStatus = document.getElementById("questionLoadStatus");
+    if (questionLoadStatus && questionContainer && questionContainer.children.length !== content.length) {
+      questionLoadStatus.textContent = "Display error: saved questions were received but could not all be rendered. Do not save this form.";
+      questionLoadStatus.classList.add("editor-error");
+    }
     document.getElementById("addQuestionButton")?.addEventListener("click", () => {
       questionContainer.insertAdjacentHTML("beforeend", renderQuestionEditor({}, questionContainer.children.length, 0));
     });
