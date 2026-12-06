@@ -53,7 +53,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <button class="back-link" data-action="exercises" data-type="${type}">← Back to ${type}</button>
         <p class="eyebrow">GRADE 11 · LISTENING 1</p>
         <h2 class="view-title">Exercise ${number}</h2>
-        <p class="view-description">Listen to the conversation and choose the correct answer.</p>
+        <p class="view-description">You are going to hear a conversation between a travel agent and a customer.<br>Listen and choose the correct answer.</p>
         <div class="audio-placeholder"><span>♫</span><div><strong>Audio recording</strong><small>The recording will be connected from Supabase later.</small></div></div>
         <div class="listening-questions" dir="ltr">
           ${sampleQuestions.map((question, index) => `
