@@ -48,7 +48,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const showExerciseEditor = (exercise = null, answerKey = {}) => {
-    const content = Array.isArray(exercise?.content) && exercise.content.length ? exercise.content : [{ text: "", options: ["", "", ""] }];
+    const content = Array.isArray(exercise?.content) && exercise.content.length ? exercise.content : (exercise ? [{ text: "", options: ["", "", ""] }] : sampleQuestions);
     setView(`
       <button class="back-link" data-action="teacher-panel">← Back to Teacher Panel</button>
       <div class="teacher-panel">
@@ -78,10 +78,10 @@ document.addEventListener("DOMContentLoaded", () => {
             <input name="title" type="text" value="Exercise ${Number(exercise?.exercise_number || 1)}" readonly required>
           </label>
           <label>Instructions
-            <textarea name="instructions" rows="2" placeholder="Write the instructions shown to students">${escapeHtml(exercise?.instructions || "")}</textarea>
+            <textarea name="instructions" rows="2" placeholder="Write the instructions shown to students">${escapeHtml(exercise?.instructions || (exercise ? "" : "You are going to hear a conversation between a travel agent and a customer.\nListen and choose the correct answer."))}</textarea>
           </label>
           <div class="editor-questions-heading"><h3>Questions</h3><button type="button" class="add-question-button" id="addQuestionButton">+ Add question</button></div>
-          <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, answerKey[String(index)] ?? 0)).join("")}</div>
+          <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, answerKey[String(index)] ?? (exercise ? 0 : ([1, 2, 1, 2, 1, 0, 0][index] ?? 0)))).join("")}</div>
           <label class="publish-toggle"><input name="is_published" type="checkbox" ${exercise?.is_published ? "checked" : ""}> Publish this exercise for students</label>
           <div class="editor-actions"><button class="teacher-submit" type="submit">Save exercise</button><p id="exerciseSaveMessage" role="status"></p></div>
         </form>
