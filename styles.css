@@ -342,3 +342,9 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
   .exercise-editor-form { padding:17px; }
   .editor-questions-heading { align-items:flex-start; }
 }
+
+
+/* Separate teacher add/edit actions */
+.teacher-management-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.teacher-management-actions .edit-exercise-button { min-height:44px; padding:0 16px; font-size:13px; }
+@media (max-width:650px) { .teacher-management-actions { width:100%; } .teacher-management-actions button { flex:1 1 auto; } }
