@@ -18,24 +18,89 @@ document.addEventListener("DOMContentLoaded", () => {
     homeContent.forEach((el) => { el.hidden = false; });
   };
 
-  const showTeacherLogin = () => setView(`
-    <button class="back-link" data-action="home">← Back to home</button>
-    <div class="teacher-login-wrap">
-      <div class="teacher-login-card">
-        <div class="teacher-login-mark">EC</div>
+  const SUPABASE_URL = "https://reyxzgiqvucemyjtcjwc.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_oi2xCUvojqpEKNEsDKG9fw_a6amOWvv";
+  const TEACHER_EMAIL = "mr.haniabdeen@gmail.com";
+  const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+  const showTeacherPanel = (email) => {
+    setView(`
+      <button class="back-link" data-action="home">← Back to home</button>
+      <div class="teacher-panel">
         <p class="eyebrow">ENGLISH CHECK · ADMINISTRATION</p>
-        <h2 class="view-title">Teacher Login</h2>
-        <p class="view-description">Sign in to manage exercises, answer keys and student progress.</p>
-        <form class="teacher-login-form">
-          <label for="teacherEmail">Email address</label>
-          <input id="teacherEmail" type="email" placeholder="Enter your teacher email" autocomplete="username" required>
-          <label for="teacherPassword">Password</label>
-          <input id="teacherPassword" type="password" placeholder="Enter your password" autocomplete="current-password" required>
-          <button class="teacher-submit" type="submit" disabled>Login</button>
-        </form>
-        <p class="login-setup-note">Teacher sign-in will be activated after the secure account is created and connected.</p>
-      </div>
-    </div>`);
+        <h2 class="view-title">Teacher Panel</h2>
+        <p class="view-description">Signed in as <strong>${email}</strong></p>
+        <div class="teacher-panel-card">
+          <h3>Your teacher account is connected.</h3>
+          <p>The next step is to add the exercise editor and answer-key tools.</p>
+          <p class="login-setup-note">No student records or answer keys have been changed.</p>
+          <button class="teacher-submit" id="teacherLogoutButton" type="button">Log out</button>
+        </div>
+      </div>`);
+    document.getElementById("teacherLogoutButton")?.addEventListener("click", async () => {
+      await supabaseClient.auth.signOut();
+      showHome();
+    });
+  };
+
+  const showTeacherLogin = (message = "") => {
+    setView(`
+      <button class="back-link" data-action="home">← Back to home</button>
+      <div class="teacher-login-wrap">
+        <div class="teacher-login-card">
+          <div class="teacher-login-mark">EC</div>
+          <p class="eyebrow">ENGLISH CHECK · ADMINISTRATION</p>
+          <h2 class="view-title">Teacher Login</h2>
+          <p class="view-description">Sign in to manage exercises, answer keys and student progress.</p>
+          <form class="teacher-login-form" id="teacherLoginForm">
+            <label for="teacherEmail">Email address</label>
+            <input id="teacherEmail" type="email" placeholder="Enter your teacher email" autocomplete="username" value="${TEACHER_EMAIL}" required>
+            <label for="teacherPassword">Password</label>
+            <input id="teacherPassword" type="password" placeholder="Enter your password" autocomplete="current-password" required>
+            <button class="teacher-submit" type="submit">Login</button>
+            <p class="teacher-login-error" id="teacherLoginError" role="alert">${message}</p>
+          </form>
+          <p class="login-setup-note">Use the teacher account created in Supabase.</p>
+        </div>
+      </div>`);
+
+    document.getElementById("teacherLoginForm")?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = event.currentTarget.querySelector('button[type="submit"]');
+      const errorBox = document.getElementById("teacherLoginError");
+      const email = document.getElementById("teacherEmail").value.trim().toLowerCase();
+      const password = document.getElementById("teacherPassword").value;
+      if (!supabaseClient) {
+        errorBox.textContent = "The sign-in service could not be loaded. Please refresh and try again.";
+        return;
+      }
+      button.disabled = true;
+      button.textContent = "Signing in...";
+      errorBox.textContent = "";
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        errorBox.textContent = "Sign-in failed. Please check your email and password.";
+        button.disabled = false;
+        button.textContent = "Login";
+        return;
+      }
+      if ((data.user?.email || "").toLowerCase() !== TEACHER_EMAIL) {
+        await supabaseClient.auth.signOut();
+        errorBox.textContent = "This account is not authorised for the teacher area.";
+        button.disabled = false;
+        button.textContent = "Login";
+        return;
+      }
+      showTeacherPanel(data.user.email);
+    });
+  };
+
+  const openTeacherArea = async () => {
+    if (!supabaseClient) { showTeacherLogin("The sign-in service could not be loaded. Please refresh and try again."); return; }
+    const { data } = await supabaseClient.auth.getSession();
+    if (data.session?.user?.email?.toLowerCase() === TEACHER_EMAIL) showTeacherPanel(data.session.user.email);
+    else showTeacherLogin();
+  };
 
   const showListeningTypes = () => setView(`
     <button class="back-link" data-action="home">← Back to home</button>
@@ -98,7 +163,7 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="empty-exercise"><span class="empty-icon">♫</span><h3>This exercise is not ready yet.</h3><p>The audio recording and questions will be added here.</p></div>`);
   };
 
-  document.getElementById("teacherLoginButton")?.addEventListener("click", showTeacherLogin);
+  document.getElementById("teacherLoginButton")?.addEventListener("click", openTeacherArea);
 
   main.addEventListener("click", (event) => {
     const card = event.target.closest("[data-section]");
