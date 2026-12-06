@@ -37,11 +37,47 @@ document.addEventListener("DOMContentLoaded", () => {
       ${[1,2,3].map(n => `<button class="exercise-row" data-exercise="${n}" data-type="${type}"><span class="exercise-number">${n}</span><strong>Exercise ${n}</strong><span class="exercise-arrow">→</span></button>`).join("")}
     </div>`);
 
-  const showExercise = (type, number) => setView(`
-    <button class="back-link" data-action="exercises" data-type="${type}">← Back to ${type}</button>
-    <p class="eyebrow">${type.toUpperCase()}</p>
-    <h2 class="view-title">Exercise ${number}</h2>
-    <div class="empty-exercise"><span class="empty-icon">♫</span><h3>This exercise is not ready yet.</h3><p>The audio recording and questions will be added here.</p></div>`);
+  const sampleQuestions = [
+    { text: "The man wants to book a tour for __________ days.", options: ["Two", "Three", "Four"] },
+    { text: "They will arrive in Paris __________.", options: ["In the morning", "In the afternoon", "At night"] },
+    { text: "He prefers a private tour because of __________.", options: ["Special packages", "Their baby", "Suitable timing"] },
+    { text: "The man is interested in __________.", options: ["Historical places", "Culture", "Sport"] },
+    { text: "The Louvre Museum ticket costs __________.", options: ["$100", "$80", "$250"] },
+    { text: "On the second day, they will visit the __________.", options: ["Stade de France Stadium", "Eiffel Tower", "Versailles Palace"] },
+    { text: "In the palace, they won’t be able to see the __________.", options: ["Fountain show", "Gardens", "Queen’s room"] }
+  ];
+
+  const showExercise = (type, number) => {
+    if (type === "Listening 1" && Number(number) === 1) {
+      setView(`
+        <button class="back-link" data-action="exercises" data-type="${type}">← Back to ${type}</button>
+        <p class="eyebrow">GRADE 11 · LISTENING 1</p>
+        <h2 class="view-title">Exercise ${number}</h2>
+        <p class="view-description">Listen to the conversation and choose the correct answer.</p>
+        <div class="audio-placeholder"><span>♫</span><div><strong>Audio recording</strong><small>The recording will be connected from Supabase later.</small></div></div>
+        <div class="listening-questions" dir="ltr">
+          ${sampleQuestions.map((question, index) => `
+            <section class="question-card">
+              <h3><span>${index + 1}.</span> ${question.text}</h3>
+              <div class="answer-options">
+                ${question.options.map((option, optionIndex) => `
+                  <label class="answer-option">
+                    <input type="radio" name="question-${index + 1}" value="${optionIndex}">
+                    <span class="custom-radio" aria-hidden="true"></span>
+                    <span>${option}</span>
+                  </label>`).join("")}
+              </div>
+            </section>`).join("")}
+        </div>`);
+      return;
+    }
+
+    setView(`
+      <button class="back-link" data-action="exercises" data-type="${type}">← Back to ${type}</button>
+      <p class="eyebrow">${type.toUpperCase()}</p>
+      <h2 class="view-title">Exercise ${number}</h2>
+      <div class="empty-exercise"><span class="empty-icon">♫</span><h3>This exercise is not ready yet.</h3><p>The audio recording and questions will be added here.</p></div>`);
+  };
 
   main.addEventListener("click", (event) => {
     const card = event.target.closest("[data-section]");
