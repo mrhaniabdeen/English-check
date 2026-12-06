@@ -261,3 +261,19 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
   .answer-options { grid-template-columns: 1fr; gap: 8px; }
   .answer-option { min-height: 43px; }
 }
+
+
+/* Teacher login interface */
+.teacher-login-link { padding: 10px 16px; border: 1px solid #dcd8fb; border-radius: 11px; background: #f3f0ff; color: #6254cb; font: 800 13px "Nunito", sans-serif; cursor: pointer; }
+.teacher-login-link:hover { background: #e9e4ff; }
+.teacher-login-wrap { display: grid; place-items: start center; padding: 12px 0 35px; }
+.teacher-login-card { width: min(100%, 470px); padding: 32px; border: 1px solid #e1e5f0; border-radius: 22px; background: #fff; box-shadow: 0 12px 34px #252b4d12; }
+.teacher-login-mark { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 22px; border-radius: 16px; background: linear-gradient(140deg,#7565e8,#9c70ed); color: white; font-size: 17px; font-weight: 900; }
+.teacher-login-card .view-description { margin-bottom: 24px; font-size: 14px; }
+.teacher-login-form { display: grid; gap: 9px; }
+.teacher-login-form label { margin-top: 8px; color: #303754; font-size: 13px; font-weight: 900; }
+.teacher-login-form input { width: 100%; min-height: 48px; padding: 12px 14px; border: 1px solid #dfe4ef; border-radius: 11px; background: #fbfcff; color: var(--ink); font: 700 14px "Nunito", sans-serif; }
+.teacher-login-form input:focus { outline: 3px solid #e6e1ff; border-color: #8979e8; }
+.teacher-submit { min-height: 49px; margin-top: 15px; border: 0; border-radius: 11px; background: #7565e8; color: white; font: 900 15px "Nunito", sans-serif; opacity: .55; cursor: not-allowed; }
+.login-setup-note { margin: 17px 0 0; color: #858ba1; font-size: 11px; line-height: 1.5; text-align: center; }
+@media (max-width: 650px) { .topbar-right { gap: 9px; } .teacher-login-link { padding: 9px 11px; font-size: 12px; } .student-chip { display: none; } .teacher-login-card { padding: 25px 20px; } }
