@@ -75,7 +75,7 @@ document.addEventListener("DOMContentLoaded", () => {
             </label>
           </div>
           <label>Exercise title
-            <input name="title" type="text" value="${escapeHtml(exercise?.title || "Exercise 1")}" required>
+            <input name="title" type="text" value="Exercise ${Number(exercise?.exercise_number || 1)}" readonly required>
           </label>
           <label>Instructions
             <textarea name="instructions" rows="2" placeholder="Write the instructions shown to students">${escapeHtml(exercise?.instructions || "")}</textarea>
@@ -86,6 +86,12 @@ document.addEventListener("DOMContentLoaded", () => {
           <div class="editor-actions"><button class="teacher-submit" type="submit">Save exercise</button><p id="exerciseSaveMessage" role="status"></p></div>
         </form>
       </div>`);
+
+    const exerciseNumberSelect = document.querySelector('#exerciseEditorForm [name="exercise_number"]');
+    const exerciseTitleInput = document.querySelector('#exerciseEditorForm [name="title"]');
+    exerciseNumberSelect?.addEventListener("change", () => {
+      exerciseTitleInput.value = `Exercise ${exerciseNumberSelect.value}`;
+    });
 
     const questionContainer = document.getElementById("editorQuestions");
     document.getElementById("addQuestionButton")?.addEventListener("click", () => {
