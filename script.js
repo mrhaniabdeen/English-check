@@ -64,10 +64,14 @@ document.addEventListener("DOMContentLoaded", () => {
               <select name="section" required>${["Listening","Grammar and Vocabulary","Reading","Writing","Exams Models"].map((section) => `<option value="${section}" ${(exercise?.section || "Listening") === section ? "selected" : ""}>${section}</option>`).join("")}</select>
             </label>
             <label>Question type
-              <input name="question_type" type="text" value="${escapeHtml(exercise?.question_type || "Listening 1")}" placeholder="e.g. Listening 1">
+              <select name="question_type" required>
+                ${["Listening 1", "Listening 2"].map((type) => `<option value="${type}" ${(exercise?.question_type || "Listening 1") === type ? "selected" : ""}>${type}</option>`).join("")}
+              </select>
             </label>
             <label>Exercise number
-              <input name="exercise_number" type="number" min="1" value="${Number(exercise?.exercise_number || 1)}" required>
+              <select name="exercise_number" required>
+                ${Array.from({ length: 30 }, (_, index) => index + 1).map((number) => `<option value="${number}" ${Number(exercise?.exercise_number || 1) === number ? "selected" : ""}>Exercise ${number}</option>`).join("")}
+              </select>
             </label>
           </div>
           <label>Exercise title
