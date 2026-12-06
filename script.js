@@ -58,9 +58,9 @@ document.addEventListener("DOMContentLoaded", () => {
       if (action.dataset.action === "exercises") showExercises(action.dataset.type);
       return;
     }
-    const type = event.target.closest("[data-type]:not([data-action])");
-    if (type) { showExercises(type.dataset.type); return; }
     const exercise = event.target.closest("[data-exercise]");
-    if (exercise) showExercise(exercise.dataset.type, exercise.dataset.exercise);
+    if (exercise) { showExercise(exercise.dataset.type, exercise.dataset.exercise); return; }
+    const type = event.target.closest("[data-type]:not([data-action])");
+    if (type) showExercises(type.dataset.type);
   });
 });
