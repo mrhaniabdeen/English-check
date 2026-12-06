@@ -197,10 +197,33 @@ document.addEventListener("DOMContentLoaded", () => {
         <button type="button" class="edit-exercise-button" data-edit-exercise="${exercise.id}">Edit</button>
       </article>`).join("");
     list.querySelectorAll("[data-edit-exercise]").forEach((button) => button.addEventListener("click", async () => {
-      const exercise = teacherExercises.find((item) => item.id === button.dataset.editExercise);
-      const { data: keyRow, error: keyError } = await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id", exercise.id).maybeSingle();
-      if (keyError) { window.alert("Could not load the answer key. Please try again."); return; }
-      showExerciseEditor(exercise, keyRow?.answer_key || {});
+      button.disabled = true;
+      const exerciseId = button.dataset.editExercise;
+      try {
+        // Fetch the selected exercise again so the editor always receives the complete JSONB content.
+        const { data: exercise, error: exerciseError } = await supabaseClient.from("exercises")
+          .select("id,grade,section,question_type,exercise_number,title,instructions,content,is_published,updated_at")
+          .eq("id", exerciseId).single();
+        if (exerciseError) throw exerciseError;
+        let exerciseContent = exercise?.content;
+        if (typeof exerciseContent === "string") {
+          try { exerciseContent = JSON.parse(exerciseContent); } catch (_) {}
+        }
+        if (!Array.isArray(exerciseContent) || exerciseContent.length === 0) {
+          console.error("Exercise content did not load as a question array:", exercise);
+          window.alert("The exercise details loaded, but its questions were not returned correctly. Please refresh and try again. Your saved questions have not been changed.");
+          return;
+        }
+        const { data: keyRow, error: keyError } = await supabaseClient.from("exercise_answer_keys")
+          .select("answer_key").eq("exercise_id", exercise.id).maybeSingle();
+        if (keyError) throw keyError;
+        showExerciseEditor({ ...exercise, content: exerciseContent }, keyRow?.answer_key || {});
+      } catch (error) {
+        console.error("Could not load exercise for editing:", error);
+        window.alert("Could not load this exercise. Please try again. Your saved data has not been changed.");
+      } finally {
+        button.disabled = false;
+      }
     }));
   };
 
