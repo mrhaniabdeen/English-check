@@ -296,3 +296,49 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .teacher-panel-card h3 { margin: 0 0 10px; font-size: 19px; }
 .teacher-panel-card p { color: #69718c; line-height: 1.6; }
 @media (max-width: 520px) { .teacher-login-card { padding: 25px 20px; } }
+
+
+/* Teacher exercise management */
+.teacher-tools-heading { display:flex; align-items:center; justify-content:space-between; gap:18px; margin:28px 0 16px; }
+.teacher-tools-heading h3 { margin:0; font-size:20px; }
+.teacher-tools-heading p { margin:6px 0 0; color:#737b96; font-size:13px; line-height:1.5; }
+.add-exercise-button,.add-question-button { flex:0 0 auto; min-height:44px; padding:0 16px; border:0; border-radius:11px; background:#7565e8; color:#fff; font:800 13px "Nunito",sans-serif; cursor:pointer; }
+.teacher-exercise-list { display:grid; gap:11px; }
+.teacher-exercise-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:17px 19px; border:1px solid #e1e7f0; border-radius:14px; background:#fff; }
+.teacher-exercise-row strong,.teacher-exercise-row small { display:block; }
+.teacher-exercise-row strong { font-size:15px; }
+.teacher-exercise-row small { margin-top:4px; color:#77809a; font-size:12px; }
+.exercise-status { display:inline-block; margin-top:8px; padding:4px 8px; border-radius:20px; background:#f1f2f6; color:#6d748b; font-size:10px; font-weight:800; }
+.exercise-status.published { background:#e4f7ed; color:#23845a; }
+.edit-exercise-button { min-width:70px; min-height:38px; border:1px solid #dcd8fb; border-radius:9px; background:#f3f0ff; color:#6254cb; font:800 12px "Nunito",sans-serif; cursor:pointer; }
+.editor-empty,.editor-error { padding:20px; border:1px dashed #d6ddeb; border-radius:13px; background:#fff; color:#737b96; font-size:13px; }
+.editor-error { color:#b83e52; }
+.teacher-logout { margin-top:25px; }
+.exercise-editor-form { display:grid; gap:16px; max-width:850px; margin-top:22px; padding:24px; border:1px solid #e1e7f0; border-radius:18px; background:#fff; }
+.exercise-editor-form > label,.editor-meta-grid label,.editor-question > label { display:grid; gap:7px; color:#39415e; font-size:12px; font-weight:900; }
+.exercise-editor-form input:not([type="checkbox"]),.exercise-editor-form select,.exercise-editor-form textarea,.editor-question input,.editor-question select { width:100%; min-height:43px; padding:10px 12px; border:1px solid #dce2ee; border-radius:9px; background:#fbfcff; color:var(--ink); font:600 13px "Nunito",sans-serif; }
+.exercise-editor-form textarea { resize:vertical; line-height:1.5; }
+.exercise-editor-form input:focus,.exercise-editor-form select:focus,.exercise-editor-form textarea:focus { outline:3px solid #e9e5ff; border-color:#8979e8; }
+.editor-meta-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.editor-questions-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:7px; }
+.editor-questions-heading h3 { margin:0; font-size:18px; }
+.add-question-button { min-height:38px; }
+#editorQuestions { display:grid; gap:14px; }
+.editor-question { display:grid; gap:12px; padding:17px; border:1px solid #e1e7f0; border-radius:13px; background:#fbfcff; }
+.editor-question-heading { display:flex; align-items:center; justify-content:space-between; }
+.editor-question-heading strong { color:#303754; font-size:14px; }
+.remove-question { border:0; background:transparent; color:#b64b5b; font:800 11px "Nunito",sans-serif; cursor:pointer; }
+.editor-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.editor-options label { display:grid; gap:6px; color:#68718c; font-size:11px; font-weight:800; }
+.publish-toggle { display:flex !important; align-items:center; gap:9px !important; color:#39415e; font-size:13px !important; }
+.publish-toggle input { width:17px; height:17px; accent-color:#7565e8; }
+.editor-actions { display:flex; align-items:center; gap:15px; flex-wrap:wrap; }
+.editor-actions .teacher-submit { min-width:160px; margin:0; }
+#exerciseSaveMessage { margin:0; color:#23845a; font-size:12px; }
+@media (max-width:650px) {
+  .teacher-tools-heading { align-items:flex-start; flex-direction:column; }
+  .teacher-exercise-row { align-items:flex-start; }
+  .editor-meta-grid,.editor-options { grid-template-columns:1fr; }
+  .exercise-editor-form { padding:17px; }
+  .editor-questions-heading { align-items:flex-start; }
+}
