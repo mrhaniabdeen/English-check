@@ -146,6 +146,8 @@ document.addEventListener("DOMContentLoaded", () => {
           if (result.error) throw result.error;
           savedExercise = result.data;
         }
+        // Keep the new record ID in the form so a retry updates it instead of creating a duplicate.
+        form.dataset.exerciseId = savedExercise.id;
         const keyResult = await supabaseClient.from("exercise_answer_keys").upsert(
           { exercise_id: savedExercise.id, answer_key: answerData, updated_at: new Date().toISOString() },
           { onConflict: "exercise_id" }
