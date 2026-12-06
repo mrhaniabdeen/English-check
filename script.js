@@ -23,24 +23,192 @@ document.addEventListener("DOMContentLoaded", () => {
   const TEACHER_EMAIL = "mr.haniabdeen@gmail.com";
   const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+
+  let teacherExercises = [];
+
+  const renderQuestionEditor = (question = {}, index = 0, correctIndex = 0) => {
+    const options = Array.isArray(question.options) ? question.options : ["", "", ""];
+    return `
+      <section class="editor-question" data-question-card>
+        <div class="editor-question-heading"><strong>Question <span data-question-number>${index + 1}</span></strong><button type="button" class="remove-question" data-remove-question>Remove</button></div>
+        <label>Question text</label>
+        <textarea data-question-text rows="2" placeholder="Type the question here" required>${escapeHtml(question.text || "")}</textarea>
+        <div class="editor-options">
+          ${[0, 1, 2].map((optionIndex) => `
+            <label>Option ${optionIndex + 1}
+              <input data-option-index="${optionIndex}" type="text" value="${escapeHtml(options[optionIndex] || "")}" placeholder="Enter option ${optionIndex + 1}" required>
+            </label>`).join("")}
+        </div>
+        <label>Correct answer</label>
+        <select data-correct-answer>
+          ${[0, 1, 2].map((optionIndex) => `<option value="${optionIndex}" ${Number(correctIndex) === optionIndex ? "selected" : ""}>Option ${optionIndex + 1}</option>`).join("")}
+        </select>
+      </section>`;
+  };
+
+  const showExerciseEditor = (exercise = null, answerKey = {}) => {
+    const content = Array.isArray(exercise?.content) && exercise.content.length ? exercise.content : [{ text: "", options: ["", "", ""] }];
+    setView(`
+      <button class="back-link" data-action="teacher-panel">← Back to Teacher Panel</button>
+      <div class="teacher-panel">
+        <p class="eyebrow">ENGLISH CHECK · EXERCISE EDITOR</p>
+        <h2 class="view-title">${exercise ? "Edit exercise" : "Add a new exercise"}</h2>
+        <p class="view-description">Enter the exercise details, questions, three options and correct answers.</p>
+        <form id="exerciseEditorForm" class="exercise-editor-form" data-exercise-id="${exercise?.id || ""}">
+          <div class="editor-meta-grid">
+            <label>Grade
+              <select name="grade" required>${[5,6,7,8,9,10,11,12].map((grade) => `<option value="${grade}" ${Number(exercise?.grade || 11) === grade ? "selected" : ""}>Grade ${grade}</option>`).join("")}</select>
+            </label>
+            <label>Section
+              <select name="section" required>${["Listening","Grammar and Vocabulary","Reading","Writing","Exams Models"].map((section) => `<option value="${section}" ${(exercise?.section || "Listening") === section ? "selected" : ""}>${section}</option>`).join("")}</select>
+            </label>
+            <label>Question type
+              <input name="question_type" type="text" value="${escapeHtml(exercise?.question_type || "Listening 1")}" placeholder="e.g. Listening 1">
+            </label>
+            <label>Exercise number
+              <input name="exercise_number" type="number" min="1" value="${Number(exercise?.exercise_number || 1)}" required>
+            </label>
+          </div>
+          <label>Exercise title
+            <input name="title" type="text" value="${escapeHtml(exercise?.title || "Exercise 1")}" required>
+          </label>
+          <label>Instructions
+            <textarea name="instructions" rows="2" placeholder="Write the instructions shown to students">${escapeHtml(exercise?.instructions || "")}</textarea>
+          </label>
+          <div class="editor-questions-heading"><h3>Questions</h3><button type="button" class="add-question-button" id="addQuestionButton">+ Add question</button></div>
+          <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, answerKey[String(index)] ?? 0)).join("")}</div>
+          <label class="publish-toggle"><input name="is_published" type="checkbox" ${exercise?.is_published ? "checked" : ""}> Publish this exercise for students</label>
+          <div class="editor-actions"><button class="teacher-submit" type="submit">Save exercise</button><p id="exerciseSaveMessage" role="status"></p></div>
+        </form>
+      </div>`);
+
+    const questionContainer = document.getElementById("editorQuestions");
+    document.getElementById("addQuestionButton")?.addEventListener("click", () => {
+      questionContainer.insertAdjacentHTML("beforeend", renderQuestionEditor({}, questionContainer.children.length, 0));
+    });
+    questionContainer?.addEventListener("click", (event) => {
+      const remove = event.target.closest("[data-remove-question]");
+      if (!remove) return;
+      if (questionContainer.children.length === 1) {
+        window.alert("An exercise must contain at least one question.");
+        return;
+      }
+      remove.closest("[data-question-card]")?.remove();
+      Array.from(questionContainer.children).forEach((card, index) => {
+        card.querySelector("[data-question-number]").textContent = index + 1;
+      });
+    });
+
+    document.getElementById("exerciseEditorForm")?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const saveButton = form.querySelector('button[type="submit"]');
+      const message = document.getElementById("exerciseSaveMessage");
+      const questions = Array.from(questionContainer.querySelectorAll("[data-question-card]"));
+      const contentData = [];
+      const answerData = {};
+      for (let index = 0; index < questions.length; index++) {
+        const card = questions[index];
+        const text = card.querySelector("[data-question-text]").value.trim();
+        const options = [0,1,2].map((optionIndex) => card.querySelector(`[data-option-index="${optionIndex}"]`).value.trim());
+        if (!text || options.some((option) => !option)) {
+          message.textContent = "Please complete the question and all three options.";
+          return;
+        }
+        contentData.push({ text, options });
+        answerData[String(index)] = Number(card.querySelector("[data-correct-answer]").value);
+      }
+      const data = new FormData(form);
+      const payload = {
+        grade: Number(data.get("grade")),
+        section: data.get("section"),
+        question_type: data.get("question_type")?.trim() || null,
+        exercise_number: Number(data.get("exercise_number")),
+        title: data.get("title").trim(),
+        instructions: data.get("instructions").trim() || null,
+        content: contentData,
+        is_published: data.get("is_published") === "on",
+        updated_at: new Date().toISOString()
+      };
+      saveButton.disabled = true;
+      saveButton.textContent = "Saving...";
+      message.textContent = "";
+      try {
+        const exerciseId = form.dataset.exerciseId;
+        let savedExercise;
+        if (exerciseId) {
+          const result = await supabaseClient.from("exercises").update(payload).eq("id", exerciseId).select("id").single();
+          if (result.error) throw result.error;
+          savedExercise = result.data;
+        } else {
+          const result = await supabaseClient.from("exercises").insert(payload).select("id").single();
+          if (result.error) throw result.error;
+          savedExercise = result.data;
+        }
+        const keyResult = await supabaseClient.from("exercise_answer_keys").upsert(
+          { exercise_id: savedExercise.id, answer_key: answerData, updated_at: new Date().toISOString() },
+          { onConflict: "exercise_id" }
+        );
+        if (keyResult.error) throw keyResult.error;
+        message.textContent = "Exercise and answer key saved successfully.";
+        saveButton.textContent = "Saved";
+        await loadTeacherExercises();
+      } catch (error) {
+        console.error("Exercise save failed:", error);
+        message.textContent = "Could not save. Please check your connection and database permissions, then try again.";
+        saveButton.disabled = false;
+        saveButton.textContent = "Save exercise";
+      }
+    });
+  };
+
+  const loadTeacherExercises = async () => {
+    const list = document.getElementById("teacherExerciseList");
+    if (!list || !supabaseClient) return;
+    list.innerHTML = "<p>Loading exercises...</p>";
+    const { data, error } = await supabaseClient.from("exercises")
+      .select("id,grade,section,question_type,exercise_number,title,is_published,updated_at")
+      .order("grade", { ascending: true }).order("section", { ascending: true }).order("exercise_number", { ascending: true });
+    if (error) {
+      list.innerHTML = "<p class='editor-error'>Unable to load exercises. Please refresh and try again.</p>";
+      return;
+    }
+    teacherExercises = data || [];
+    if (!teacherExercises.length) {
+      list.innerHTML = "<p class='editor-empty'>No exercises have been added yet. Select “Add exercise” to create the first one.</p>";
+      return;
+    }
+    list.innerHTML = teacherExercises.map((exercise) => `
+      <article class="teacher-exercise-row">
+        <div><strong>${escapeHtml(exercise.title)}</strong><small>Grade ${exercise.grade} · ${escapeHtml(exercise.section)} · ${escapeHtml(exercise.question_type || "General")}</small><span class="exercise-status ${exercise.is_published ? "published" : ""}">${exercise.is_published ? "Published" : "Draft"}</span></div>
+        <button type="button" class="edit-exercise-button" data-edit-exercise="${exercise.id}">Edit</button>
+      </article>`).join("");
+    list.querySelectorAll("[data-edit-exercise]").forEach((button) => button.addEventListener("click", async () => {
+      const exercise = teacherExercises.find((item) => item.id === button.dataset.editExercise);
+      const { data: keyRow, error: keyError } = await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id", exercise.id).maybeSingle();
+      if (keyError) { window.alert("Could not load the answer key. Please try again."); return; }
+      showExerciseEditor(exercise, keyRow?.answer_key || {});
+    }));
+  };
+
   const showTeacherPanel = (email) => {
     setView(`
       <button class="back-link" data-action="home">← Back to home</button>
       <div class="teacher-panel">
         <p class="eyebrow">ENGLISH CHECK · ADMINISTRATION</p>
         <h2 class="view-title">Teacher Panel</h2>
-        <p class="view-description">Signed in as <strong>${email}</strong></p>
-        <div class="teacher-panel-card">
-          <h3>Your teacher account is connected.</h3>
-          <p>The next step is to add the exercise editor and answer-key tools.</p>
-          <p class="login-setup-note">No student records or answer keys have been changed.</p>
-          <button class="teacher-submit" id="teacherLogoutButton" type="button">Log out</button>
-        </div>
+        <p class="view-description">Signed in as <strong>${escapeHtml(email)}</strong></p>
+        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div><button type="button" class="add-exercise-button" id="addExerciseButton">+ Add exercise</button></div>
+        <div id="teacherExerciseList" class="teacher-exercise-list"><p>Loading exercises...</p></div>
+        <button class="teacher-submit teacher-logout" id="teacherLogoutButton" type="button">Log out</button>
       </div>`);
+    document.getElementById("addExerciseButton")?.addEventListener("click", () => showExerciseEditor());
     document.getElementById("teacherLogoutButton")?.addEventListener("click", async () => {
       await supabaseClient.auth.signOut();
       showHome();
     });
+    loadTeacherExercises();
   };
 
   const showTeacherLogin = (message = "") => {
@@ -176,6 +344,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const action = event.target.closest("[data-action]");
     if (action) {
       if (action.dataset.action === "home") showHome();
+      if (action.dataset.action === "teacher-panel") showTeacherPanel(TEACHER_EMAIL);
       if (action.dataset.action === "types") showListeningTypes();
       if (action.dataset.action === "exercises") showExercises(action.dataset.type);
       return;
