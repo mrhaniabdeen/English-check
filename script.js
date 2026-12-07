@@ -16,6 +16,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const showHome = () => {
     listeningView.hidden = true;
     homeContent.forEach((el) => { el.hidden = false; });
+    const heading = main.querySelector(".welcome-section h1");
+    const grade = main.querySelector(".grade-pill strong");
+    if (heading) heading.innerHTML = currentStudentProfile
+      ? 'Welcome back, <span>' + escapeHtml(currentStudentProfile.full_name) + '</span>! <span class="wave">✦</span>'
+      : 'Welcome back, <span>Student!</span> <span class="wave">✦</span>';
+    if (grade) grade.textContent = currentStudentProfile ? 'Grade ' + currentStudentProfile.grade + ' · Semester ' + currentStudentProfile.semester : 'Not assigned';
   };
 
   const SUPABASE_URL = "https://reyxzgiqvucemyjtcjwc.supabase.co";
@@ -25,8 +31,91 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
 
+  let currentStudentProfile = null;
+  let teacherSessionActive = false;
+
   let teacherExercises = [];
 
+  const studentEmailFromCode = (code) => String(code || "").trim().toLowerCase() + "@students.englishcheck.app";
+
+  const setStudentHeader = () => {
+    const button = document.getElementById("studentLoginButton");
+    if (button) button.textContent = currentStudentProfile ? "Student Logout" : "Student Login";
+  };
+
+  const showStudentLogin = (message = "") => {
+    setView(
+      '<button class="back-link" data-action="home">← Back to home</button>' +
+      '<div class="teacher-login-wrap"><div class="teacher-login-card">' +
+      '<div class="teacher-login-mark">EC</div><p class="eyebrow">ENGLISH CHECK · STUDENT AREA</p>' +
+      '<h2 class="view-title">Student Login</h2><p class="view-description">Enter your student code and the temporary password provided by your teacher.</p>' +
+      '<form class="teacher-login-form" id="studentLoginForm"><label for="studentCode">Student code</label>' +
+      '<input id="studentCode" type="text" placeholder="e.g. Gr10A001" autocomplete="username" required>' +
+      '<label for="studentPassword">Password</label><input id="studentPassword" type="password" placeholder="Enter your password" autocomplete="current-password" required>' +
+      '<button class="teacher-submit" type="submit">Login</button><p class="teacher-login-error" id="studentLoginError" role="alert">' + escapeHtml(message) + '</p></form></div></div>');
+    document.getElementById("studentLoginForm")?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector('button[type="submit"]');
+      const errorBox = document.getElementById("studentLoginError");
+      const code = document.getElementById("studentCode").value.trim();
+      const password = document.getElementById("studentPassword").value;
+      button.disabled = true; button.textContent = "Signing in..."; errorBox.textContent = "";
+      try {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email: studentEmailFromCode(code), password });
+        if (error || !data.user) throw new Error("The student code or password is incorrect.");
+        if ((data.user.email || "").toLowerCase() === TEACHER_EMAIL) { await supabaseClient.auth.signOut(); throw new Error("Please use Teacher Login for this account."); }
+        const { data: profile, error: profileError } = await supabaseClient.from("student_profiles").select("id,full_name,student_code,grade,semester,must_change_password").eq("id", data.user.id).single();
+        if (profileError || !profile) throw new Error("Student profile could not be loaded. Please contact your teacher.");
+        currentStudentProfile = profile; teacherSessionActive = false; setStudentHeader();
+        if (profile.must_change_password) showStudentPasswordChange(); else showHome();
+      } catch (error) { errorBox.textContent = error.message || "Login failed. Please try again."; button.disabled = false; button.textContent = "Login"; }
+    });
+  };
+
+  const showStudentPasswordChange = (message = "") => {
+    setView(
+      '<div class="teacher-login-wrap"><div class="teacher-login-card"><div class="teacher-login-mark">EC</div>' +
+      '<p class="eyebrow">FIRST LOGIN · ACCOUNT SECURITY</p><h2 class="view-title">Create a new password</h2>' +
+      '<p class="view-description">Before entering the learning area, choose a new password with at least 8 characters.</p>' +
+      '<form class="teacher-login-form" id="studentPasswordForm"><label for="newStudentPassword">New password</label>' +
+      '<input id="newStudentPassword" type="password" minlength="8" autocomplete="new-password" required>' +
+      '<label for="confirmStudentPassword">Confirm new password</label><input id="confirmStudentPassword" type="password" minlength="8" autocomplete="new-password" required>' +
+      '<button class="teacher-submit" type="submit">Save new password</button><p class="teacher-login-error" id="studentPasswordError" role="alert">' + escapeHtml(message) + '</p></form></div></div>');
+    document.getElementById("studentPasswordForm")?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget; const button = form.querySelector('button[type="submit"]');
+      const errorBox = document.getElementById("studentPasswordError");
+      const password = document.getElementById("newStudentPassword").value;
+      const confirmation = document.getElementById("confirmStudentPassword").value;
+      if (password.length < 8) { errorBox.textContent = "The password must contain at least 8 characters."; return; }
+      if (password !== confirmation) { errorBox.textContent = "The passwords do not match."; return; }
+      button.disabled = true; button.textContent = "Saving..."; errorBox.textContent = "";
+      try {
+        const { data, error } = await supabaseClient.functions.invoke("student-change-password", { body: { password } });
+        if (error) throw error;
+        if (!data?.success) throw new Error(data?.error || "The password could not be changed.");
+        currentStudentProfile.must_change_password = false; setStudentHeader(); showHome();
+      } catch (error) { console.error("Student password change failed:", error); errorBox.textContent = error.message || "Could not save the new password. Please try again."; button.disabled = false; button.textContent = "Save new password"; }
+    });
+  };
+
+  const handleStudentHeaderClick = async () => {
+    if (currentStudentProfile) { await supabaseClient.auth.signOut(); currentStudentProfile = null; setStudentHeader(); showHome(); }
+    else showStudentLogin();
+  };
+
+  const restoreSignedInUser = async () => {
+    if (!supabaseClient) return;
+    const { data } = await supabaseClient.auth.getSession(); const user = data.session?.user;
+    if (!user) return;
+    if ((user.email || "").toLowerCase() === TEACHER_EMAIL) { teacherSessionActive = true; return; }
+    if (!(user.email || "").toLowerCase().endsWith("@students.englishcheck.app")) { await supabaseClient.auth.signOut(); return; }
+    const { data: profile, error } = await supabaseClient.from("student_profiles").select("id,full_name,student_code,grade,semester,must_change_password").eq("id", user.id).single();
+    if (error || !profile) { await supabaseClient.auth.signOut(); return; }
+    currentStudentProfile = profile; setStudentHeader();
+    if (profile.must_change_password) showStudentPasswordChange(); else showHome();
+  };
   const renderQuestionEditor = (question = {}, index = 0, correctIndex = 0) => {
     const options = Array.isArray(question.options) ? question.options : ["", "", ""];
     return `
@@ -479,6 +568,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const showTeacherPanel = (email) => {
+    teacherSessionActive = true; currentStudentProfile = null; setStudentHeader();
     setView(`
       <button class="back-link" data-action="home">← Back to home</button>
       <div class="teacher-panel">
@@ -512,6 +602,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     document.getElementById("teacherLogoutButton")?.addEventListener("click", async () => {
       await supabaseClient.auth.signOut();
+      teacherSessionActive = false;
       showHome();
     });
     loadTeacherExercises();
@@ -638,6 +729,9 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   document.getElementById("teacherLoginButton")?.addEventListener("click", openTeacherArea);
+  document.getElementById("studentLoginButton")?.addEventListener("click", handleStudentHeaderClick);
+  setStudentHeader();
+  restoreSignedInUser();
 
   main.addEventListener("click", (event) => {
     const gradeChoice = event.target.closest("[data-preview-grade]");
@@ -649,6 +743,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const card = event.target.closest("[data-section]");
     if (card) {
       event.preventDefault();
+      if (!currentStudentProfile && !teacherSessionActive) { showStudentLogin("Please log in with your student code to continue."); return; }
+      if (currentStudentProfile?.must_change_password) { showStudentPasswordChange(); return; }
       if (card.dataset.section === "Listening") showListeningTypes();
       else window.alert(card.dataset.section + " will be available here soon.");
       return;
