@@ -819,6 +819,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 '</span></summary><div class="teacher-submission-details"><p><strong>Submitted:</strong> ' +
                 escapeHtml(submission.submitted_at ? new Date(submission.submitted_at).toLocaleString() : "—") + '</p>' +
                 answerRows + (submission.teacher_feedback ? '<div class="question-card"><strong>Teacher feedback</strong><p>' + escapeHtml(submission.teacher_feedback) + '</p></div>' : '') +
+                (state === "pending" ? '<button type="button" class="edit-exercise-button teacher-open-grading" data-open-grading="' + escapeHtml(submission.id) + '">Open marking form</button><div data-grading-host="' + escapeHtml(submission.id) + '"></div>' : '') +
+                (submission.motivational_message ? '<div class="teacher-motivation-note"><strong>Motivational message</strong><p>' + escapeHtml(submission.motivational_message) + '</p></div>' : '') +
                 '</div></details>';
             }).join("");
           return '<details class="teacher-submission-card teacher-activity-group"><summary><strong>' +
@@ -832,6 +834,143 @@ document.addEventListener("DOMContentLoaded", () => {
       }).join("");
       target.innerHTML = '<div class="teacher-submission-list">' + gradeMarkup + '</div>';
       status.textContent = submissions.length + " submission(s), grouped by grade.";
+
+      const checklistItems = [
+        { id: "content", en: "Content and task achievement", ar: "المحتوى وتحقيق المطلوب" },
+        { id: "organization", en: "Organization and paragraphing", ar: "التنظيم وتقسيم الفقرات" },
+        { id: "grammar", en: "Grammar", ar: "القواعد" },
+        { id: "vocabulary", en: "Vocabulary", ar: "المفردات" },
+        { id: "spelling", en: "Spelling", ar: "الإملاء" },
+        { id: "punctuation", en: "Punctuation and capitalization", ar: "علامات الترقيم والحروف الكبيرة" }
+      ];
+      const motivationOptions = [
+        "Excellent effort! Keep it up. — مجهود ممتاز، استمر.",
+        "Good work. Keep practising. — عمل جيد، واصل التدريب.",
+        "You are making progress. — أنت تتقدم، استمر.",
+        "Well done! Focus on the corrections. — أحسنت، ركّز على التصحيحات.",
+        "Keep trying. You can do better. — استمر في المحاولة، يمكنك تقديم الأفضل."
+      ];
+
+      target.onclick = event => {
+        const openButton = event.target.closest("[data-open-grading]");
+        if (!openButton) return;
+        const submission = submissions.find(row => row.id === openButton.dataset.openGrading);
+        const host = target.querySelector('[data-grading-host="' + openButton.dataset.openGrading + '"]');
+        if (!submission || !host) return;
+        const selectedItems = Array.isArray(submission.correction_items) ? submission.correction_items : [];
+        const autoScore = Number(submission.auto_score || 0);
+        host.innerHTML = `
+          <form class="teacher-grading-form" data-grading-form="${escapeHtml(submission.id)}">
+            <h4>Teacher marking</h4>
+            <p class="grading-auto-score">Automatic score already earned: <strong>${autoScore}</strong></p>
+            <div class="grading-score-grid">
+              <label>Total maximum score
+                <input type="number" min="1" max="1000" step="0.5" data-grade-max value="${escapeHtml(submission.max_score ?? submission.total_questions ?? 10)}" required>
+              </label>
+              <label>Manual score
+                <input type="number" min="0" max="1000" step="0.5" data-grade-manual value="${submission.manual_score === null || submission.manual_score === undefined ? "" : escapeHtml(submission.manual_score)}" required>
+              </label>
+            </div>
+            <label class="grading-field-label">Teacher feedback / ملاحظات المعلم
+              <textarea data-grade-feedback rows="3" placeholder="Write feedback for the student">${escapeHtml(submission.teacher_feedback || "")}</textarea>
+            </label>
+            <fieldset class="grading-checklist">
+              <legend>Correction checklist / قائمة التصحيح</legend>
+              ${checklistItems.map(item => '<label><input type="checkbox" data-grade-check value="' + item.id + '" ' + (selectedItems.includes(item.id) ? "checked" : "") + '><span><strong>' + item.en + '</strong><small>' + item.ar + '</small></span></label>').join("")}
+            </fieldset>
+            <label class="grading-field-label">Motivational message / رسالة تشجيعية
+              <select data-grade-motivation>
+                <option value="">Choose a message / اختر رسالة</option>
+                ${motivationOptions.map(message => '<option value="' + escapeHtml(message) + '" ' + (submission.motivational_message === message ? "selected" : "") + '>' + escapeHtml(message) + '</option>').join("")}
+              </select>
+            </label>
+            <div class="grading-actions">
+              <button type="submit" class="edit-exercise-button" data-grade-action="draft">Save draft</button>
+              <button type="submit" class="teacher-submit" data-grade-action="approve">Approve and release result</button>
+            </div>
+            <p class="grading-save-status" role="status"></p>
+          </form>`;
+        openButton.hidden = true;
+      };
+
+      target.onsubmit = async event => {
+        const form = event.target.closest("[data-grading-form]");
+        if (!form) return;
+        event.preventDefault();
+        const action = event.submitter?.dataset.gradeAction || "draft";
+        const submissionId = form.dataset.gradingForm;
+        const statusBox = form.querySelector(".grading-save-status");
+        const buttons = [...form.querySelectorAll("button[type='submit']")];
+        const manualScore = Number(form.querySelector("[data-grade-manual]")?.value);
+        const maxScore = Number(form.querySelector("[data-grade-max]")?.value);
+        const feedbackText = form.querySelector("[data-grade-feedback]")?.value.trim() || "";
+        const motivation = form.querySelector("[data-grade-motivation]")?.value || "";
+        const correctionItems = [...form.querySelectorAll("[data-grade-check]:checked")].map(input => input.value);
+        const submission = submissions.find(row => row.id === submissionId);
+        if (!submission) { statusBox.textContent = "Submission not found. Refresh the results list."; return; }
+        const autoScore = Number(submission.auto_score || 0);
+        if (!Number.isFinite(manualScore) || manualScore < 0 || !Number.isFinite(maxScore) || maxScore <= 0) {
+          statusBox.textContent = "Enter a valid manual score and total maximum score.";
+          return;
+        }
+        if (autoScore + manualScore > maxScore) {
+          statusBox.textContent = "The combined score cannot exceed the total maximum score.";
+          return;
+        }
+        if (action === "approve" && !motivation) {
+          statusBox.textContent = "Choose a motivational message before approving the result.";
+          return;
+        }
+        buttons.forEach(button => { button.disabled = true; });
+        statusBox.textContent = action === "approve" ? "Approving result..." : "Saving draft...";
+        try {
+          const { data: sessionData } = await supabaseClient.auth.getSession();
+          const teacher = sessionData.session?.user;
+          if (!teacher || teacher.email?.toLowerCase() !== TEACHER_EMAIL) {
+            throw new Error("Only the authorised teacher can mark submissions.");
+          }
+          const updateValues = {
+            manual_score: manualScore,
+            max_score: maxScore,
+            teacher_feedback: feedbackText || null,
+            correction_items: correctionItems,
+            motivational_message: motivation || null
+          };
+          if (action === "approve") {
+            updateValues.score = autoScore + manualScore;
+            updateValues.grading_status = "graded";
+            updateValues.graded_at = new Date().toISOString();
+            updateValues.graded_by = teacher.id;
+          } else {
+            updateValues.score = null;
+            updateValues.grading_status = "pending";
+            updateValues.graded_at = null;
+            updateValues.graded_by = null;
+          }
+          const { data, error } = await supabaseClient.from("exercise_submissions")
+            .update(updateValues).eq("id", submissionId).select("id").single();
+          if (error) throw error;
+          if (!data?.id) throw new Error("The database did not confirm the saved marking.");
+          statusBox.textContent = action === "approve"
+            ? "Result approved and saved. The student can see it on the website."
+            : "Draft saved. The result is still hidden from the student.";
+          if (action === "approve") {
+            await loadTeacherSubmissions();
+            const portfolioPanel = document.getElementById("teacherStudentPortfoliosPanel");
+            if (portfolioPanel && !portfolioPanel.hidden) await loadStudentPortfolios();
+          } else {
+            submission.manual_score = manualScore;
+            submission.max_score = maxScore;
+            submission.teacher_feedback = feedbackText;
+            submission.correction_items = correctionItems;
+            submission.motivational_message = motivation;
+          }
+        } catch (saveError) {
+          console.error("Teacher marking save failed:", saveError);
+          statusBox.textContent = saveError.message || "Could not save the marking. Please try again.";
+          buttons.forEach(button => { button.disabled = false; });
+        }
+      };
     } catch (error) {
       console.error("Unable to load student submissions:", error);
       target.innerHTML = '<p class="editor-error">Unable to load student results. Please refresh and try again.</p>';
