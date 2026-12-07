@@ -454,3 +454,9 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .teacher-motivation-note strong { font-size:12px; }
 .teacher-motivation-note p { margin:5px 0 0; color:#5f587b; font-size:13px; }
 @media (max-width:650px) { .grading-score-grid { grid-template-columns:1fr; } .grading-actions { align-items:stretch; flex-direction:column; } .grading-actions button { width:100%; } }
+
+/* Writing task layout */
+.writing-chart-content { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; line-height:1.8; color:#26344a; }
+.writing-instructions-box h3,.writing-chart-box h3,.writing-task-box h3 { margin-top:0; }
+.writing-chart-box { border:1px solid #dce4ef; background:#f8fbff; }
+.writing-task-box textarea { width:100%; min-height:220px; resize:vertical; line-height:1.7; }
