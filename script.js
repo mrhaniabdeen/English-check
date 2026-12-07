@@ -542,10 +542,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const semesterFilter = document.getElementById("studentListSemester");
     list.onclick = async (event) => {
       const resetButton = event.target.closest("[data-reset-student-code]");
-      if (resetButton) {
-        if (status) status.textContent = "Individual reset is not available yet. The server function must be updated first.";
-        return;
-      }
       if (resetButton && !resetButton.disabled) {
         const code = resetButton.dataset.resetStudentCode;
         const student = students.find(item => item.student_code === code);
@@ -559,12 +555,14 @@ document.addEventListener("DOMContentLoaded", () => {
             "reset-student-passwords", { body: { student_code: code } }
           );
           if (invokeError) throw invokeError;
-          if (result?.status !== "success" || !result?.temporary_password) {
+          if (!result?.temporary_password) {
             throw new Error(result?.error || result?.message || "The password reset was not confirmed.");
           }
           temporaryStudentPasswords.set(code, result.temporary_password);
           student.must_change_password = true;
-          if (status) status.textContent = "Password reset successfully for " + code + ". Copy the login details now.";
+          if (status) status.textContent = result.status === "success"
+            ? "Password reset successfully for " + code + ". Copy the login details now."
+            : "Password changed for " + code + ", but the first-login flag could not be updated. Copy the new password and check the profile.";
           render();
         } catch (resetError) {
           console.error("Individual student password reset failed:", resetError);
@@ -625,7 +623,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <td>${escapeHtml(student.phone || "—")}</td>
                 <td class="student-password-actions">
                   <button type="button" class="edit-exercise-button" data-copy-student-code="${escapeHtml(student.student_code)}" ${available ? "" : "disabled"}>${available ? "Copy" : "Copy"}</button>
-                  <button type="button" class="edit-exercise-button" data-reset-student-code="${escapeHtml(student.student_code)}" disabled title="Waiting for the secure server update">Reset</button>
+                  <button type="button" class="edit-exercise-button" data-reset-student-code="${escapeHtml(student.student_code)}">Reset</button>
                 </td>
               </tr>`;
           }).join("")}</tbody>
