@@ -843,8 +843,9 @@ ${(isWriting ? ["Evaluative Essay", "Story", "Informative Essay", "Email", "Char
               if (typeof questions === "string") { try { questions = JSON.parse(questions); } catch (_) { questions = []; } }
               const answerRows = Array.isArray(questions) ? questions.map((question, qIndex) => {
                 const selected = submission.answers?.[String(qIndex)];
+                const writingResponse = submission.answers?.response;
                 const feedback = Array.isArray(submission.feedback) ? submission.feedback.find(item => Number(item.index) === qIndex) : null;
-                const selectedText = Number.isInteger(Number(selected)) ? question.options?.[Number(selected)] : (selected ?? "No answer");
+                const selectedText = writingResponse || (Number.isInteger(Number(selected)) ? question.options?.[Number(selected)] : (selected ?? "No answer"));
                 const correctText = feedback && Number.isInteger(Number(feedback.correct)) ? question.options?.[Number(feedback.correct)] : null;
                 return '<div class="question-card"><strong>Q' + (qIndex + 1) + '. ' + escapeHtml(question.text || "") + '</strong><p>Student answer: ' + escapeHtml(selectedText ?? "No answer") + '</p>' +
                   (correctText !== null ? '<p>Correct answer: ' + escapeHtml(correctText) + '</p><p>' + (feedback.is_correct ? '✓ Correct' : '✗ Incorrect') + '</p>' : '') + '</div>';
@@ -1084,8 +1085,9 @@ ${(isWriting ? ["Evaluative Essay", "Story", "Informative Essay", "Email", "Char
         if (!Array.isArray(questions) || !questions.length) return '<p>Answer details are not available for this activity.</p>';
         return questions.map((question, qIndex) => {
           const selected = submission.answers?.[String(qIndex)];
+          const writingResponse = submission.answers?.response;
           const feedback = Array.isArray(submission.feedback) ? submission.feedback.find(item => Number(item.index) === qIndex) : null;
-          const selectedText = Number.isInteger(Number(selected)) ? question.options?.[Number(selected)] : (selected ?? "No answer");
+          const selectedText = writingResponse || (Number.isInteger(Number(selected)) ? question.options?.[Number(selected)] : (selected ?? "No answer"));
           const correctText = feedback && Number.isInteger(Number(feedback.correct)) ? question.options?.[Number(feedback.correct)] : null;
           return '<div class="question-card"><strong>Q' + (qIndex + 1) + '. ' + escapeHtml(question.text || "") +
             '</strong><p>Student answer: ' + escapeHtml(selectedText ?? "No answer") + '</p>' +
