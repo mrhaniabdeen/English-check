@@ -839,6 +839,166 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   };
 
+  const loadStudentPortfolios = async () => {
+    const target = document.getElementById("teacherStudentPortfoliosList");
+    const status = document.getElementById("teacherStudentPortfoliosStatus");
+    if (!target || !status) return;
+    target.innerHTML = '<p>Loading student portfolios...</p>';
+    status.textContent = "";
+    try {
+      const [{ data: students, error: studentsError }] = await Promise.all([
+        supabaseClient.from("student_profiles")
+          .select("id,full_name,student_code,grade,semester")
+          .order("full_name", { ascending: true }).limit(1000)
+      ]);
+      if (studentsError) throw studentsError;
+      let submissions = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data: batch, error } = await supabaseClient.from("exercise_submissions")
+          .select("id,student_id,exercise_id,answers,feedback,score,total_questions,max_score,grading_status,teacher_feedback,submitted_at,graded_at")
+          .order("submitted_at", { ascending: false }).range(offset, offset + 499);
+        if (error) throw error;
+        submissions = submissions.concat(batch || []);
+        if (!batch || batch.length < 500) break;
+      }
+      const exerciseIds = [...new Set(submissions.map(row => row.exercise_id))];
+      let exercises = [];
+      if (exerciseIds.length) {
+        const { data, error } = await supabaseClient.from("exercises")
+          .select("id,title,section,question_type,content").in("id", exerciseIds);
+        if (error) throw error;
+        exercises = data || [];
+      }
+      const exerciseMap = new Map(exercises.map(row => [row.id, row]));
+      const submissionsByStudent = new Map();
+      submissions.forEach(row => {
+        if (!submissionsByStudent.has(row.student_id)) submissionsByStudent.set(row.student_id, []);
+        submissionsByStudent.get(row.student_id).push(row);
+      });
+      const portfolioData = new Map();
+      const gradeGroups = new Map();
+      (students || []).forEach(student => {
+        const grade = Number(student.grade) || 0;
+        if (!gradeGroups.has(grade)) gradeGroups.set(grade, []);
+        const rows = submissionsByStudent.get(student.id) || [];
+        const scored = rows.filter(row => row.score !== null && row.score !== undefined);
+        const earned = scored.reduce((sum,row) => sum + Number(row.score || 0), 0);
+        const possible = scored.reduce((sum,row) => sum + Number(row.max_score ?? row.total_questions ?? 0), 0);
+        const pending = rows.filter(row => row.grading_status === "pending").length;
+        const summary = {
+          total: rows.length,
+          pending,
+          marked: rows.filter(row => row.grading_status === "graded").length,
+          scored: scored.length,
+          percentage: possible > 0 ? Math.round((earned / possible) * 100) : null
+        };
+        portfolioData.set(student.id, { student, rows, summary });
+        gradeGroups.get(grade).push({ student, rows, summary });
+      });
+      const gradeOrder = [...gradeGroups.keys()].sort((a,b) => {
+        const preferred = [9,10,11,12];
+        const ai = preferred.indexOf(a), bi = preferred.indexOf(b);
+        if (ai !== -1 || bi !== -1) return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+        return a-b;
+      });
+      const renderAnswers = (submission, exercise) => {
+        let questions = exercise?.content || [];
+        if (typeof questions === "string") { try { questions = JSON.parse(questions); } catch (_) { questions = []; } }
+        if (!Array.isArray(questions) || !questions.length) return '<p>Answer details are not available for this activity.</p>';
+        return questions.map((question, qIndex) => {
+          const selected = submission.answers?.[String(qIndex)];
+          const feedback = Array.isArray(submission.feedback) ? submission.feedback.find(item => Number(item.index) === qIndex) : null;
+          const selectedText = Number.isInteger(Number(selected)) ? question.options?.[Number(selected)] : (selected ?? "No answer");
+          const correctText = feedback && Number.isInteger(Number(feedback.correct)) ? question.options?.[Number(feedback.correct)] : null;
+          return '<div class="question-card"><strong>Q' + (qIndex + 1) + '. ' + escapeHtml(question.text || "") +
+            '</strong><p>Student answer: ' + escapeHtml(selectedText ?? "No answer") + '</p>' +
+            (correctText !== null ? '<p>Correct answer: ' + escapeHtml(correctText) + '</p><p>' + (feedback.is_correct ? '✓ Correct' : '✗ Incorrect') + '</p>' : '') +
+            '</div>';
+        }).join("");
+      };
+      const gradeMarkup = gradeOrder.map((grade, gradeIndex) => {
+        const learners = gradeGroups.get(grade).sort((a,b) => String(a.student.full_name || "").localeCompare(String(b.student.full_name || "")));
+        const learnerMarkup = learners.map(({student, rows, summary}) => {
+          const activities = rows.map(submission => {
+            const exercise = exerciseMap.get(submission.exercise_id) || {};
+            const state = submission.grading_status || "not_required";
+            const stateLabel = state === "pending" ? "Awaiting teacher review" : state === "graded" ? "Marked" : "Auto-marked";
+            const score = submission.score !== null && submission.score !== undefined
+              ? escapeHtml(submission.score) + " / " + escapeHtml(submission.max_score ?? submission.total_questions ?? "—") : "—";
+            return { submission, exercise, stateLabel, score };
+          });
+          const activityMarkup = activities.map(({submission,exercise,stateLabel,score}) =>
+            '<details class="teacher-portfolio-activity"><summary><strong>' + escapeHtml(exercise.title || "Untitled activity") +
+            '</strong><span>' + score + '</span><span class="teacher-student-state">' + escapeHtml(stateLabel) +
+            '</span></summary><div class="teacher-submission-details"><p>' + escapeHtml(exercise.section || "") +
+            ' · ' + escapeHtml(exercise.question_type || "") + ' · ' +
+            escapeHtml(submission.submitted_at ? new Date(submission.submitted_at).toLocaleString() : "—") +
+            '</p>' + renderAnswers(submission, exercise) +
+            (submission.teacher_feedback ? '<div class="question-card"><strong>Teacher feedback</strong><p>' + escapeHtml(submission.teacher_feedback) + '</p></div>' : '') +
+            '</div></details>'
+          ).join("");
+          return '<details class="teacher-student-row teacher-portfolio-student"><summary><strong>' +
+            escapeHtml(student.full_name || "Unnamed student") + '</strong><span class="teacher-student-code">' +
+            escapeHtml(student.student_code || "") + '</span><span class="teacher-student-score">' +
+            summary.total + ' activity(s)</span></summary><div class="teacher-submission-details">' +
+            '<div class="teacher-portfolio-summary"><span>Submitted: <strong>' + summary.total +
+            '</strong></span><span>Awaiting marking: <strong>' + summary.pending +
+            '</strong></span><span>Marked: <strong>' + summary.marked +
+            '</strong></span><span>Recorded score rate: <strong>' +
+            (summary.percentage === null ? "—" : summary.percentage + "%") +
+            '</strong></span></div><button type="button" class="edit-exercise-button teacher-print-report" data-print-student-report="' +
+            escapeHtml(student.id) + '">Print student report / Save as PDF</button>' +
+            (activityMarkup || '<p class="editor-empty">This student has no submitted activities yet.</p>') +
+            '</div></details>';
+        }).join("");
+        return '<details class="teacher-grade-group" ' + (gradeIndex === 0 ? 'open' : '') +
+          '><summary><strong>Grade ' + escapeHtml(grade) + '</strong><span>' + learners.length +
+          ' student(s)</span></summary><div class="teacher-grade-activities">' + learnerMarkup + '</div></details>';
+      }).join("");
+      target.innerHTML = gradeMarkup || '<p class="editor-empty">No student accounts found.</p>';
+      status.textContent = (students || []).length + " student portfolio(s) · " + submissions.length + " submitted activity record(s).";
+      target.onclick = event => {
+        const button = event.target.closest("[data-print-student-report]");
+        if (!button) return;
+        const record = portfolioData.get(button.dataset.printStudentReport);
+        if (!record) return;
+        const { student, rows, summary } = record;
+        const reportRows = rows.map(submission => {
+          const exercise = exerciseMap.get(submission.exercise_id) || {};
+          const state = submission.grading_status === "pending" ? "Awaiting teacher review" :
+            submission.grading_status === "graded" ? "Marked" : "Auto-marked";
+          const score = submission.score !== null && submission.score !== undefined
+            ? String(submission.score) + " / " + String(submission.max_score ?? submission.total_questions ?? "—") : "Not available";
+          return '<tr><td>' + escapeHtml(exercise.title || "Untitled activity") + '</td><td>' +
+            escapeHtml(exercise.section || "") + '</td><td>' +
+            escapeHtml(submission.submitted_at ? new Date(submission.submitted_at).toLocaleDateString() : "—") +
+            '</td><td>' + escapeHtml(score) + '</td><td>' + escapeHtml(state) + '</td></tr>';
+        }).join("");
+        const printWindow = window.open("", "_blank");
+        if (!printWindow) { alert("Please allow pop-ups to print the student report."); return; }
+        printWindow.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Student Portfolio</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#202b40}h1{margin-bottom:4px}p{color:#596579}.summary{display:flex;gap:20px;flex-wrap:wrap;margin:24px 0}.summary div{border:1px solid #dce2eb;padding:12px;border-radius:8px}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #dce2eb;padding:10px;text-align:left;font-size:13px}th{background:#f2f5fa}@media print{body{padding:0}}</style></head><body><h1>Student Activity Report</h1><p>English Check · Generated ' +
+          escapeHtml(new Date().toLocaleDateString()) + '</p><h2>' + escapeHtml(student.full_name || "") +
+          '</h2><p>Student code: ' + escapeHtml(student.student_code || "") + ' · Grade ' +
+          escapeHtml(student.grade) + ' · Semester ' + escapeHtml(student.semester) +
+          '</p><div class="summary"><div>Activities submitted: <strong>' + summary.total +
+          '</strong></div><div>Awaiting marking: <strong>' + summary.pending +
+          '</strong></div><div>Marked: <strong>' + summary.marked +
+          '</strong></div><div>Recorded score rate: <strong>' +
+          (summary.percentage === null ? "—" : summary.percentage + "%") +
+          '</strong></div></div><h3>Activity record</h3><table><thead><tr><th>Activity</th><th>Section</th><th>Date</th><th>Score</th><th>Status</th></tr></thead><tbody>' +
+          (reportRows || '<tr><td colspan="5">No submitted activities yet.</td></tr>') +
+          '</tbody></table></body></html>');
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.print();
+      };
+    } catch (error) {
+      console.error("Unable to load student portfolios:", error);
+      target.innerHTML = '<p class="editor-error">Unable to load student portfolios. Please refresh and try again.</p>';
+      status.textContent = error.message || "Loading failed.";
+    }
+  };
+
   const showTeacherPanel = (email) => {
     teacherSessionActive = true; currentStudentProfile = null; setStudentHeader();
     setView(`
@@ -847,8 +1007,8 @@ document.addEventListener("DOMContentLoaded", () => {
         <p class="eyebrow">ENGLISH CHECK · ADMINISTRATION</p>
         <h2 class="view-title">Teacher Panel</h2>
         <p class="view-description">Signed in as <strong>${escapeHtml(email)}</strong></p>
-        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div><div class="teacher-management-actions"><button type="button" class="edit-exercise-button" id="showTeacherSubmissionsButton">Student Results &amp; Submissions</button><button type="button" class="add-exercise-button" id="addExerciseButton">+ Add Exercise</button><button type="button" class="edit-exercise-button" id="editExerciseButton">Edit Exercise</button><button type="button" class="edit-exercise-button" id="previewAsStudentButton">Preview as Student</button><button type="button" class="edit-exercise-button" id="toggleManualStudentPanelButton">Add Students</button><button type="button" class="edit-exercise-button" id="toggleStudentImportButton">Import Students from Excel</button><button type="button" class="edit-exercise-button" id="toggleStudentListButton">Student List</button></div></div><div id="manualStudentPanel" class="student-import-panel" hidden><h3>Add students manually</h3><p>Enter one student name per line, then select the grade and semester. Student codes and temporary passwords will be generated automatically.</p><form id="manualStudentForm"><div class="editor-meta-grid"><label>Grade<select name="grade" required>${[5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select name="semester" required><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label></div><label class="manual-student-names-label">Student names<textarea id="manualStudentNames" rows="7" placeholder="Enter one student name per line" required></textarea></label><label class="manual-student-names-label">Student phone numbers (optional)<textarea id="manualStudentPhones" rows="7" placeholder="Enter one phone number per line, in the same order as the names"></textarea></label><p class="view-description">If you add phone numbers, enter one line for each student. Leave a line blank if a student has no phone number.</p><p id="manualStudentPreview" role="status">0 student name(s) entered.</p><button type="submit" class="teacher-submit" id="addManualStudentsButton">Add students</button><p id="manualStudentMessage" role="status"></p></form></div><div id="teacherStudentPanel" class="student-import-panel" hidden><h3>Registered students</h3><p>Search by student name or code, or filter the list by grade and semester.</p><div class="student-list-filters"><label>Search<input id="studentListSearch" type="search" placeholder="Student name or code"></label><label>Grade<select id="studentListGrade"><option value="">All grades</option>${[5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select id="studentListSemester"><option value="">All semesters</option><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label><button type="button" class="edit-exercise-button" id="refreshStudentListButton">Refresh</button></div><p id="teacherStudentStatus" role="status"></p><div id="teacherStudentList" class="teacher-student-list"><p>Open the student list to load records.</p></div></div><div id="studentImportPanel" class="student-import-panel" hidden><h3>Import students from Excel</h3><p>Required columns: Student Name, Grade, Semester. Student Phone is optional. Maximum 200 rows per upload.</p><input id="studentExcelFile" type="file" accept=".xlsx,.xls,.csv"><div id="studentImportPreview" role="status"></div><button type="button" class="teacher-submit" id="importStudentsButton" disabled>Import students</button><p id="studentImportMessage" role="status"></p></div>
-        <div id="teacherSubmissionsPanel" class="student-import-panel" hidden><h3>Student Results &amp; Submissions</h3><p>Review submitted answers, automatic scores and marking status. This screen does not change saved results.</p><p id="teacherSubmissionsStatus" role="status"></p><div id="teacherSubmissionsList"></div><button type="button" class="edit-exercise-button" id="refreshTeacherSubmissionsButton">Refresh results</button></div><div id="teacherExerciseList" class="teacher-exercise-list" hidden><p>Loading exercises...</p></div>
+        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div><div class="teacher-management-actions"><button type="button" class="edit-exercise-button" id="showTeacherSubmissionsButton">Student Results &amp; Submissions</button><button type="button" class="edit-exercise-button" id="showStudentPortfoliosButton">Student Portfolios &amp; Reports</button><button type="button" class="add-exercise-button" id="addExerciseButton">+ Add Exercise</button><button type="button" class="edit-exercise-button" id="editExerciseButton">Edit Exercise</button><button type="button" class="edit-exercise-button" id="previewAsStudentButton">Preview as Student</button><button type="button" class="edit-exercise-button" id="toggleManualStudentPanelButton">Add Students</button><button type="button" class="edit-exercise-button" id="toggleStudentImportButton">Import Students from Excel</button><button type="button" class="edit-exercise-button" id="toggleStudentListButton">Student List</button></div></div><div id="manualStudentPanel" class="student-import-panel" hidden><h3>Add students manually</h3><p>Enter one student name per line, then select the grade and semester. Student codes and temporary passwords will be generated automatically.</p><form id="manualStudentForm"><div class="editor-meta-grid"><label>Grade<select name="grade" required>${[5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select name="semester" required><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label></div><label class="manual-student-names-label">Student names<textarea id="manualStudentNames" rows="7" placeholder="Enter one student name per line" required></textarea></label><label class="manual-student-names-label">Student phone numbers (optional)<textarea id="manualStudentPhones" rows="7" placeholder="Enter one phone number per line, in the same order as the names"></textarea></label><p class="view-description">If you add phone numbers, enter one line for each student. Leave a line blank if a student has no phone number.</p><p id="manualStudentPreview" role="status">0 student name(s) entered.</p><button type="submit" class="teacher-submit" id="addManualStudentsButton">Add students</button><p id="manualStudentMessage" role="status"></p></form></div><div id="teacherStudentPanel" class="student-import-panel" hidden><h3>Registered students</h3><p>Search by student name or code, or filter the list by grade and semester.</p><div class="student-list-filters"><label>Search<input id="studentListSearch" type="search" placeholder="Student name or code"></label><label>Grade<select id="studentListGrade"><option value="">All grades</option>${[5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select id="studentListSemester"><option value="">All semesters</option><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label><button type="button" class="edit-exercise-button" id="refreshStudentListButton">Refresh</button></div><p id="teacherStudentStatus" role="status"></p><div id="teacherStudentList" class="teacher-student-list"><p>Open the student list to load records.</p></div></div><div id="studentImportPanel" class="student-import-panel" hidden><h3>Import students from Excel</h3><p>Required columns: Student Name, Grade, Semester. Student Phone is optional. Maximum 200 rows per upload.</p><input id="studentExcelFile" type="file" accept=".xlsx,.xls,.csv"><div id="studentImportPreview" role="status"></div><button type="button" class="teacher-submit" id="importStudentsButton" disabled>Import students</button><p id="studentImportMessage" role="status"></p></div>
+        <div id="teacherStudentPortfoliosPanel" class="student-import-panel" hidden><h3>Student Portfolios &amp; Reports</h3><p>Each student has one portfolio containing all submitted activities. Open a student to review work or print a summary report.</p><p id="teacherStudentPortfoliosStatus" role="status"></p><div id="teacherStudentPortfoliosList"></div><button type="button" class="edit-exercise-button" id="refreshTeacherStudentPortfoliosButton">Refresh portfolios</button></div><div id="teacherSubmissionsPanel" class="student-import-panel" hidden><h3>Student Results &amp; Submissions</h3><p>Review submitted answers, automatic scores and marking status. This screen does not change saved results.</p><p id="teacherSubmissionsStatus" role="status"></p><div id="teacherSubmissionsList"></div><button type="button" class="edit-exercise-button" id="refreshTeacherSubmissionsButton">Refresh results</button></div><div id="teacherExerciseList" class="teacher-exercise-list" hidden><p>Loading exercises...</p></div>
         <button class="teacher-submit teacher-logout" id="teacherLogoutButton" type="button">Log out</button>
       </div>`);
     document.getElementById("showTeacherSubmissionsButton")?.addEventListener("click", () => {
@@ -858,6 +1018,13 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!panel.hidden) loadTeacherSubmissions();
     });
     document.getElementById("refreshTeacherSubmissionsButton")?.addEventListener("click", loadTeacherSubmissions);
+    document.getElementById("showStudentPortfoliosButton")?.addEventListener("click", () => {
+      const panel = document.getElementById("teacherStudentPortfoliosPanel");
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) loadStudentPortfolios();
+    });
+    document.getElementById("refreshTeacherStudentPortfoliosButton")?.addEventListener("click", loadStudentPortfolios);
     document.getElementById("addExerciseButton")?.addEventListener("click", () => showExerciseEditor());
     document.getElementById("previewAsStudentButton")?.addEventListener("click", showTeacherPreviewGrades);
     document.getElementById("toggleManualStudentPanelButton")?.addEventListener("click", () => { const panel = document.getElementById("manualStudentPanel"); if (panel) panel.hidden = !panel.hidden; });
