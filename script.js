@@ -477,14 +477,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!form || !namesInput || !phonesInput || !message || !preview || !submitButton) return;
 
     namesInput.addEventListener("input", () => {
-      const names = namesInput.value.split(/\\r?\\n/).map(name => name.trim()).filter(Boolean);
+      const names = namesInput.value.split(/\r?\n/).map(name => name.trim()).filter(Boolean);
       preview.textContent = names.length + " student name(s) entered.";
     });
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const names = namesInput.value.split(/\\r?\\n/).map(name => name.trim()).filter(Boolean);
-      const phoneLines = phonesInput.value.split(/\\r?\\n/).map(phone => phone.trim());
+      const names = namesInput.value.split(/\r?\n/).map(name => name.trim()).filter(Boolean);
+      const phoneLines = phonesInput.value.split(/\r?\n/).map(phone => phone.trim());
       const hasAnyPhone = phoneLines.some(Boolean);
       const grade = Number(form.elements.grade.value);
       const semester = Number(form.elements.semester.value);
