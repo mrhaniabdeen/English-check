@@ -898,7 +898,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const gradeOrder = [...gradeGroups.keys()].sort((a,b) => {
         const preferred = [9,10,11,12];
         const ai = preferred.indexOf(a), bi = preferred.indexOf(b);
-        if (ai !== -1 || bi !== -1) return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+        if (ai !== -1 && bi !== -1) return ai - bi;
+        if (ai !== -1) return -1;
+        if (bi !== -1) return 1;
         return a-b;
       });
       const renderAnswers = (submission, exercise) => {
