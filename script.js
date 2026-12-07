@@ -541,20 +541,53 @@ document.addEventListener("DOMContentLoaded", () => {
     const gradeFilter = document.getElementById("studentListGrade");
     const semesterFilter = document.getElementById("studentListSemester");
     list.onclick = async (event) => {
-      const button = event.target.closest("[data-copy-student-code]");
-      if (!button || button.disabled) return;
-      const code = button.dataset.copyStudentCode;
+      const resetButton = event.target.closest("[data-reset-student-code]");
+      if (resetButton && !resetButton.disabled) {
+        const code = resetButton.dataset.resetStudentCode;
+        const student = students.find(item => item.student_code === code);
+        if (!student) return;
+        if (!window.confirm("Reset the password for " + student.full_name + " (" + code + ") only?")) return;
+        resetButton.disabled = true;
+        resetButton.textContent = "Resetting...";
+        if (status) status.textContent = "Resetting password for " + code + "...";
+        try {
+          const { data: result, error: invokeError } = await supabaseClient.functions.invoke(
+            "reset-student-passwords", { body: { student_code: code } }
+          );
+          if (invokeError) throw invokeError;
+          if (result?.status !== "success" || !result?.temporary_password) {
+            throw new Error(result?.error || result?.message || "The password reset was not confirmed.");
+          }
+          temporaryStudentPasswords.set(code, result.temporary_password);
+          student.must_change_password = true;
+          if (status) status.textContent = "Password reset successfully for " + code + ". Copy the login details now.";
+          render();
+        } catch (resetError) {
+          console.error("Individual student password reset failed:", resetError);
+          if (status) status.textContent = "Reset failed for " + code + ": " + (resetError.message || "Please try again.");
+          resetButton.disabled = false;
+          resetButton.textContent = "Reset";
+        }
+        return;
+      }
+      const copyButton = event.target.closest("[data-copy-student-code]");
+      if (!copyButton || copyButton.disabled) return;
+      const code = copyButton.dataset.copyStudentCode;
       const student = students.find(item => item.student_code === code);
       const password = temporaryStudentPasswords.get(code);
-      if (!student || !password || !student.must_change_password) return;
-      const message = "Login details for English Check\\n\\nStudent name: " + student.full_name +
-        "\\nStudent code: " + student.student_code +
-        "\\nTemporary password: " + password +
-        "\\n\\nWebsite: https://english-check.pages.dev/\\n\\nPlease log in and change the temporary password on your first visit.";
+      if (!student || !password) return;
+      const message = "Login details for English Check\n" +
+        "Student name: " + student.full_name + "\n" +
+        "Student code: " + student.student_code + "\n" +
+        "Grade: " + student.grade + "\n" +
+        "Semester: " + student.semester + "\n" +
+        "Temporary password: " + password + "\n" +
+        "Website: https://english-check.pages.dev/\n" +
+        "Please log in and change the temporary password on your first visit.";
       try {
         await navigator.clipboard.writeText(message);
-        button.textContent = "Copied";
-        setTimeout(() => { button.textContent = "Copy"; }, 1800);
+        copyButton.textContent = "Copied";
+        setTimeout(() => { copyButton.textContent = "Copy"; }, 1800);
       } catch (_) {
         if (status) status.textContent = "Could not copy automatically. Check browser clipboard permissions.";
       }
@@ -576,12 +609,21 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       list.innerHTML = `
         <div class="student-table-wrap"><table class="student-table">
-          <thead><tr><th>Student name</th><th>Student code</th><th>Grade</th><th>Semester</th><th>Phone</th><th>Login details</th></tr></thead>
+          <thead><tr><th>Student name</th><th>Student code</th><th>Grade</th><th>Semester</th><th>Phone</th><th>Actions</th></tr></thead>
           <tbody>${filtered.map(student => {
-            const available = Boolean(student.must_change_password && temporaryStudentPasswords.has(student.student_code));
+            const available = temporaryStudentPasswords.has(student.student_code);
             return `
-              <tr><td>${escapeHtml(student.full_name)}</td><td><code>${escapeHtml(student.student_code)}</code></td><td>Grade ${escapeHtml(student.grade)}</td><td>Semester ${escapeHtml(student.semester)}</td><td>${escapeHtml(student.phone || "—")}</td><td><button type="button" class="edit-exercise-button" data-copy-student-code="${escapeHtml(student.student_code)}" ${available ? "" : "disabled"}>${available ? "Copy" : "Unavailable"}</button></td></tr>
-            `;
+              <tr>
+                <td>${escapeHtml(student.full_name)}</td>
+                <td><code>${escapeHtml(student.student_code)}</code></td>
+                <td>Grade ${escapeHtml(student.grade)}</td>
+                <td>Semester ${escapeHtml(student.semester)}</td>
+                <td>${escapeHtml(student.phone || "—")}</td>
+                <td class="student-password-actions">
+                  <button type="button" class="edit-exercise-button" data-copy-student-code="${escapeHtml(student.student_code)}" ${available ? "" : "disabled"}>${available ? "Copy" : "Copy"}</button>
+                  <button type="button" class="edit-exercise-button" data-reset-student-code="${escapeHtml(student.student_code)}">Reset</button>
+                </td>
+              </tr>`;
           }).join("")}</tbody>
         </table></div>`;
     };
@@ -670,7 +712,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <p class="eyebrow">ENGLISH CHECK · ADMINISTRATION</p>
         <h2 class="view-title">Teacher Panel</h2>
         <p class="view-description">Signed in as <strong>${escapeHtml(email)}</strong></p>
-        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div><div class="teacher-management-actions"><button type="button" class="add-exercise-button" id="addExerciseButton">+ Add Exercise</button><button type="button" class="edit-exercise-button" id="editExerciseButton">Edit Exercise</button><button type="button" class="edit-exercise-button" id="previewAsStudentButton">Preview as Student</button><button type="button" class="edit-exercise-button" id="toggleManualStudentPanelButton">Add Students</button><button type="button" class="edit-exercise-button" id="toggleStudentImportButton">Import Students from Excel</button><button type="button" class="edit-exercise-button" id="toggleStudentListButton">Student List</button><button type="button" class="edit-exercise-button" id="resetStudentPasswordsButton">Reset temporary passwords (9 students)</button></div></div><div id="passwordResetPanel" class="student-import-panel"><h3>Temporary password reset</h3><p>Passwords are shown only to the signed-in teacher in this page session. They are not saved in the student database. Copy the details before refreshing or closing the page.</p><p id="passwordResetMessage" role="status"></p><div id="passwordResetReport"></div></div><div id="manualStudentPanel" class="student-import-panel" hidden><h3>Add students manually</h3><p>Enter one student name per line, then select the grade and semester. Student codes and temporary passwords will be generated automatically.</p><form id="manualStudentForm"><div class="editor-meta-grid"><label>Grade<select name="grade" required>${[5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select name="semester" required><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label></div><label class="manual-student-names-label">Student names<textarea id="manualStudentNames" rows="7" placeholder="Enter one student name per line" required></textarea></label><p id="manualStudentPreview" role="status">0 student name(s) entered.</p><button type="submit" class="teacher-submit" id="addManualStudentsButton">Add students</button><p id="manualStudentMessage" role="status"></p></form></div><div id="teacherStudentPanel" class="student-import-panel" hidden><h3>Registered students</h3><p>Search by student name or code, or filter the list by grade and semester.</p><div class="student-list-filters"><label>Search<input id="studentListSearch" type="search" placeholder="Student name or code"></label><label>Grade<select id="studentListGrade"><option value="">All grades</option>${[5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select id="studentListSemester"><option value="">All semesters</option><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label><button type="button" class="edit-exercise-button" id="refreshStudentListButton">Refresh</button></div><p id="teacherStudentStatus" role="status"></p><div id="teacherStudentList" class="teacher-student-list"><p>Open the student list to load records.</p></div></div><div id="studentImportPanel" class="student-import-panel" hidden><h3>Import students from Excel</h3><p>Required columns: Student Name, Grade, Semester. Student Phone is optional. Maximum 200 rows per upload.</p><input id="studentExcelFile" type="file" accept=".xlsx,.xls,.csv"><div id="studentImportPreview" role="status"></div><button type="button" class="teacher-submit" id="importStudentsButton" disabled>Import students</button><p id="studentImportMessage" role="status"></p></div>
+        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div><div class="teacher-management-actions"><button type="button" class="add-exercise-button" id="addExerciseButton">+ Add Exercise</button><button type="button" class="edit-exercise-button" id="editExerciseButton">Edit Exercise</button><button type="button" class="edit-exercise-button" id="previewAsStudentButton">Preview as Student</button><button type="button" class="edit-exercise-button" id="toggleManualStudentPanelButton">Add Students</button><button type="button" class="edit-exercise-button" id="toggleStudentImportButton">Import Students from Excel</button><button type="button" class="edit-exercise-button" id="toggleStudentListButton">Student List</button></div></div><div id="manualStudentPanel" class="student-import-panel" hidden><h3>Add students manually</h3><p>Enter one student name per line, then select the grade and semester. Student codes and temporary passwords will be generated automatically.</p><form id="manualStudentForm"><div class="editor-meta-grid"><label>Grade<select name="grade" required>${[5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select name="semester" required><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label></div><label class="manual-student-names-label">Student names<textarea id="manualStudentNames" rows="7" placeholder="Enter one student name per line" required></textarea></label><p id="manualStudentPreview" role="status">0 student name(s) entered.</p><button type="submit" class="teacher-submit" id="addManualStudentsButton">Add students</button><p id="manualStudentMessage" role="status"></p></form></div><div id="teacherStudentPanel" class="student-import-panel" hidden><h3>Registered students</h3><p>Search by student name or code, or filter the list by grade and semester.</p><div class="student-list-filters"><label>Search<input id="studentListSearch" type="search" placeholder="Student name or code"></label><label>Grade<select id="studentListGrade"><option value="">All grades</option>${[5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select id="studentListSemester"><option value="">All semesters</option><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label><button type="button" class="edit-exercise-button" id="refreshStudentListButton">Refresh</button></div><p id="teacherStudentStatus" role="status"></p><div id="teacherStudentList" class="teacher-student-list"><p>Open the student list to load records.</p></div></div><div id="studentImportPanel" class="student-import-panel" hidden><h3>Import students from Excel</h3><p>Required columns: Student Name, Grade, Semester. Student Phone is optional. Maximum 200 rows per upload.</p><input id="studentExcelFile" type="file" accept=".xlsx,.xls,.csv"><div id="studentImportPreview" role="status"></div><button type="button" class="teacher-submit" id="importStudentsButton" disabled>Import students</button><p id="studentImportMessage" role="status"></p></div>
         <div id="teacherExerciseList" class="teacher-exercise-list" hidden><p>Loading exercises...</p></div>
         <button class="teacher-submit teacher-logout" id="teacherLogoutButton" type="button">Log out</button>
       </div>`);
@@ -688,7 +730,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
     document.getElementById("refreshStudentListButton")?.addEventListener("click", loadTeacherStudents);
-    setupTemporaryPasswordReset();
     setupManualStudentEntry();
     setupStudentImport();
     const exerciseList = document.getElementById("teacherExerciseList");
