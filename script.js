@@ -750,6 +750,72 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   };
 
+
+  const loadTeacherSubmissions = async () => {
+    const target = document.getElementById("teacherSubmissionsList");
+    const status = document.getElementById("teacherSubmissionsStatus");
+    if (!target || !status) return;
+    target.innerHTML = '<p>Loading student submissions...</p>';
+    status.textContent = "";
+    try {
+      const { data: submissions, error } = await supabaseClient.from("exercise_submissions")
+        .select("id,student_id,exercise_id,answers,feedback,score,total_questions,auto_score,manual_score,max_score,grading_status,teacher_feedback,correction_items,motivational_message,submitted_at,graded_at")
+        .order("submitted_at", { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      if (!submissions?.length) {
+        target.innerHTML = '<p class="editor-empty">No student submissions have been received yet.</p>';
+        status.textContent = "0 submissions";
+        return;
+      }
+      const studentIds = [...new Set(submissions.map(row => row.student_id))];
+      const exerciseIds = [...new Set(submissions.map(row => row.exercise_id))];
+      const [{ data: students, error: studentsError }, { data: exercises, error: exercisesError }] = await Promise.all([
+        supabaseClient.from("student_profiles").select("id,full_name,student_code,grade,semester").in("id", studentIds),
+        supabaseClient.from("exercises").select("id,title,section,question_type,content").in("id", exerciseIds)
+      ]);
+      if (studentsError) throw studentsError;
+      if (exercisesError) throw exercisesError;
+      const studentMap = new Map((students || []).map(row => [row.id, row]));
+      const exerciseMap = new Map((exercises || []).map(row => [row.id, row]));
+      const formatDate = value => value ? new Date(value).toLocaleString() : "—";
+      target.innerHTML = '<div class="teacher-submission-list">' + submissions.map((submission, index) => {
+        const student = studentMap.get(submission.student_id);
+        const exercise = exerciseMap.get(submission.exercise_id);
+        const state = submission.grading_status || "not_required";
+        const stateLabel = state === "pending" ? "Awaiting teacher review" : state === "graded" ? "Marked" : "Auto-marked";
+        const gradeLabel = submission.score !== null && submission.score !== undefined
+          ? escapeHtml(submission.score) + (submission.max_score !== null && submission.max_score !== undefined ? " / " + escapeHtml(submission.max_score) : "")
+          : "Not available";
+        let questions = exercise?.content || [];
+        if (typeof questions === "string") { try { questions = JSON.parse(questions); } catch (_) { questions = []; } }
+        const answerRows = Array.isArray(questions) ? questions.map((question, qIndex) => {
+          const selected = submission.answers?.[String(qIndex)];
+          const feedback = Array.isArray(submission.feedback) ? submission.feedback.find(item => Number(item.index) === qIndex) : null;
+          const selectedText = Number.isInteger(Number(selected)) ? question.options?.[Number(selected)] : (selected ?? "No answer");
+          const correctText = feedback && Number.isInteger(Number(feedback.correct)) ? question.options?.[Number(feedback.correct)] : null;
+          return '<div class="question-card"><strong>Q' + (qIndex + 1) + '. ' + escapeHtml(question.text || "") + '</strong><p>Student answer: ' + escapeHtml(selectedText ?? "No answer") + '</p>' +
+            (correctText !== null ? '<p>Correct answer: ' + escapeHtml(correctText) + '</p><p>' + (feedback.is_correct ? '✓ Correct' : '✗ Incorrect') + '</p>' : '') +
+            '</div>';
+        }).join("") : '<p>Answer details are not available in this format.</p>';
+        return '<details class="teacher-submission-card" ' + (index === 0 ? 'open' : '') + '><summary><strong>' +
+          escapeHtml(student?.full_name || "Unknown student") + '</strong> · ' + escapeHtml(student?.student_code || "") +
+          '<br><span>' + escapeHtml(exercise?.title || "Unknown exercise") + ' · Grade ' + escapeHtml(student?.grade ?? "—") +
+          ' · Semester ' + escapeHtml(student?.semester ?? "—") + '</span><br><span>Grade: ' + gradeLabel +
+          ' · ' + escapeHtml(stateLabel) + ' · ' + escapeHtml(formatDate(submission.submitted_at)) + '</span></summary>' +
+          '<div class="teacher-submission-details"><p><strong>Activity:</strong> ' + escapeHtml(exercise?.section || "") +
+          ' · ' + escapeHtml(exercise?.question_type || "") + '</p>' + answerRows +
+          (submission.teacher_feedback ? '<div class="question-card"><strong>Teacher feedback</strong><p>' + escapeHtml(submission.teacher_feedback) + '</p></div>' : '') +
+          '</div></details>';
+      }).join("") + '</div>';
+      status.textContent = submissions.length + " most recent submission(s) shown.";
+    } catch (error) {
+      console.error("Unable to load student submissions:", error);
+      target.innerHTML = '<p class="editor-error">Unable to load student submissions. Please refresh and try again.</p>';
+      status.textContent = error.message || "Loading failed.";
+    }
+  };
+
   const showTeacherPanel = (email) => {
     teacherSessionActive = true; currentStudentProfile = null; setStudentHeader();
     setView(`
@@ -758,10 +824,17 @@ document.addEventListener("DOMContentLoaded", () => {
         <p class="eyebrow">ENGLISH CHECK · ADMINISTRATION</p>
         <h2 class="view-title">Teacher Panel</h2>
         <p class="view-description">Signed in as <strong>${escapeHtml(email)}</strong></p>
-        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div><div class="teacher-management-actions"><button type="button" class="add-exercise-button" id="addExerciseButton">+ Add Exercise</button><button type="button" class="edit-exercise-button" id="editExerciseButton">Edit Exercise</button><button type="button" class="edit-exercise-button" id="previewAsStudentButton">Preview as Student</button><button type="button" class="edit-exercise-button" id="toggleManualStudentPanelButton">Add Students</button><button type="button" class="edit-exercise-button" id="toggleStudentImportButton">Import Students from Excel</button><button type="button" class="edit-exercise-button" id="toggleStudentListButton">Student List</button></div></div><div id="manualStudentPanel" class="student-import-panel" hidden><h3>Add students manually</h3><p>Enter one student name per line, then select the grade and semester. Student codes and temporary passwords will be generated automatically.</p><form id="manualStudentForm"><div class="editor-meta-grid"><label>Grade<select name="grade" required>${[5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select name="semester" required><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label></div><label class="manual-student-names-label">Student names<textarea id="manualStudentNames" rows="7" placeholder="Enter one student name per line" required></textarea></label><label class="manual-student-names-label">Student phone numbers (optional)<textarea id="manualStudentPhones" rows="7" placeholder="Enter one phone number per line, in the same order as the names"></textarea></label><p class="view-description">If you add phone numbers, enter one line for each student. Leave a line blank if a student has no phone number.</p><p id="manualStudentPreview" role="status">0 student name(s) entered.</p><button type="submit" class="teacher-submit" id="addManualStudentsButton">Add students</button><p id="manualStudentMessage" role="status"></p></form></div><div id="teacherStudentPanel" class="student-import-panel" hidden><h3>Registered students</h3><p>Search by student name or code, or filter the list by grade and semester.</p><div class="student-list-filters"><label>Search<input id="studentListSearch" type="search" placeholder="Student name or code"></label><label>Grade<select id="studentListGrade"><option value="">All grades</option>${[5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select id="studentListSemester"><option value="">All semesters</option><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label><button type="button" class="edit-exercise-button" id="refreshStudentListButton">Refresh</button></div><p id="teacherStudentStatus" role="status"></p><div id="teacherStudentList" class="teacher-student-list"><p>Open the student list to load records.</p></div></div><div id="studentImportPanel" class="student-import-panel" hidden><h3>Import students from Excel</h3><p>Required columns: Student Name, Grade, Semester. Student Phone is optional. Maximum 200 rows per upload.</p><input id="studentExcelFile" type="file" accept=".xlsx,.xls,.csv"><div id="studentImportPreview" role="status"></div><button type="button" class="teacher-submit" id="importStudentsButton" disabled>Import students</button><p id="studentImportMessage" role="status"></p></div>
-        <div id="teacherExerciseList" class="teacher-exercise-list" hidden><p>Loading exercises...</p></div>
+        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div><div class="teacher-management-actions"><button type="button" class="edit-exercise-button" id="showTeacherSubmissionsButton">Student Results &amp; Submissions</button><button type="button" class="add-exercise-button" id="addExerciseButton">+ Add Exercise</button><button type="button" class="edit-exercise-button" id="editExerciseButton">Edit Exercise</button><button type="button" class="edit-exercise-button" id="previewAsStudentButton">Preview as Student</button><button type="button" class="edit-exercise-button" id="toggleManualStudentPanelButton">Add Students</button><button type="button" class="edit-exercise-button" id="toggleStudentImportButton">Import Students from Excel</button><button type="button" class="edit-exercise-button" id="toggleStudentListButton">Student List</button></div></div><div id="manualStudentPanel" class="student-import-panel" hidden><h3>Add students manually</h3><p>Enter one student name per line, then select the grade and semester. Student codes and temporary passwords will be generated automatically.</p><form id="manualStudentForm"><div class="editor-meta-grid"><label>Grade<select name="grade" required>${[5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select name="semester" required><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label></div><label class="manual-student-names-label">Student names<textarea id="manualStudentNames" rows="7" placeholder="Enter one student name per line" required></textarea></label><label class="manual-student-names-label">Student phone numbers (optional)<textarea id="manualStudentPhones" rows="7" placeholder="Enter one phone number per line, in the same order as the names"></textarea></label><p class="view-description">If you add phone numbers, enter one line for each student. Leave a line blank if a student has no phone number.</p><p id="manualStudentPreview" role="status">0 student name(s) entered.</p><button type="submit" class="teacher-submit" id="addManualStudentsButton">Add students</button><p id="manualStudentMessage" role="status"></p></form></div><div id="teacherStudentPanel" class="student-import-panel" hidden><h3>Registered students</h3><p>Search by student name or code, or filter the list by grade and semester.</p><div class="student-list-filters"><label>Search<input id="studentListSearch" type="search" placeholder="Student name or code"></label><label>Grade<select id="studentListGrade"><option value="">All grades</option>${[5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select id="studentListSemester"><option value="">All semesters</option><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label><button type="button" class="edit-exercise-button" id="refreshStudentListButton">Refresh</button></div><p id="teacherStudentStatus" role="status"></p><div id="teacherStudentList" class="teacher-student-list"><p>Open the student list to load records.</p></div></div><div id="studentImportPanel" class="student-import-panel" hidden><h3>Import students from Excel</h3><p>Required columns: Student Name, Grade, Semester. Student Phone is optional. Maximum 200 rows per upload.</p><input id="studentExcelFile" type="file" accept=".xlsx,.xls,.csv"><div id="studentImportPreview" role="status"></div><button type="button" class="teacher-submit" id="importStudentsButton" disabled>Import students</button><p id="studentImportMessage" role="status"></p></div>
+        <div id="teacherSubmissionsPanel" class="student-import-panel" hidden><h3>Student Results &amp; Submissions</h3><p>Review submitted answers, automatic scores and marking status. This screen does not change saved results.</p><p id="teacherSubmissionsStatus" role="status"></p><div id="teacherSubmissionsList"></div><button type="button" class="edit-exercise-button" id="refreshTeacherSubmissionsButton">Refresh results</button></div><div id="teacherExerciseList" class="teacher-exercise-list" hidden><p>Loading exercises...</p></div>
         <button class="teacher-submit teacher-logout" id="teacherLogoutButton" type="button">Log out</button>
       </div>`);
+    document.getElementById("showTeacherSubmissionsButton")?.addEventListener("click", () => {
+      const panel = document.getElementById("teacherSubmissionsPanel");
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) loadTeacherSubmissions();
+    });
+    document.getElementById("refreshTeacherSubmissionsButton")?.addEventListener("click", loadTeacherSubmissions);
     document.getElementById("addExerciseButton")?.addEventListener("click", () => showExerciseEditor());
     document.getElementById("previewAsStudentButton")?.addEventListener("click", showTeacherPreviewGrades);
     document.getElementById("toggleManualStudentPanelButton")?.addEventListener("click", () => { const panel = document.getElementById("manualStudentPanel"); if (panel) panel.hidden = !panel.hidden; });
