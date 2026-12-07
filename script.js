@@ -118,6 +118,14 @@ document.addEventListener("DOMContentLoaded", () => {
     currentStudentProfile = profile; setStudentHeader();
     if (profile.must_change_password) showStudentPasswordChange(); else showHome();
   };
+  const toDateTimeLocal = (value) => {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+
   const renderQuestionEditor = (question = {}, index = 0, correctIndex = 0) => {
     const options = Array.isArray(question.options) ? question.options : ["", "", ""];
     return `
@@ -157,6 +165,9 @@ document.addEventListener("DOMContentLoaded", () => {
             <label>Grade
               <select name="grade" required>${[5,6,7,8,9,10,11,12].map((grade) => `<option value="${grade}" ${Number(exercise?.grade || 11) === grade ? "selected" : ""}>Grade ${grade}</option>`).join("")}</select>
             </label>
+            <label>Semester
+              <select name="semester" required><option value="1" ${Number(exercise?.semester || 1) === 1 ? "selected" : ""}>Semester 1</option><option value="2" ${Number(exercise?.semester || 1) === 2 ? "selected" : ""}>Semester 2</option></select>
+            </label>
             <label>Section
               <select name="section" required>${["Listening","Grammar and Vocabulary","Reading","Writing","Exams Models"].map((section) => `<option value="${section}" ${(exercise?.section || "Listening") === section ? "selected" : ""}>${section}</option>`).join("")}</select>
             </label>
@@ -177,6 +188,14 @@ document.addEventListener("DOMContentLoaded", () => {
           <label>Instructions
             <textarea name="instructions" rows="2" placeholder="Write the instructions shown to students">${escapeHtml(exercise?.instructions || "")}</textarea>
           </label>
+          <div class="editor-meta-grid">
+            <label>Time limit (minutes) · Leave blank for no limit
+              <input name="time_limit_minutes" type="number" min="1" step="1" placeholder="No time limit" value="${exercise?.time_limit_minutes ?? ""}">
+            </label>
+            <label>Exercise opens at · Leave blank to open immediately
+              <input name="available_at" type="datetime-local" value="${toDateTimeLocal(exercise?.available_at)}">
+            </label>
+          </div>
           <label>Retry delay
             <select name="retry_delay_minutes">
               ${[{value:0,label:"No waiting period"},{value:5,label:"5 minutes (test)"},{value:60,label:"1 hour"},{value:1440,label:"1 day"},{value:4320,label:"3 days"},{value:10080,label:"7 days"}].map(option => `<option value="${option.value}" ${Number(exercise?.retry_delay_minutes || 0) === option.value ? "selected" : ""}>${option.label}</option>`).join("")}
@@ -249,6 +268,9 @@ document.addEventListener("DOMContentLoaded", () => {
         title: data.get("title").trim(),
         instructions: data.get("instructions").trim() || null,
         retry_delay_minutes: Number(data.get("retry_delay_minutes") || 0),
+        time_limit_minutes: data.get("time_limit_minutes") ? Number(data.get("time_limit_minutes")) : null,
+        available_at: data.get("available_at") ? new Date(data.get("available_at")).toISOString() : null,
+        semester: Number(data.get("semester")),
         content: contentData,
         is_published: data.get("is_published") === "on",
         updated_at: new Date().toISOString()
@@ -292,7 +314,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!list || !supabaseClient) return;
     list.innerHTML = "<p>Loading exercises...</p>";
     const { data, error } = await supabaseClient.from("exercises")
-      .select("id,grade,section,question_type,exercise_number,title,instructions,content,is_published,retry_delay_minutes,updated_at")
+      .select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,retry_delay_minutes,time_limit_minutes,available_at,updated_at")
       .order("grade", { ascending: true }).order("section", { ascending: true }).order("exercise_number", { ascending: true });
     if (error) {
       list.innerHTML = "<p class='editor-error'>Unable to load exercises. Please refresh and try again.</p>";
@@ -305,7 +327,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     list.innerHTML = teacherExercises.map((exercise) => `
       <article class="teacher-exercise-row">
-        <div><strong>${escapeHtml(exercise.title)}</strong><small>Grade ${exercise.grade} · ${escapeHtml(exercise.section)} · ${escapeHtml(exercise.question_type || "General")}</small><span class="exercise-status ${exercise.is_published ? "published" : ""}">${exercise.is_published ? "Published" : "Draft"}</span></div>
+        <div><strong>${escapeHtml(exercise.title)}</strong><small>Grade ${exercise.grade} · Semester ${exercise.semester || 1} · ${escapeHtml(exercise.section)} · ${escapeHtml(exercise.question_type || "General")}</small><small>${exercise.time_limit_minutes ? "Time limit: " + exercise.time_limit_minutes + " min" : "No time limit"} · ${exercise.available_at ? "Opens: " + new Date(exercise.available_at).toLocaleString() : "Available immediately"}</small><span class="exercise-status ${exercise.is_published ? "published" : ""}">${exercise.is_published ? "Published" : "Draft"}</span></div>
         <button type="button" class="edit-exercise-button" data-edit-exercise="${exercise.id}">Edit</button>
       </article>`).join("");
     list.querySelectorAll("[data-edit-exercise]").forEach((button) => button.addEventListener("click", async () => {
@@ -314,7 +336,7 @@ document.addEventListener("DOMContentLoaded", () => {
       try {
         // Fetch the selected exercise again so the editor always receives the complete JSONB content.
         const { data: exercise, error: exerciseError } = await supabaseClient.from("exercises")
-          .select("id,grade,section,question_type,exercise_number,title,instructions,content,is_published,updated_at")
+          .select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,retry_delay_minutes,time_limit_minutes,available_at,updated_at")
           .eq("id", exerciseId).single();
         if (exerciseError) throw exerciseError;
         let exerciseContent = exercise?.content;
