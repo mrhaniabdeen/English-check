@@ -755,13 +755,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const target = document.getElementById("teacherSubmissionsList");
     const status = document.getElementById("teacherSubmissionsStatus");
     if (!target || !status) return;
-    target.innerHTML = '<p>Loading student submissions...</p>';
+    target.innerHTML = '<p>Loading student results...</p>';
     status.textContent = "";
     try {
       const { data: submissions, error } = await supabaseClient.from("exercise_submissions")
         .select("id,student_id,exercise_id,answers,feedback,score,total_questions,auto_score,manual_score,max_score,grading_status,teacher_feedback,correction_items,motivational_message,submitted_at,graded_at")
-        .order("submitted_at", { ascending: false })
-        .limit(200);
+        .order("submitted_at", { ascending: false }).limit(500);
       if (error) throw error;
       if (!submissions?.length) {
         target.innerHTML = '<p class="editor-empty">No student submissions have been received yet.</p>';
@@ -778,40 +777,64 @@ document.addEventListener("DOMContentLoaded", () => {
       if (exercisesError) throw exercisesError;
       const studentMap = new Map((students || []).map(row => [row.id, row]));
       const exerciseMap = new Map((exercises || []).map(row => [row.id, row]));
-      const formatDate = value => value ? new Date(value).toLocaleString() : "—";
-      target.innerHTML = '<div class="teacher-submission-list">' + submissions.map((submission, index) => {
-        const student = studentMap.get(submission.student_id);
-        const exercise = exerciseMap.get(submission.exercise_id);
-        const state = submission.grading_status || "not_required";
-        const stateLabel = state === "pending" ? "Awaiting teacher review" : state === "graded" ? "Marked" : "Auto-marked";
-        const gradeLabel = submission.score !== null && submission.score !== undefined
-          ? escapeHtml(submission.score) + (submission.max_score !== null && submission.max_score !== undefined ? " / " + escapeHtml(submission.max_score) : "")
-          : "Not available";
-        let questions = exercise?.content || [];
-        if (typeof questions === "string") { try { questions = JSON.parse(questions); } catch (_) { questions = []; } }
-        const answerRows = Array.isArray(questions) ? questions.map((question, qIndex) => {
-          const selected = submission.answers?.[String(qIndex)];
-          const feedback = Array.isArray(submission.feedback) ? submission.feedback.find(item => Number(item.index) === qIndex) : null;
-          const selectedText = Number.isInteger(Number(selected)) ? question.options?.[Number(selected)] : (selected ?? "No answer");
-          const correctText = feedback && Number.isInteger(Number(feedback.correct)) ? question.options?.[Number(feedback.correct)] : null;
-          return '<div class="question-card"><strong>Q' + (qIndex + 1) + '. ' + escapeHtml(question.text || "") + '</strong><p>Student answer: ' + escapeHtml(selectedText ?? "No answer") + '</p>' +
-            (correctText !== null ? '<p>Correct answer: ' + escapeHtml(correctText) + '</p><p>' + (feedback.is_correct ? '✓ Correct' : '✗ Incorrect') + '</p>' : '') +
-            '</div>';
-        }).join("") : '<p>Answer details are not available in this format.</p>';
-        return '<details class="teacher-submission-card" ' + (index === 0 ? 'open' : '') + '><summary><strong>' +
-          escapeHtml(student?.full_name || "Unknown student") + '</strong> · ' + escapeHtml(student?.student_code || "") +
-          '<br><span>' + escapeHtml(exercise?.title || "Unknown exercise") + ' · Grade ' + escapeHtml(student?.grade ?? "—") +
-          ' · Semester ' + escapeHtml(student?.semester ?? "—") + '</span><br><span>Grade: ' + gradeLabel +
-          ' · ' + escapeHtml(stateLabel) + ' · ' + escapeHtml(formatDate(submission.submitted_at)) + '</span></summary>' +
-          '<div class="teacher-submission-details"><p><strong>Activity:</strong> ' + escapeHtml(exercise?.section || "") +
-          ' · ' + escapeHtml(exercise?.question_type || "") + '</p>' + answerRows +
-          (submission.teacher_feedback ? '<div class="question-card"><strong>Teacher feedback</strong><p>' + escapeHtml(submission.teacher_feedback) + '</p></div>' : '') +
-          '</div></details>';
-      }).join("") + '</div>';
-      status.textContent = submissions.length + " most recent submission(s) shown.";
+      const byGrade = new Map();
+      submissions.forEach(submission => {
+        const student = studentMap.get(submission.student_id) || {};
+        const exercise = exerciseMap.get(submission.exercise_id) || {};
+        const grade = Number(student.grade) || 0;
+        if (!byGrade.has(grade)) byGrade.set(grade, new Map());
+        const activityMap = byGrade.get(grade);
+        const activityKey = submission.exercise_id;
+        if (!activityMap.has(activityKey)) activityMap.set(activityKey, { exercise, rows: [] });
+        activityMap.get(activityKey).rows.push({ submission, student });
+      });
+      const gradeOrder = [...byGrade.keys()].sort((a,b) => a-b);
+      const gradeMarkup = gradeOrder.map(grade => {
+        const activities = [...byGrade.get(grade).entries()].sort((a,b) =>
+          String(a[1].exercise.title || "").localeCompare(String(b[1].exercise.title || ""))
+        );
+        const activityMarkup = activities.map(([exerciseId, group]) => {
+          const exercise = group.exercise;
+          const studentMarkup = group.rows
+            .sort((a,b) => String(a.student.full_name || "").localeCompare(String(b.student.full_name || "")))
+            .map(({submission, student}) => {
+              const state = submission.grading_status || "not_required";
+              const stateLabel = state === "pending" ? "Awaiting teacher review" : state === "graded" ? "Marked" : "Auto-marked";
+              const score = submission.score !== null && submission.score !== undefined
+                ? escapeHtml(submission.score) + (submission.max_score !== null && submission.max_score !== undefined ? " / " + escapeHtml(submission.max_score) : "")
+                : "—";
+              let questions = exercise.content || [];
+              if (typeof questions === "string") { try { questions = JSON.parse(questions); } catch (_) { questions = []; } }
+              const answerRows = Array.isArray(questions) ? questions.map((question, qIndex) => {
+                const selected = submission.answers?.[String(qIndex)];
+                const feedback = Array.isArray(submission.feedback) ? submission.feedback.find(item => Number(item.index) === qIndex) : null;
+                const selectedText = Number.isInteger(Number(selected)) ? question.options?.[Number(selected)] : (selected ?? "No answer");
+                const correctText = feedback && Number.isInteger(Number(feedback.correct)) ? question.options?.[Number(feedback.correct)] : null;
+                return '<div class="question-card"><strong>Q' + (qIndex + 1) + '. ' + escapeHtml(question.text || "") + '</strong><p>Student answer: ' + escapeHtml(selectedText ?? "No answer") + '</p>' +
+                  (correctText !== null ? '<p>Correct answer: ' + escapeHtml(correctText) + '</p><p>' + (feedback.is_correct ? '✓ Correct' : '✗ Incorrect') + '</p>' : '') + '</div>';
+              }).join("") : '<p>Answer details are not available in this format.</p>';
+              return '<details class="teacher-submission-card teacher-student-row"><summary><strong>' +
+                escapeHtml(student.full_name || "Unknown student") + '</strong><span class="teacher-student-code">' + escapeHtml(student.student_code || "") +
+                '</span><span class="teacher-student-score">' + score + '</span><span class="teacher-student-state">' + escapeHtml(stateLabel) +
+                '</span></summary><div class="teacher-submission-details"><p><strong>Submitted:</strong> ' +
+                escapeHtml(submission.submitted_at ? new Date(submission.submitted_at).toLocaleString() : "—") + '</p>' +
+                answerRows + (submission.teacher_feedback ? '<div class="question-card"><strong>Teacher feedback</strong><p>' + escapeHtml(submission.teacher_feedback) + '</p></div>' : '') +
+                '</div></details>';
+            }).join("");
+          return '<details class="teacher-submission-card teacher-activity-group"><summary><strong>' +
+            escapeHtml(exercise.title || "Untitled activity") + '</strong><span>' + group.rows.length + ' submission(s)</span></summary>' +
+            '<div class="teacher-submission-details">' + studentMarkup + '</div></details>';
+        }).join("");
+        const count = activities.reduce((sum, [,group]) => sum + group.rows.length, 0);
+        return '<details class="teacher-grade-group" open><summary><strong>Grade ' + escapeHtml(grade) +
+          '</strong><span>' + activities.length + ' activit(y/ies) · ' + count + ' submission(s)</span></summary>' +
+          '<div class="teacher-grade-activities">' + activityMarkup + '</div></details>';
+      }).join("");
+      target.innerHTML = '<div class="teacher-submission-list">' + gradeMarkup + '</div>';
+      status.textContent = submissions.length + " submission(s), grouped by grade.";
     } catch (error) {
       console.error("Unable to load student submissions:", error);
-      target.innerHTML = '<p class="editor-error">Unable to load student submissions. Please refresh and try again.</p>';
+      target.innerHTML = '<p class="editor-error">Unable to load student results. Please refresh and try again.</p>';
       status.textContent = error.message || "Loading failed.";
     }
   };
