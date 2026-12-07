@@ -819,65 +819,152 @@ document.addEventListener("DOMContentLoaded", () => {
     else showTeacherLogin();
   };
 
-  const showListeningTypes = () => setView(`
-    <button class="back-link" data-action="home">← Back to home</button>
-    <p class="eyebrow">LISTENING PRACTICE</p>
-    <h2 class="view-title">Choose a question type</h2>
-    <p class="view-description">Select the type of listening questions you want to practise.</p>
-    <div class="type-grid">
-      <button class="type-card" data-type="Listening 1"><span class="type-number">01</span><span><strong>Listening 1</strong><small>Open the exercises for this question type.</small></span><span class="card-arrow">→</span></button>
-      <button class="type-card" data-type="Listening 2"><span class="type-number">02</span><span><strong>Listening 2</strong><small>Open the exercises for this question type.</small></span><span class="card-arrow">→</span></button>
-    </div>`);
+  const showListeningTypes = async () => {
+    if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
+    setView('<button class="back-link" data-action="home">← Back to home</button><p class="eyebrow">ENGLISH CHECK · STUDENT AREA</p><h2 class="view-title">Listening practice</h2><p class="view-description">Loading the published listening activities for your grade...</p><div id="studentListeningTypes"></div>');
+    const target = document.getElementById("studentListeningTypes");
+    const { data, error } = await supabaseClient.from("exercises")
+      .select("question_type")
+      .eq("grade", currentStudentProfile.grade)
+      .eq("semester", currentStudentProfile.semester)
+      .eq("section", "Listening")
+      .eq("is_published", true);
+    if (!target) return;
+    if (error) { target.textContent = "Unable to load activities. Please refresh and try again."; return; }
+    const types = [...new Set((data || []).map(x => x.question_type).filter(Boolean))];
+    if (!types.length) { target.innerHTML = '<p class="editor-empty">There are no published listening activities for your grade and semester yet.</p>'; return; }
+    target.innerHTML = '<div class="type-grid">' + types.map(type =>
+      '<button class="type-card" data-type="' + escapeHtml(type) + '"><strong>' + escapeHtml(type) + '</strong><span>Open exercises →</span></button>'
+    ).join("") + '</div>';
+  };
 
-  const showExercises = (type) => setView(`
-    <button class="back-link" data-action="types">← Back to Listening</button>
-    <p class="eyebrow">LISTENING PRACTICE</p>
-    <h2 class="view-title">${type}</h2>
-    <p class="view-description">Choose an exercise to begin.</p>
-    <div class="exercise-list">
-      ${[1,2,3].map(n => `<button class="exercise-row" data-exercise="${n}" data-type="${type}"><span class="exercise-number">${n}</span><strong>Exercise ${n}</strong><span class="exercise-arrow">→</span></button>`).join("")}
-    </div>`);
+  const showExercises = async (type) => {
+    if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
+    setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="eyebrow">LISTENING PRACTICE</p><h2 class="view-title">' + escapeHtml(type) + '</h2><p class="view-description">Loading published exercises...</p><div id="studentExerciseList"></div>');
+    const target = document.getElementById("studentExerciseList");
+    const { data, error } = await supabaseClient.from("exercises")
+      .select("id,title,exercise_number")
+      .eq("grade", currentStudentProfile.grade)
+      .eq("semester", currentStudentProfile.semester)
+      .eq("section", "Listening")
+      .eq("question_type", type)
+      .eq("is_published", true)
+      .order("exercise_number", { ascending: true });
+    if (!target) return;
+    if (error) { target.textContent = "Unable to load exercises. Please refresh and try again."; return; }
+    if (!data?.length) { target.innerHTML = '<p class="editor-empty">No published exercises are available in this section yet.</p>'; return; }
+    target.innerHTML = '<div class="exercise-list">' + data.map(ex =>
+      '<button class="exercise-row" data-exercise-id="' + ex.id + '"><strong>' + escapeHtml(ex.title || ("Exercise " + ex.exercise_number)) + '</strong><span class="exercise-arrow">→</span></button>'
+    ).join("") + '</div>';
+  };
 
-  const sampleQuestions = [
-    { text: "The man wants to book a tour for __________ days.", options: ["Two", "Three", "Four"] },
-    { text: "They will arrive in Paris __________.", options: ["In the morning", "In the afternoon", "At night"] },
-    { text: "He prefers a private tour because of __________.", options: ["Special packages", "Their baby", "Suitable timing"] },
-    { text: "The man is interested in __________.", options: ["Historical places", "Culture", "Sport"] },
-    { text: "The Louvre Museum ticket costs __________.", options: ["$100", "$80", "$250"] },
-    { text: "On the second day, they will visit the __________.", options: ["Stade de France Stadium", "Eiffel Tower", "Versailles Palace"] },
-    { text: "In the palace, they won’t be able to see the __________.", options: ["Fountain show", "Gardens", "Queen’s room"] }
-  ];
+  const formatRemainingTime = (milliseconds) => {
+    const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    return [days ? days + "d" : "", hours ? hours + "h" : "", minutes ? minutes + "m" : "", seconds + "s"].filter(Boolean).join(" ");
+  };
 
-  const showExercise = (type, number) => {
-    if (type === "Listening 1" && Number(number) === 1) {
-      setView(`
-        <button class="back-link" data-action="exercises" data-type="${type}">← Back to ${type}</button>
-        <p class="eyebrow">GRADE 11 · LISTENING 1</p>
-        <h2 class="view-title">Exercise ${number}</h2>
-        <p class="view-description">You are going to hear a conversation between a travel agent and a customer.<br>Listen and choose the correct answer.</p>
-        <div class="audio-placeholder"><span>♫</span><div><strong>Audio recording</strong><small>The recording will be connected from Supabase later.</small></div></div>
-        <div class="listening-questions" dir="ltr">
-          ${sampleQuestions.map((question, index) => `
-            <section class="question-card">
-              <h3><span>${index + 1}.</span> ${question.text}</h3>
-              <div class="answer-options">
-                ${question.options.map((option, optionIndex) => `
-                  <label class="answer-option">
-                    <input type="radio" name="question-${index + 1}" value="${optionIndex}">
-                    <span class="custom-radio" aria-hidden="true"></span>
-                    <span>${option}</span>
-                  </label>`).join("")}
-              </div>
-            </section>`).join("")}
-        </div>`);
+  const showExercise = async (exerciseId) => {
+    if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
+    setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="eyebrow">ENGLISH CHECK · EXERCISE</p><h2 class="view-title">Loading exercise...</h2>');
+    const { data: exercise, error } = await supabaseClient.from("exercises")
+      .select("id,title,question_type,section,instructions,content,retry_delay_minutes")
+      .eq("id", exerciseId)
+      .eq("grade", currentStudentProfile.grade)
+      .eq("semester", currentStudentProfile.semester)
+      .eq("is_published", true)
+      .single();
+    if (error || !exercise) {
+      setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="editor-error">This exercise is unavailable. It may have been unpublished.</p>');
+      return;
+    }
+    const { data: submissions, error: submissionError } = await supabaseClient.from("exercise_submissions")
+      .select("score,total_questions,submitted_at,retry_available_at")
+      .eq("exercise_id", exerciseId)
+      .order("submitted_at", { ascending: false })
+      .limit(1);
+    if (submissionError) {
+      setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="editor-error">Unable to check your attempt status. Please refresh and try again.</p>');
+      return;
+    }
+    const previous = submissions?.[0];
+    const retryAt = previous ? new Date(previous.retry_available_at) : null;
+    const locked = retryAt && retryAt.getTime() > Date.now();
+    let questions = exercise.content;
+    if (typeof questions === "string") { try { questions = JSON.parse(questions); } catch (_) { questions = []; } }
+    if (!Array.isArray(questions) || !questions.length) {
+      setView('<p class="editor-error">This exercise has no readable questions.</p>'); return;
+    }
+    if (locked) {
+      setView('<button class="back-link" data-action="types">← Back to Listening</button><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><p class="view-description">You have already submitted this exercise.</p><div class="question-card"><h3>Your last result: ' + previous.score + ' / ' + previous.total_questions + '</h3><p>You can try again in:</p><h2 id="retryCountdown">' + formatRemainingTime(retryAt.getTime() - Date.now()) + '</h2><p>Next attempt available: ' + retryAt.toLocaleString() + '</p></div>');
+      const countdown = document.getElementById("retryCountdown");
+      const timer = window.setInterval(() => {
+        if (!countdown || !document.body.contains(countdown)) { window.clearInterval(timer); return; }
+        const remaining = retryAt.getTime() - Date.now();
+        countdown.textContent = formatRemainingTime(remaining);
+        if (remaining <= 0) { window.clearInterval(timer); showExercise(exerciseId); }
+      }, 1000);
       return;
     }
 
-    setView(`
-      <button class="back-link" data-action="exercises" data-type="${type}">← Back to ${type}</button>
-      <p class="eyebrow">${type.toUpperCase()}</p>
-      <h2 class="view-title">Exercise ${number}</h2>
-      <div class="empty-exercise"><span class="empty-icon">♫</span><h3>This exercise is not ready yet.</h3><p>The audio recording and questions will be added here.</p></div>`);
+    setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="eyebrow">' + escapeHtml(exercise.question_type || exercise.section) + '</p><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><p class="view-description">' + escapeHtml(exercise.instructions || "Choose the correct answer.") + '</p><form id="studentExerciseForm"><div class="listening-questions" dir="ltr">' +
+      questions.map((q,i) => '<section class="question-card"><h3>' + (i+1) + '. ' + escapeHtml(q.text) + '</h3><div class="answer-options">' +
+        (q.options || []).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") +
+      '</div><div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") +
+      '</div><button class="teacher-submit" type="submit">Submit answers</button><div id="studentExerciseResult" role="status"></div></form>');
+    document.getElementById("studentExerciseForm")?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector('button[type="submit"]');
+      const resultBox = document.getElementById("studentExerciseResult");
+      const answers = {};
+      for (let i=0; i<questions.length; i++) {
+        const selected = form.querySelector('input[name="q' + i + '"]:checked');
+        if (!selected) { resultBox.textContent = "Please answer every question before submitting."; return; }
+        answers[String(i)] = Number(selected.value);
+      }
+      button.disabled = true; button.textContent = "Submitting...";
+      try {
+        const { data: result, error: submitError } = await supabaseClient.rpc("submit_exercise_answers", {
+          p_exercise_id: exerciseId, p_answers: answers
+        });
+        if (submitError) throw submitError;
+        form.querySelectorAll("input").forEach(input => { input.disabled = true; });
+        const feedback = result.feedback || [];
+        feedback.forEach(item => {
+          const q = questions[item.index];
+          const box = form.querySelector('[data-student-feedback="' + item.index + '"]');
+          if (!box || !q) return;
+          box.innerHTML = item.is_correct
+            ? '<p class="preview-correct">✓ Correct answer</p>'
+            : '<p class="preview-incorrect">✗ Incorrect. Correct answer: <strong>' + escapeHtml(q.options?.[item.correct] || "Not available") + '</strong></p>';
+        });
+        const retryDate = new Date(result.retry_available_at);
+        resultBox.innerHTML = '<div class="question-card"><h3>Your result: ' + result.score + ' / ' + result.total_questions + '</h3><p>Score: ' + result.percentage + '%</p><p>' +
+          (Number(result.retry_delay_minutes) > 0 ? 'You can try again after ' + escapeHtml(formatRemainingTime(Number(result.retry_delay_minutes) * 60000)) + '.' : 'You can start another attempt now.') +
+          '</p><p>Next attempt: ' + retryDate.toLocaleString() + '</p></div>';
+        button.textContent = "Submitted";
+        if (Number(result.retry_delay_minutes) > 0) {
+          const countdown = document.createElement("p");
+          countdown.id = "studentResultCountdown";
+          countdown.textContent = "Time until next attempt: " + formatRemainingTime(retryDate.getTime() - Date.now());
+          resultBox.appendChild(countdown);
+          const timer = window.setInterval(() => {
+            if (!document.body.contains(countdown)) { window.clearInterval(timer); return; }
+            const remaining = retryDate.getTime() - Date.now();
+            countdown.textContent = remaining > 0 ? "Time until next attempt: " + formatRemainingTime(remaining) : "You can try this exercise again now.";
+            if (remaining <= 0) window.clearInterval(timer);
+          }, 1000);
+        }
+      } catch (submitError) {
+        console.error("Exercise submission failed:", submitError);
+        resultBox.textContent = submitError.message || "Your answers could not be submitted. Please try again.";
+        button.disabled = false; button.textContent = "Submit answers";
+      }
+    });
   };
 
   document.getElementById("teacherLoginButton")?.addEventListener("click", openTeacherArea);
@@ -912,8 +999,8 @@ document.addEventListener("DOMContentLoaded", () => {
       if (action.dataset.action === "exercises") showExercises(action.dataset.type);
       return;
     }
-    const exercise = event.target.closest("[data-exercise]");
-    if (exercise) { showExercise(exercise.dataset.type, exercise.dataset.exercise); return; }
+    const exercise = event.target.closest("[data-exercise-id]");
+    if (exercise) { showExercise(exercise.dataset.exerciseId); return; }
     const type = event.target.closest("[data-type]:not([data-action])");
     if (type) showExercises(type.dataset.type);
   });
