@@ -404,3 +404,18 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .teacher-submission-details { padding:0 14px 14px; border-top:1px solid #edf0f6; }
 .teacher-submission-details .question-card { margin-top:12px; padding:12px; }
 .teacher-submission-details .question-card p { margin:7px 0 0; font-size:13px; }
+
+/* Grade-first compact results navigation */
+.teacher-grade-group { border:1px solid #dfe5ef; border-radius:14px; background:#fff; margin:12px 0; overflow:hidden; }
+.teacher-grade-group > summary { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:16px; cursor:pointer; background:#f5f7fc; color:#293653; }
+.teacher-grade-group > summary strong { font-size:17px; }
+.teacher-grade-group > summary span,.teacher-activity-group > summary span { color:#667085; font-size:12px; }
+.teacher-grade-activities { padding:8px 12px 12px; }
+.teacher-activity-group { border:1px solid #e6eaf1; border-radius:11px; margin:9px 0; overflow:hidden; }
+.teacher-activity-group > summary { display:flex; justify-content:space-between; gap:10px; align-items:center; padding:13px; cursor:pointer; }
+.teacher-student-row { margin:8px 0; border:1px solid #edf0f5; border-radius:9px; background:#fff; }
+.teacher-student-row > summary { display:flex; align-items:center; gap:9px; flex-wrap:wrap; padding:12px; cursor:pointer; }
+.teacher-student-code { color:#667085; font-size:12px; }
+.teacher-student-score { margin-left:auto; font-weight:900; color:#263b68; }
+.teacher-student-state { font-size:11px; color:#667085; background:#f1f3f8; border-radius:20px; padding:4px 8px; }
+.teacher-student-row .teacher-submission-details { padding:10px 12px 14px; }
