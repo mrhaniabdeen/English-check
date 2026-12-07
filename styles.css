@@ -357,3 +357,11 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .preview-correct { color: #23845a; }
 .preview-incorrect { color: #bd4052; }
 .preview-incorrect strong { color: #23845a; }
+
+
+.student-import-panel { margin: 18px 0; padding: 18px; border: 1px solid #dbe4ef; border-radius: 14px; background: #f8fafc; }
+.student-import-panel[hidden] { display: none; }
+.student-import-panel h3 { margin: 0 0 8px; }
+.student-import-panel p { color: #526174; line-height: 1.6; }
+.student-import-panel input[type="file"] { display: block; margin: 12px 0; max-width: 100%; }
+#studentImportPreview, #studentImportMessage { margin-top: 12px; }
