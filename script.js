@@ -789,7 +789,7 @@ document.addEventListener("DOMContentLoaded", () => {
         activityMap.get(activityKey).rows.push({ submission, student });
       });
       const gradeOrder = [...byGrade.keys()].sort((a,b) => a-b);
-      const gradeMarkup = gradeOrder.map(grade => {
+      const gradeMarkup = gradeOrder.map((grade, gradeIndex) => {
         const activities = [...byGrade.get(grade).entries()].sort((a,b) =>
           String(a[1].exercise.title || "").localeCompare(String(b[1].exercise.title || ""))
         );
@@ -826,7 +826,7 @@ document.addEventListener("DOMContentLoaded", () => {
             '<div class="teacher-submission-details">' + studentMarkup + '</div></details>';
         }).join("");
         const count = activities.reduce((sum, [,group]) => sum + group.rows.length, 0);
-        return '<details class="teacher-grade-group" open><summary><strong>Grade ' + escapeHtml(grade) +
+        return '<details class="teacher-grade-group" ' + (gradeIndex === 0 ? 'open' : '') + '><summary><strong>Grade ' + escapeHtml(grade) +
           '</strong><span>' + activities.length + ' activit(y/ies) · ' + count + ' submission(s)</span></summary>' +
           '<div class="teacher-grade-activities">' + activityMarkup + '</div></details>';
       }).join("");
