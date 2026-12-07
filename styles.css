@@ -419,3 +419,13 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .teacher-student-score { margin-left:auto; font-weight:900; color:#263b68; }
 .teacher-student-state { font-size:11px; color:#667085; background:#f1f3f8; border-radius:20px; padding:4px 8px; }
 .teacher-student-row .teacher-submission-details { padding:10px 12px 14px; }
+
+/* Student portfolio view */
+.teacher-portfolio-student { margin:9px 0; }
+.teacher-portfolio-student > summary { padding:14px; }
+.teacher-portfolio-activity { border:1px solid #e7ebf2; border-radius:9px; margin:9px 0; overflow:hidden; }
+.teacher-portfolio-activity > summary { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:12px; cursor:pointer; }
+.teacher-portfolio-activity > summary strong { flex:1 1 180px; }
+.teacher-portfolio-activity > summary span { color:#56627a; font-size:12px; }
+.teacher-portfolio-summary { display:flex; flex-wrap:wrap; gap:8px 18px; padding:12px; margin:8px 0 12px; background:#f6f8fc; border-radius:9px; font-size:12px; }
+.teacher-print-report { margin:4px 0 12px; }
