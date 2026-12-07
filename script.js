@@ -299,7 +299,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
         const prompt = form.querySelector('[name="writing_prompt"]').value.trim();
         const minWords = Number(form.querySelector('[name="writing_min_words"]').value);
         const maxScore = Number(form.querySelector('[name="writing_max_score"]').value);
-        const guides = form.querySelector('[name="writing_guides"]').value.split("\\n").map(x => x.trim()).filter(Boolean);
+        const guides = form.querySelector('[name="writing_guides"]').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
         if (!prompt || !Number.isInteger(minWords) || minWords < 1 || !Number.isInteger(maxScore) || maxScore < 1) {
           message.textContent = "Enter the writing prompt, minimum word count and total marks.";
           return;
