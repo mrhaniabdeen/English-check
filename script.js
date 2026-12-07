@@ -242,7 +242,7 @@ ${(isWriting ? allowedWritingTypes : ["Listening 1", "Listening 2"]).map((type) 
     const typeSelect = document.querySelector('#exerciseEditorForm [name="question_type"]');
     const refreshQuestionTypes = () => {
       const writing = sectionSelect?.value === "Writing";
-      const types = writing ? writingTypesForGrade(gradeSelect?.value) : ["Listening 1", "Listening 2"];
+      const types = writing ? writingTypesForGrade(gradeSelect?.value) : sectionSelect?.value === "Reading" ? ["Reading 1", "Reading 2", "Reading 3"] : sectionSelect?.value === "Listening" ? ["Listening 1", "Listening 2"] : ["Grammar", "Vocabulary"];
       const current = typeSelect?.value;
       if (typeSelect) {
         typeSelect.innerHTML = types.map(type => '<option value="' + type + '">' + type + '</option>').join("");
@@ -1335,6 +1335,14 @@ ${(isWriting ? allowedWritingTypes : ["Listening 1", "Listening 2"]).map((type) 
     ).join("") + '</div>';
   };
 
+  const showReadingTypes = () => {
+    if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
+    setView('<button class="back-link" data-action="home">← Back to home</button><p class="eyebrow">ENGLISH CHECK · STUDENT AREA</p><h2 class="view-title">Reading practice</h2><p class="view-description">Choose a reading activity.</p><div class="type-grid">' +
+      ["Reading 1", "Reading 2", "Reading 3"].map(type =>
+        '<button type="button" class="type-card" data-section-type="' + type + '" data-parent-section="Reading"><strong>' + type + '</strong><span>Open exercises →</span></button>'
+      ).join("") + '</div>');
+  };
+
   const showSectionExercises = async (section) => {
     if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
     setView('<button class="back-link" data-action="home">← Back to home</button><p class="eyebrow">ENGLISH CHECK · ' + escapeHtml(section) + '</p><h2 class="view-title">' + escapeHtml(section) + '</h2><div id="sectionExerciseList">Loading activities...</div>');
@@ -1355,15 +1363,15 @@ ${(isWriting ? allowedWritingTypes : ["Listening 1", "Listening 2"]).map((type) 
     }).join("") + '</div>';
   };
 
-  const showExercises = async (type) => {
+  const showExercises = async (type, section = "Listening") => {
     if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
-    setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="eyebrow">LISTENING PRACTICE</p><h2 class="view-title">' + escapeHtml(type) + '</h2><p class="view-description">Loading published exercises...</p><div id="studentExerciseList"></div>');
+    setView('<button class="back-link" data-action="' + (section === "Reading" ? "reading-types" : "types") + '">← Back to ' + escapeHtml(section) + '</button><p class="eyebrow">' + escapeHtml(section.toUpperCase()) + ' PRACTICE</p><h2 class="view-title">' + escapeHtml(type) + '</h2><p class="view-description">Loading published exercises...</p><div id="studentExerciseList"></div>');
     const target = document.getElementById("studentExerciseList");
     const { data, error } = await supabaseClient.from("exercises")
       .select("id,title,exercise_number,available_at,time_limit_minutes")
       .eq("grade", currentStudentProfile.grade)
       .eq("semester", currentStudentProfile.semester)
-      .eq("section", "Listening")
+      .eq("section", section)
       .eq("question_type", type)
       .eq("is_published", true)
       .order("exercise_number", { ascending: true });
@@ -1610,6 +1618,7 @@ ${(isWriting ? allowedWritingTypes : ["Listening 1", "Listening 2"]).map((type) 
       if (!currentStudentProfile && !teacherSessionActive) { showStudentLogin("Please log in with your student code to continue."); return; }
       if (currentStudentProfile?.must_change_password) { showStudentPasswordChange(); return; }
       if (card.dataset.section === "Listening") showListeningTypes();
+      else if (card.dataset.section === "Reading") showReadingTypes();
       else showSectionExercises(card.dataset.section);
       return;
     }
@@ -1621,11 +1630,14 @@ ${(isWriting ? allowedWritingTypes : ["Listening 1", "Listening 2"]).map((type) 
       if (action.dataset.action === "preview-home") showTeacherPreviewHome(previewGrade);
       if (action.dataset.action === "preview-section") showTeacherPreviewExercises(action.dataset.previewSection);
       if (action.dataset.action === "types") showListeningTypes();
+      if (action.dataset.action === "reading-types") showReadingTypes();
       if (action.dataset.action === "exercises") showExercises(action.dataset.type);
       return;
     }
     const exercise = event.target.closest("[data-exercise-id]");
     if (exercise) { showExercise(exercise.dataset.exerciseId); return; }
+    const readingType = event.target.closest("[data-section-type]");
+    if (readingType) { showExercises(readingType.dataset.sectionType, readingType.dataset.parentSection); return; }
     const type = event.target.closest("[data-type]:not([data-action])");
     if (type) showExercises(type.dataset.type);
   });
