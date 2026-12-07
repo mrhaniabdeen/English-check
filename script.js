@@ -440,6 +440,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const created = data.created || [];
         const duplicates = data.duplicates || [];
         const failed = data.failed || [];
+        created.forEach((student) => temporaryStudentPasswords.set(student.code, student.password));
+        if (created.length && !document.getElementById("teacherStudentPanel")?.hidden) await loadTeacherStudents();
         const report = [
           ...created.map(x => ({ Status: "Created", "Student Name": x.name, Grade: x.grade, Semester: x.semester, "Student Code": x.code, "Temporary Password": x.password, "Student Phone": x.phone || "" })),
           ...duplicates.map(x => ({ Status: "Duplicate", "Student Name": x.name, Grade: x.grade, Semester: x.semester, Reason: x.reason })),
@@ -451,7 +453,7 @@ document.addEventListener("DOMContentLoaded", () => {
           XLSX.writeFile(wb, "English-Check-Student-Import.xlsx");
         }
         message.textContent = "Finished: " + created.length + " account(s) created, " + duplicates.length + " duplicate(s), " + failed.length + " failed row(s). The Excel report has been downloaded.";
-        preview.innerHTML = "<p>Import complete. New student passwords are included only in the downloaded report. Keep that file secure.</p>";
+        preview.innerHTML = "<p>Default passwords are now visible in the Student List for this page session and are also included in the downloaded report. Keep them secure; after a refresh, use Reset if a password is no longer available.</p>";
         rows = [];
         fileInput.value = "";
       } catch (error) {
@@ -496,6 +498,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const created = data.created || [];
         const duplicates = data.duplicates || [];
         const failed = data.failed || [];
+        created.forEach((student) => temporaryStudentPasswords.set(student.code, student.password));
+        if (created.length && !document.getElementById("teacherStudentPanel")?.hidden) await loadTeacherStudents();
         const report = [
           ...created.map(x => ({ Status: "Created", "Student Name": x.name, Grade: x.grade, Semester: x.semester, "Student Code": x.code, "Temporary Password": x.password, "Student Phone": x.phone || "" })),
           ...duplicates.map(x => ({ Status: "Duplicate", "Student Name": x.name, Grade: x.grade, Semester: x.semester, Reason: x.reason })),
@@ -507,7 +511,7 @@ document.addEventListener("DOMContentLoaded", () => {
           XLSX.writeFile(workbook, "English-Check-Manual-Students.xlsx");
         }
         message.textContent = "Finished: " + created.length + " account(s) created, " + duplicates.length + " duplicate(s), " + failed.length + " failed. A report has been downloaded.";
-        preview.textContent = "New student passwords are included in the downloaded report. Keep it secure.";
+        preview.textContent = "Default passwords are now visible in the Student List for this page session and are also included in the downloaded report. Keep them secure; after a refresh, use Reset if a password is no longer available.";
         if (created.length || duplicates.length || failed.length) namesInput.value = "";
       } catch (error) {
         console.error("Manual student creation failed:", error);
@@ -611,9 +615,10 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       list.innerHTML = `
         <div class="student-table-wrap"><table class="student-table">
-          <thead><tr><th>Student name</th><th>Student code</th><th>Grade</th><th>Semester</th><th>Phone</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Student name</th><th>Student code</th><th>Grade</th><th>Semester</th><th>Phone</th><th>Default Password</th><th>Actions</th></tr></thead>
           <tbody>${filtered.map(student => {
-            const available = temporaryStudentPasswords.has(student.student_code);
+            const password = temporaryStudentPasswords.get(student.student_code) || "";
+            const available = Boolean(password);
             return `
               <tr>
                 <td>${escapeHtml(student.full_name)}</td>
@@ -621,6 +626,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <td>Grade ${escapeHtml(student.grade)}</td>
                 <td>Semester ${escapeHtml(student.semester)}</td>
                 <td>${escapeHtml(student.phone || "—")}</td>
+                <td><code>${password ? escapeHtml(password) : "—"}</code></td>
                 <td class="student-password-actions">
                   <button type="button" class="edit-exercise-button" data-copy-student-code="${escapeHtml(student.student_code)}" ${available ? "" : "disabled"}>${available ? "Copy" : "Copy"}</button>
                   <button type="button" class="edit-exercise-button" data-reset-student-code="${escapeHtml(student.student_code)}">Reset</button>
