@@ -152,6 +152,14 @@ document.addEventListener("DOMContentLoaded", () => {
       try { savedContent = JSON.parse(savedContent); } catch (_) { savedContent = null; }
     }
     const isWriting = (exercise?.section || "Listening") === "Writing";
+    const initialGrade = Number(exercise?.grade || 11);
+    const writingTypesForGrade = (grade) => ({
+      10: ["Chart Description", "Email"],
+      11: ["Informative Essay", "Email"],
+      12: ["Evaluative Essay", "Story"]
+    }[Number(grade)] || ["Informative Essay"]);
+    const allowedWritingTypes = writingTypesForGrade(initialGrade);
+    const initialWritingType = allowedWritingTypes.includes(exercise?.question_type) ? exercise.question_type : allowedWritingTypes[0];
     const content = Array.isArray(savedContent) && savedContent.length
       ? savedContent
       : (isWriting ? [{ type: "writing", prompt: "", min_words: 100, max_score: 10, guiding_questions: [] }] : [{ text: "", options: ["", "", ""] }]);
@@ -175,7 +183,7 @@ document.addEventListener("DOMContentLoaded", () => {
             </label>
             <label>Question type
               <select name="question_type" required>
-${(isWriting ? ["Evaluative Essay", "Story", "Informative Essay", "Email", "Chart Description"] : ["Listening 1", "Listening 2"]).map((type) => `<option value="${type}" ${(exercise?.question_type || (isWriting ? "Evaluative Essay" : "Listening 1")) === type ? "selected" : ""}>${type}</option>`).join("")}
+${(isWriting ? allowedWritingTypes : ["Listening 1", "Listening 2"]).map((type) => `<option value="${type}" ${(isWriting ? initialWritingType : (exercise?.question_type || "Listening 1")) === type ? "selected" : ""}>${type}</option>`).join("")}
               </select>
             </label>
             <label>Exercise number
@@ -230,14 +238,24 @@ ${(isWriting ? ["Evaluative Essay", "Story", "Informative Essay", "Email", "Char
 
     const questionContainer = document.getElementById("editorQuestions");
     const sectionSelect = document.querySelector('#exerciseEditorForm [name="section"]');
+    const gradeSelect = document.querySelector('#exerciseEditorForm [name="grade"]');
     const typeSelect = document.querySelector('#exerciseEditorForm [name="question_type"]');
+    const refreshQuestionTypes = () => {
+      const writing = sectionSelect?.value === "Writing";
+      const types = writing ? writingTypesForGrade(gradeSelect?.value) : ["Listening 1", "Listening 2"];
+      const current = typeSelect?.value;
+      if (typeSelect) {
+        typeSelect.innerHTML = types.map(type => '<option value="' + type + '">' + type + '</option>').join("");
+        if (types.includes(current)) typeSelect.value = current;
+      }
+    };
     sectionSelect?.addEventListener("change", () => {
       const writing = sectionSelect.value === "Writing";
       document.getElementById("writingSetup").hidden = !writing;
       document.getElementById("mcqSetup").hidden = writing;
-      const types = writing ? ["Evaluative Essay", "Story", "Informative Essay", "Email", "Chart Description"] : ["Listening 1", "Listening 2"];
-      if (typeSelect) typeSelect.innerHTML = types.map(type => '<option value="' + type + '">' + type + '</option>').join("");
+      refreshQuestionTypes();
     });
+    gradeSelect?.addEventListener("change", refreshQuestionTypes);
     const questionLoadStatus = document.getElementById("questionLoadStatus");
     if (questionLoadStatus && questionContainer && questionContainer.children.length !== content.length) {
       questionLoadStatus.textContent = "Display error: saved questions were received but could not all be rendered. Do not save this form.";
@@ -268,6 +286,12 @@ ${(isWriting ? ["Evaluative Essay", "Story", "Informative Essay", "Email", "Char
       const saveButton = form.querySelector('button[type="submit"]');
       const message = document.getElementById("exerciseSaveMessage");
       const writing = form.querySelector('[name="section"]')?.value === "Writing";
+      const selectedGrade = Number(form.querySelector('[name="grade"]')?.value);
+      const selectedType = form.querySelector('[name="question_type"]')?.value;
+      if (writing && !writingTypesForGrade(selectedGrade).includes(selectedType)) {
+        message.textContent = "This writing type is not available for the selected grade.";
+        return;
+      }
       const questions = Array.from(questionContainer.querySelectorAll("[data-question-card]"));
       const contentData = [];
       const answerData = {};
