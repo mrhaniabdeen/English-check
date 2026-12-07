@@ -151,9 +151,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (typeof savedContent === "string") {
       try { savedContent = JSON.parse(savedContent); } catch (_) { savedContent = null; }
     }
+    const isWriting = (exercise?.section || "Listening") === "Writing";
     const content = Array.isArray(savedContent) && savedContent.length
       ? savedContent
-      : [{ text: "", options: ["", "", ""] }];
+      : (isWriting ? [{ type: "writing", prompt: "", min_words: 100, max_score: 10, guiding_questions: [] }] : [{ text: "", options: ["", "", ""] }]);
+    const writingTask = content[0] || {};
     setView(`
       <button class="back-link" data-action="teacher-panel">← Back to Teacher Panel</button>
       <div class="teacher-panel">
@@ -173,7 +175,7 @@ document.addEventListener("DOMContentLoaded", () => {
             </label>
             <label>Question type
               <select name="question_type" required>
-                ${["Listening 1", "Listening 2"].map((type) => `<option value="${type}" ${(exercise?.question_type || "Listening 1") === type ? "selected" : ""}>${type}</option>`).join("")}
+${(isWriting ? ["Evaluative Essay", "Story", "Informative Essay", "Email", "Chart Description"] : ["Listening 1", "Listening 2"]).map((type) => `<option value="${type}" ${(exercise?.question_type || (isWriting ? "Evaluative Essay" : "Listening 1")) === type ? "selected" : ""}>${type}</option>`).join("")}
               </select>
             </label>
             <label>Exercise number
@@ -201,9 +203,20 @@ document.addEventListener("DOMContentLoaded", () => {
               ${[{value:0,label:"No waiting period"},{value:5,label:"5 minutes (test)"},{value:60,label:"1 hour"},{value:1440,label:"1 day"},{value:4320,label:"3 days"},{value:10080,label:"7 days"}].map(option => `<option value="${option.value}" ${Number(exercise?.retry_delay_minutes || 0) === option.value ? "selected" : ""}>${option.label}</option>`).join("")}
             </select>
           </label>
-          <div class="editor-questions-heading"><h3>Questions</h3><button type="button" class="add-question-button" id="addQuestionButton">+ Add question</button></div>
-          <p id="questionLoadStatus" class="editor-load-status" role="status">Loaded ${content.length} question(s) from the saved exercise.</p>
-          <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, answerKey[String(index)] ?? 0)).join("")}</div>
+          <section id="writingSetup" ${isWriting ? "" : "hidden"} class="question-card">
+            <h3>Writing task setup</h3>
+            <label>Writing prompt / Topic<textarea name="writing_prompt" rows="4">${escapeHtml(writingTask.prompt || writingTask.text || "")}</textarea></label>
+            <div class="editor-meta-grid">
+              <label>Minimum words<input name="writing_min_words" type="number" min="1" max="2000" value="${Number(writingTask.min_words || 100)}"></label>
+              <label>Total marks<input name="writing_max_score" type="number" min="1" max="100" value="${Number(writingTask.max_score || 10)}"></label>
+            </div>
+            <label>Guiding questions / Ideas (one per line)<textarea name="writing_guides" rows="4">${escapeHtml(Array.isArray(writingTask.guiding_questions) ? writingTask.guiding_questions.join("\\n") : "")}</textarea></label>
+          </section>
+          <div id="mcqSetup" ${isWriting ? "hidden" : ""}>
+            <div class="editor-questions-heading"><h3>Questions</h3><button type="button" class="add-question-button" id="addQuestionButton">+ Add question</button></div>
+            <p id="questionLoadStatus" class="editor-load-status" role="status">Loaded ${content.length} question(s) from the saved exercise.</p>
+            <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, answerKey[String(index)] ?? 0)).join("")}</div>
+          </div>
           <label class="publish-toggle"><input name="is_published" type="checkbox" ${exercise?.is_published ? "checked" : ""}> Publish this exercise for students</label>
           <div class="editor-actions"><button class="teacher-submit" type="submit">Save exercise</button><p id="exerciseSaveMessage" role="status"></p></div>
         </form>
@@ -216,6 +229,15 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     const questionContainer = document.getElementById("editorQuestions");
+    const sectionSelect = document.querySelector('#exerciseEditorForm [name="section"]');
+    const typeSelect = document.querySelector('#exerciseEditorForm [name="question_type"]');
+    sectionSelect?.addEventListener("change", () => {
+      const writing = sectionSelect.value === "Writing";
+      document.getElementById("writingSetup").hidden = !writing;
+      document.getElementById("mcqSetup").hidden = writing;
+      const types = writing ? ["Evaluative Essay", "Story", "Informative Essay", "Email", "Chart Description"] : ["Listening 1", "Listening 2"];
+      if (typeSelect) typeSelect.innerHTML = types.map(type => '<option value="' + type + '">' + type + '</option>').join("");
+    });
     const questionLoadStatus = document.getElementById("questionLoadStatus");
     if (questionLoadStatus && questionContainer && questionContainer.children.length !== content.length) {
       questionLoadStatus.textContent = "Display error: saved questions were received but could not all be rendered. Do not save this form.";
@@ -245,10 +267,22 @@ document.addEventListener("DOMContentLoaded", () => {
       const form = event.currentTarget;
       const saveButton = form.querySelector('button[type="submit"]');
       const message = document.getElementById("exerciseSaveMessage");
+      const writing = form.querySelector('[name="section"]')?.value === "Writing";
       const questions = Array.from(questionContainer.querySelectorAll("[data-question-card]"));
       const contentData = [];
       const answerData = {};
-      for (let index = 0; index < questions.length; index++) {
+      if (writing) {
+        const prompt = form.querySelector('[name="writing_prompt"]').value.trim();
+        const minWords = Number(form.querySelector('[name="writing_min_words"]').value);
+        const maxScore = Number(form.querySelector('[name="writing_max_score"]').value);
+        const guides = form.querySelector('[name="writing_guides"]').value.split("\\n").map(x => x.trim()).filter(Boolean);
+        if (!prompt || !Number.isInteger(minWords) || minWords < 1 || !Number.isInteger(maxScore) || maxScore < 1) {
+          message.textContent = "Enter the writing prompt, minimum word count and total marks.";
+          return;
+        }
+        contentData.push({ type: "writing", prompt, min_words: minWords, max_score: maxScore, guiding_questions: guides });
+      }
+      for (let index = 0; !writing && index < questions.length; index++) {
         const card = questions[index];
         const text = card.querySelector("[data-question-text]").value.trim();
         const options = [0,1,2].map((optionIndex) => card.querySelector(`[data-option-index="${optionIndex}"]`).value.trim());
@@ -292,12 +326,14 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         // Keep the new record ID in the form so a retry updates it instead of creating a duplicate.
         form.dataset.exerciseId = savedExercise.id;
-        const keyResult = await supabaseClient.from("exercise_answer_keys").upsert(
-          { exercise_id: savedExercise.id, answer_key: answerData, updated_at: new Date().toISOString() },
-          { onConflict: "exercise_id" }
-        );
-        if (keyResult.error) throw keyResult.error;
-        message.textContent = "Exercise and answer key saved successfully.";
+        if (!writing) {
+          const keyResult = await supabaseClient.from("exercise_answer_keys").upsert(
+            { exercise_id: savedExercise.id, answer_key: answerData, updated_at: new Date().toISOString() },
+            { onConflict: "exercise_id" }
+          );
+          if (keyResult.error) throw keyResult.error;
+        }
+        message.textContent = writing ? "Writing exercise saved successfully." : "Exercise and answer key saved successfully.";
         saveButton.textContent = "Saved";
         await loadTeacherExercises();
       } catch (error) {
@@ -1273,6 +1309,26 @@ document.addEventListener("DOMContentLoaded", () => {
     ).join("") + '</div>';
   };
 
+  const showSectionExercises = async (section) => {
+    if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
+    setView('<button class="back-link" data-action="home">← Back to home</button><p class="eyebrow">ENGLISH CHECK · ' + escapeHtml(section) + '</p><h2 class="view-title">' + escapeHtml(section) + '</h2><div id="sectionExerciseList">Loading activities...</div>');
+    const target = document.getElementById("sectionExerciseList");
+    const { data, error } = await supabaseClient.from("exercises").select("id,title,exercise_number,question_type,available_at,time_limit_minutes").eq("grade", currentStudentProfile.grade).eq("semester", currentStudentProfile.semester).eq("section", section).eq("is_published", true).order("exercise_number", { ascending: true });
+    if (!target) return;
+    if (error) { target.textContent = "Unable to load activities. Please refresh and try again."; return; }
+    if (!data?.length) { target.innerHTML = '<p class="editor-empty">No published activities are available here yet.</p>'; return; }
+    const { data: submissions, error: submissionError } = await supabaseClient.from("exercise_submissions").select("exercise_id,score,max_score,grading_status,submitted_at").eq("student_id", currentStudentProfile.id).in("exercise_id", data.map(item => item.id)).order("submitted_at", { ascending: false });
+    if (submissionError) { target.textContent = "Unable to load your activity status."; return; }
+    const latest = new Map();
+    (submissions || []).forEach(row => { if (!latest.has(row.exercise_id)) latest.set(row.exercise_id, row); });
+    target.innerHTML = '<div class="exercise-list">' + data.map(item => {
+      const row = latest.get(item.id);
+      const opens = item.available_at ? new Date(item.available_at).getTime() : 0;
+      const status = row?.grading_status === "pending" ? "Awaiting teacher review" : row?.score !== null && row?.score !== undefined ? "Your grade: " + row.score + (row.max_score ? " / " + row.max_score : "") : "Not attempted";
+      return '<button type="button" class="exercise-card" data-exercise-id="' + item.id + '"' + (opens > Date.now() ? ' disabled' : '') + '><strong>' + escapeHtml(item.title) + '</strong><span>' + escapeHtml(item.question_type || section) + '</span><span>' + escapeHtml(status) + '</span>' + (opens > Date.now() ? '<small>Opens: ' + new Date(opens).toLocaleString() + '</small>' : '') + '</button>';
+    }).join("") + '</div>';
+  };
+
   const showExercises = async (type) => {
     if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
     setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="eyebrow">LISTENING PRACTICE</p><h2 class="view-title">' + escapeHtml(type) + '</h2><p class="view-description">Loading published exercises...</p><div id="studentExerciseList"></div>');
@@ -1368,7 +1424,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const { data: submissions, error: submissionError } = await supabaseClient.from("exercise_submissions")
-      .select("score,total_questions,submitted_at,retry_available_at")
+      .select("student_id,score,total_questions,grading_status,submitted_at,retry_available_at")
+      .eq("student_id", currentStudentProfile.id)
       .eq("exercise_id", exerciseId)
       .order("submitted_at", { ascending: false })
       .limit(1);
@@ -1377,6 +1434,10 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     const previous = submissions?.[0];
+    if (previous?.grading_status === "pending") {
+      setView('<button class="back-link" data-action="types">← Back to activities</button><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><div class="question-card"><h3>Your answers have been submitted.</h3><p>Your result is awaiting teacher review.</p></div>');
+      return;
+    }
     const retryAt = previous ? new Date(previous.retry_available_at) : null;
     const locked = retryAt && retryAt.getTime() > Date.now();
     let questions = exercise.content;
@@ -1397,12 +1458,24 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const startExercise = () => {
-      setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="eyebrow">' + escapeHtml(exercise.question_type || exercise.section) + '</p><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><p class="view-description">' + escapeHtml(exercise.instructions || "Choose the correct answer.") + '</p><form id="studentExerciseForm"><div class="listening-questions" dir="ltr">' +
-        questions.map((q,i) => '<section class="question-card"><h3>' + (i+1) + '. ' + escapeHtml(q.text) + '</h3><div class="answer-options">' +
+      const isWriting = exercise.section === "Writing" || questions[0]?.type === "writing";
+      const task = questions[0] || {};
+      const guides = Array.isArray(task.guiding_questions) ? task.guiding_questions : [];
+      setView('<button class="back-link" data-action="types">← Back to activities</button><p class="eyebrow">' + escapeHtml(exercise.question_type || exercise.section) + '</p><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><p class="view-description">' + escapeHtml(exercise.instructions || (isWriting ? "Write your response below." : "Choose the correct answer.")) + '</p><form id="studentExerciseForm">' +
+        (isWriting ? '<section class="question-card"><h3>Writing task</h3><p>' + escapeHtml(task.prompt || task.text || "") + '</p>' + (guides.length ? '<ul>' + guides.map(x => '<li>' + escapeHtml(x) + '</li>').join("") + '</ul>' : '') + '<p>Minimum words: <strong>' + Number(task.min_words || 100) + '</strong></p><textarea name="writingResponse" rows="12" required placeholder="Write your answer here"></textarea><p id="writingWordCount">0 words</p></section>' :
+        '<div class="listening-questions" dir="ltr">' + questions.map((q,i) => '<section class="question-card"><h3>' + (i+1) + '. ' + escapeHtml(q.text) + '</h3><div class="answer-options">' +
           (q.options || []).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") +
-        '</div><div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") +
-        '</div><button class="teacher-submit" type="submit">Submit answers</button><div id="studentExerciseResult" role="status"></div></form>');
+        '</div><div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") + '</div>') +
+        '<button class="teacher-submit" type="submit">Submit answers</button><div id="studentExerciseResult" role="status"></div></form>');
       const studentForm = document.getElementById("studentExerciseForm");
+      if (isWriting) {
+        const writingInput = studentForm?.querySelector('[name="writingResponse"]');
+        writingInput?.addEventListener("input", () => {
+          const words = writingInput.value.trim().split(/\\s+/).filter(Boolean).length;
+          const counter = document.getElementById("writingWordCount");
+          if (counter) counter.textContent = words + " words";
+        });
+      }
       if (studentForm && Number(exercise.time_limit_minutes) > 0) {
         const timerBox = document.createElement("p");
         timerBox.className = "view-description";
@@ -1426,17 +1499,34 @@ document.addEventListener("DOMContentLoaded", () => {
       const button = form.querySelector('button[type="submit"]');
       const resultBox = document.getElementById("studentExerciseResult");
       const answers = {};
-      for (let i=0; i<questions.length; i++) {
-        const selected = form.querySelector('input[name="q' + i + '"]:checked');
-        if (!selected) { resultBox.textContent = "Please answer every question before submitting."; return; }
-        answers[String(i)] = Number(selected.value);
+      if (isWriting) {
+        const response = form.querySelector('[name="writingResponse"]')?.value.trim() || "";
+        const wordCount = response.split(/\\s+/).filter(Boolean).length;
+        const minimum = Number(questions[0]?.min_words || 100);
+        if (!response || wordCount < minimum) {
+          resultBox.textContent = "Please write at least " + minimum + " words. Your current response has " + wordCount + " words.";
+          return;
+        }
+        answers.response = response;
+      } else {
+        for (let i=0; i<questions.length; i++) {
+          const selected = form.querySelector('input[name="q' + i + '"]:checked');
+          if (!selected) { resultBox.textContent = "Please answer every question before submitting."; return; }
+          answers[String(i)] = Number(selected.value);
+        }
       }
       button.disabled = true; button.textContent = "Submitting...";
       try {
-        const { data: result, error: submitError } = await supabaseClient.rpc("submit_exercise_answers", {
-          p_exercise_id: exerciseId, p_answers: answers
-        });
+        const { data: result, error: submitError } = isWriting
+          ? await supabaseClient.rpc("submit_writing_exercise", { p_exercise_id: exerciseId, p_answers: answers })
+          : await supabaseClient.rpc("submit_exercise_answers", { p_exercise_id: exerciseId, p_answers: answers });
         if (submitError) throw submitError;
+        if (isWriting) {
+          form.querySelectorAll("input,textarea,button").forEach(input => { input.disabled = true; });
+          resultBox.innerHTML = '<div class="question-card"><h3>Your answers have been submitted.</h3><p>Your result is awaiting teacher review.</p></div>';
+          button.textContent = "Submitted";
+          return;
+        }
         form.querySelectorAll("input").forEach(input => { input.disabled = true; });
         const feedback = result.feedback || [];
         feedback.forEach(item => {
@@ -1494,7 +1584,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!currentStudentProfile && !teacherSessionActive) { showStudentLogin("Please log in with your student code to continue."); return; }
       if (currentStudentProfile?.must_change_password) { showStudentPasswordChange(); return; }
       if (card.dataset.section === "Listening") showListeningTypes();
-      else window.alert(card.dataset.section + " will be available here soon.");
+      else showSectionExercises(card.dataset.section);
       return;
     }
     const action = event.target.closest("[data-action]");
