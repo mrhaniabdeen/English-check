@@ -177,6 +177,11 @@ document.addEventListener("DOMContentLoaded", () => {
           <label>Instructions
             <textarea name="instructions" rows="2" placeholder="Write the instructions shown to students">${escapeHtml(exercise?.instructions || "")}</textarea>
           </label>
+          <label>Retry delay
+            <select name="retry_delay_minutes">
+              ${[{value:0,label:"No waiting period"},{value:60,label:"1 hour"},{value:1440,label:"1 day"},{value:4320,label:"3 days"},{value:10080,label:"7 days"}].map(option => `<option value="${option.value}" ${Number(exercise?.retry_delay_minutes || 0) === option.value ? "selected" : ""}>${option.label}</option>`).join("")}
+            </select>
+          </label>
           <div class="editor-questions-heading"><h3>Questions</h3><button type="button" class="add-question-button" id="addQuestionButton">+ Add question</button></div>
           <p id="questionLoadStatus" class="editor-load-status" role="status">Loaded ${content.length} question(s) from the saved exercise.</p>
           <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, answerKey[String(index)] ?? 0)).join("")}</div>
@@ -240,6 +245,7 @@ document.addEventListener("DOMContentLoaded", () => {
         exercise_number: Number(data.get("exercise_number")),
         title: data.get("title").trim(),
         instructions: data.get("instructions").trim() || null,
+        retry_delay_minutes: Number(data.get("retry_delay_minutes") || 0),
         content: contentData,
         is_published: data.get("is_published") === "on",
         updated_at: new Date().toISOString()
@@ -283,7 +289,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!list || !supabaseClient) return;
     list.innerHTML = "<p>Loading exercises...</p>";
     const { data, error } = await supabaseClient.from("exercises")
-      .select("id,grade,section,question_type,exercise_number,title,instructions,content,is_published,updated_at")
+      .select("id,grade,section,question_type,exercise_number,title,instructions,content,is_published,retry_delay_minutes,updated_at")
       .order("grade", { ascending: true }).order("section", { ascending: true }).order("exercise_number", { ascending: true });
     if (error) {
       list.innerHTML = "<p class='editor-error'>Unable to load exercises. Please refresh and try again.</p>";
@@ -356,7 +362,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const showTeacherPreviewExercises = async (section) => {
     setView('<div class="preview-notice"><strong>Teacher preview</strong> · Grade ' + previewGrade + '</div><button class="back-link" data-action="preview-home">← Back to subjects</button><h2 class="view-title">' + escapeHtml(section) + '</h2><div id="previewExerciseList">Loading...</div>');
     const list = document.getElementById("previewExerciseList");
-    const { data, error } = await supabaseClient.from("exercises").select("id,grade,section,question_type,exercise_number,title,instructions,content,is_published").eq("grade", previewGrade).eq("section", section).order("exercise_number", { ascending: true });
+    const { data, error } = await supabaseClient.from("exercises").select("id,grade,section,question_type,exercise_number,title,instructions,content,is_published,retry_delay_minutes").eq("grade", previewGrade).eq("section", section).order("exercise_number", { ascending: true });
     if (!list) return;
     if (error) { list.textContent = "Unable to load exercises. Please try again."; return; }
     if (!data?.length) { list.textContent = "No exercises have been added in this section yet."; return; }
