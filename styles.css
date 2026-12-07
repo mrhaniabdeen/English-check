@@ -365,3 +365,13 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .student-import-panel p { color: #526174; line-height: 1.6; }
 .student-import-panel input[type="file"] { display: block; margin: 12px 0; max-width: 100%; }
 #studentImportPreview, #studentImportMessage { margin-top: 12px; }
+
+
+/* Manual student entry */
+.manual-student-names-label { display:grid; gap:8px; margin-top:14px; color:#39415e; font-size:13px; font-weight:800; }
+#manualStudentNames { width:100%; min-height:150px; padding:12px 14px; border:1px solid #dce2ee; border-radius:10px; background:#fff; color:var(--ink); font:600 14px "Nunito",sans-serif; resize:vertical; }
+#manualStudentNames:focus { outline:3px solid #e9e5ff; border-color:#8979e8; }
+#manualStudentPreview { margin:10px 0; color:#68718c; font-size:12px; }
+#manualStudentMessage { margin:10px 0 0; color:#23845a; font-size:12px; line-height:1.5; }
+#manualStudentForm .teacher-submit { opacity:1; cursor:pointer; }
+#manualStudentForm .teacher-submit:disabled { opacity:.65; cursor:wait; }
