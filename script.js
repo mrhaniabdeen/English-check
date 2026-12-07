@@ -874,7 +874,7 @@ document.addEventListener("DOMContentLoaded", () => {
     setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="eyebrow">LISTENING PRACTICE</p><h2 class="view-title">' + escapeHtml(type) + '</h2><p class="view-description">Loading published exercises...</p><div id="studentExerciseList"></div>');
     const target = document.getElementById("studentExerciseList");
     const { data, error } = await supabaseClient.from("exercises")
-      .select("id,title,exercise_number")
+      .select("id,title,exercise_number,available_at,time_limit_minutes")
       .eq("grade", currentStudentProfile.grade)
       .eq("semester", currentStudentProfile.semester)
       .eq("section", "Listening")
@@ -884,9 +884,47 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!target) return;
     if (error) { target.textContent = "Unable to load exercises. Please refresh and try again."; return; }
     if (!data?.length) { target.innerHTML = '<p class="editor-empty">No published exercises are available in this section yet.</p>'; return; }
-    target.innerHTML = '<div class="exercise-list">' + data.map(ex =>
-      '<button class="exercise-row" data-exercise-id="' + ex.id + '"><strong>' + escapeHtml(ex.title || ("Exercise " + ex.exercise_number)) + '</strong><span class="exercise-arrow">→</span></button>'
-    ).join("") + '</div>';
+
+    const { data: submissions, error: submissionError } = await supabaseClient.from("exercise_submissions")
+      .select("exercise_id,score,max_score,grading_status,submitted_at")
+      .eq("student_id", currentStudentProfile.id)
+      .in("exercise_id", data.map(ex => ex.id))
+      .order("submitted_at", { ascending: false });
+    if (submissionError) { target.textContent = "Unable to load your results. Please refresh and try again."; return; }
+    const latestByExercise = new Map();
+    (submissions || []).forEach(submission => {
+      if (!latestByExercise.has(submission.exercise_id)) latestByExercise.set(submission.exercise_id, submission);
+    });
+
+    target.innerHTML = '<div class="exercise-list">' + data.map(ex => {
+      const submission = latestByExercise.get(ex.id);
+      const opensAt = ex.available_at ? new Date(ex.available_at).getTime() : 0;
+      const opensLater = opensAt > Date.now();
+      let resultLabel = "Not attempted";
+      if (submission) {
+        const status = String(submission.grading_status || "").toLowerCase();
+        if (status && !["not_required", "graded", "marked", "completed"].includes(status)) resultLabel = "Your answers are awaiting teacher review";
+        else if (submission.score !== null && submission.score !== undefined) resultLabel = "Your grade: " + submission.score + (submission.max_score !== null ? " / " + submission.max_score : "");
+        else resultLabel = "Submitted";
+      }
+      const durationLabel = ex.time_limit_minutes ? " · " + ex.time_limit_minutes + " minutes" : "";
+      if (opensLater) {
+        return '<button type="button" class="exercise-row" disabled><strong>' + escapeHtml(ex.title || ("Exercise " + ex.exercise_number)) + '</strong><small>Opens in <span data-open-countdown="' + opensAt + '">' + formatRemainingTime(opensAt - Date.now()) + '</span></small><small>' + escapeHtml(resultLabel + durationLabel) + '</small></button>';
+      }
+      return '<button type="button" class="exercise-row" data-exercise-id="' + ex.id + '"><strong>' + escapeHtml(ex.title || ("Exercise " + ex.exercise_number)) + '</strong><small>' + escapeHtml(resultLabel + durationLabel) + '</small><span class="exercise-arrow">→</span></button>';
+    }).join("") + '</div>';
+
+    const countdowns = target.querySelectorAll("[data-open-countdown]");
+    if (countdowns.length) {
+      const timer = window.setInterval(() => {
+        if (!document.body.contains(target)) { window.clearInterval(timer); return; }
+        countdowns.forEach(node => {
+          const remaining = Number(node.dataset.openCountdown) - Date.now();
+          node.textContent = formatRemainingTime(remaining);
+          if (remaining <= 0) { window.clearInterval(timer); showExercises(type); }
+        });
+      }, 1000);
+    }
   };
 
   const formatRemainingTime = (milliseconds) => {
