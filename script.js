@@ -373,6 +373,61 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   };
 
+
+  const setupManualStudentEntry = () => {
+    const form = document.getElementById("manualStudentForm");
+    const namesInput = document.getElementById("manualStudentNames");
+    const message = document.getElementById("manualStudentMessage");
+    const preview = document.getElementById("manualStudentPreview");
+    const submitButton = document.getElementById("addManualStudentsButton");
+    if (!form || !namesInput || !message || !preview || !submitButton) return;
+
+    namesInput.addEventListener("input", () => {
+      const names = namesInput.value.split(/\\r?\\n/).map(name => name.trim()).filter(Boolean);
+      preview.textContent = names.length + " student name(s) entered.";
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const names = namesInput.value.split(/\\r?\\n/).map(name => name.trim()).filter(Boolean);
+      const grade = Number(form.elements.grade.value);
+      const semester = Number(form.elements.semester.value);
+      if (!names.length) { message.textContent = "Enter at least one student name."; return; }
+      if (names.length > 200) { message.textContent = "You can add up to 200 students at a time."; return; }
+      const students = names.map(name => ({ name, grade, semester, phone: "" }));
+      submitButton.disabled = true;
+      submitButton.textContent = "Adding students...";
+      message.textContent = "Creating student accounts. Please keep this page open.";
+      try {
+        const { data, error } = await supabaseClient.functions.invoke("import-students", { body: { students } });
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+        const created = data.created || [];
+        const duplicates = data.duplicates || [];
+        const failed = data.failed || [];
+        const report = [
+          ...created.map(x => ({ Status: "Created", "Student Name": x.name, Grade: x.grade, Semester: x.semester, "Student Code": x.code, "Temporary Password": x.password, "Student Phone": x.phone || "" })),
+          ...duplicates.map(x => ({ Status: "Duplicate", "Student Name": x.name, Grade: x.grade, Semester: x.semester, Reason: x.reason })),
+          ...failed.map(x => ({ Status: "Invalid / Failed", "Student Name": x.name, Reason: x.reason }))
+        ];
+        if (report.length) {
+          const workbook = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(report), "Student report");
+          XLSX.writeFile(workbook, "English-Check-Manual-Students.xlsx");
+        }
+        message.textContent = "Finished: " + created.length + " account(s) created, " + duplicates.length + " duplicate(s), " + failed.length + " failed. A report has been downloaded.";
+        preview.textContent = "New student passwords are included in the downloaded report. Keep it secure.";
+        if (created.length || duplicates.length || failed.length) namesInput.value = "";
+      } catch (error) {
+        console.error("Manual student creation failed:", error);
+        message.textContent = "Could not add students. " + (error.message || "Please check your connection and try again.");
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = "Add students";
+      }
+    });
+  };
+
   const showTeacherPanel = (email) => {
     setView(`
       <button class="back-link" data-action="home">← Back to home</button>
@@ -380,13 +435,15 @@ document.addEventListener("DOMContentLoaded", () => {
         <p class="eyebrow">ENGLISH CHECK · ADMINISTRATION</p>
         <h2 class="view-title">Teacher Panel</h2>
         <p class="view-description">Signed in as <strong>${escapeHtml(email)}</strong></p>
-        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div><div class="teacher-management-actions"><button type="button" class="add-exercise-button" id="addExerciseButton">+ Add Exercise</button><button type="button" class="edit-exercise-button" id="editExerciseButton">Edit Exercise</button><button type="button" class="edit-exercise-button" id="previewAsStudentButton">Preview as Student</button><button type="button" class="edit-exercise-button" id="toggleStudentImportButton">Import Students from Excel</button></div></div><div id="studentImportPanel" class="student-import-panel" hidden><h3>Import students from Excel</h3><p>Required columns: Student Name, Grade, Semester. Student Phone is optional. Maximum 200 rows per upload.</p><input id="studentExcelFile" type="file" accept=".xlsx,.xls,.csv"><div id="studentImportPreview" role="status"></div><button type="button" class="teacher-submit" id="importStudentsButton" disabled>Import students</button><p id="studentImportMessage" role="status"></p></div>
+        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div><div class="teacher-management-actions"><button type="button" class="add-exercise-button" id="addExerciseButton">+ Add Exercise</button><button type="button" class="edit-exercise-button" id="editExerciseButton">Edit Exercise</button><button type="button" class="edit-exercise-button" id="previewAsStudentButton">Preview as Student</button><button type="button" class="edit-exercise-button" id="toggleManualStudentPanelButton">Add Students</button><button type="button" class="edit-exercise-button" id="toggleStudentImportButton">Import Students from Excel</button></div></div><div id="manualStudentPanel" class="student-import-panel" hidden><h3>Add students manually</h3><p>Enter one student name per line, then select the grade and semester. Student codes and temporary passwords will be generated automatically.</p><form id="manualStudentForm"><div class="editor-meta-grid"><label>Grade<select name="grade" required>${[5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select name="semester" required><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label></div><label class="manual-student-names-label">Student names<textarea id="manualStudentNames" rows="7" placeholder="Enter one student name per line" required></textarea></label><p id="manualStudentPreview" role="status">0 student name(s) entered.</p><button type="submit" class="teacher-submit" id="addManualStudentsButton">Add students</button><p id="manualStudentMessage" role="status"></p></form></div><div id="studentImportPanel" class="student-import-panel" hidden><h3>Import students from Excel</h3><p>Required columns: Student Name, Grade, Semester. Student Phone is optional. Maximum 200 rows per upload.</p><input id="studentExcelFile" type="file" accept=".xlsx,.xls,.csv"><div id="studentImportPreview" role="status"></div><button type="button" class="teacher-submit" id="importStudentsButton" disabled>Import students</button><p id="studentImportMessage" role="status"></p></div>
         <div id="teacherExerciseList" class="teacher-exercise-list" hidden><p>Loading exercises...</p></div>
         <button class="teacher-submit teacher-logout" id="teacherLogoutButton" type="button">Log out</button>
       </div>`);
     document.getElementById("addExerciseButton")?.addEventListener("click", () => showExerciseEditor());
     document.getElementById("previewAsStudentButton")?.addEventListener("click", showTeacherPreviewGrades);
+    document.getElementById("toggleManualStudentPanelButton")?.addEventListener("click", () => { const panel = document.getElementById("manualStudentPanel"); if (panel) panel.hidden = !panel.hidden; });
     document.getElementById("toggleStudentImportButton")?.addEventListener("click", showStudentImport);
+    setupManualStudentEntry();
     setupStudentImport();
     const exerciseList = document.getElementById("teacherExerciseList");
     document.getElementById("editExerciseButton")?.addEventListener("click", () => {
