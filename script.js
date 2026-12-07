@@ -542,6 +542,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const semesterFilter = document.getElementById("studentListSemester");
     list.onclick = async (event) => {
       const resetButton = event.target.closest("[data-reset-student-code]");
+      if (resetButton) {
+        if (status) status.textContent = "Individual reset is not available yet. The server function must be updated first.";
+        return;
+      }
       if (resetButton && !resetButton.disabled) {
         const code = resetButton.dataset.resetStudentCode;
         const student = students.find(item => item.student_code === code);
@@ -621,7 +625,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <td>${escapeHtml(student.phone || "—")}</td>
                 <td class="student-password-actions">
                   <button type="button" class="edit-exercise-button" data-copy-student-code="${escapeHtml(student.student_code)}" ${available ? "" : "disabled"}>${available ? "Copy" : "Copy"}</button>
-                  <button type="button" class="edit-exercise-button" data-reset-student-code="${escapeHtml(student.student_code)}">Reset</button>
+                  <button type="button" class="edit-exercise-button" data-reset-student-code="${escapeHtml(student.student_code)}" disabled title="Waiting for the secure server update">Reset</button>
                 </td>
               </tr>`;
           }).join("")}</tbody>
