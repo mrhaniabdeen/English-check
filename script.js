@@ -218,6 +218,9 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     });
 
+    // Keep editor interactions (especially the publish checkbox on mobile) away from the main navigation click handler.
+    document.getElementById("exerciseEditorForm")?.addEventListener("click", (event) => event.stopPropagation());
+
     document.getElementById("exerciseEditorForm")?.addEventListener("submit", async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
