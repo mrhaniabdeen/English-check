@@ -210,7 +210,7 @@ ${(isWriting ? ["Evaluative Essay", "Story", "Informative Essay", "Email", "Char
               <label>Minimum words<input name="writing_min_words" type="number" min="1" max="2000" value="${Number(writingTask.min_words || 100)}"></label>
               <label>Total marks<input name="writing_max_score" type="number" min="1" max="100" value="${Number(writingTask.max_score || 10)}"></label>
             </div>
-            <label>Guiding questions / Ideas (one per line)<textarea name="writing_guides" rows="4">${escapeHtml(Array.isArray(writingTask.guiding_questions) ? writingTask.guiding_questions.join("\\n") : "")}</textarea></label>
+            <label>Guiding questions / Ideas (one per line)<textarea name="writing_guides" rows="4">${escapeHtml(Array.isArray(writingTask.guiding_questions) ? writingTask.guiding_questions.join("\n") : "")}</textarea></label>
           </section>
           <div id="mcqSetup" ${isWriting ? "hidden" : ""}>
             <div class="editor-questions-heading"><h3>Questions</h3><button type="button" class="add-question-button" id="addQuestionButton">+ Add question</button></div>
@@ -1473,7 +1473,7 @@ ${(isWriting ? ["Evaluative Essay", "Story", "Informative Essay", "Email", "Char
       if (isWriting) {
         const writingInput = studentForm?.querySelector('[name="writingResponse"]');
         writingInput?.addEventListener("input", () => {
-          const words = writingInput.value.trim().split(/\\s+/).filter(Boolean).length;
+          const words = writingInput.value.trim().split(/\s+/).filter(Boolean).length;
           const counter = document.getElementById("writingWordCount");
           if (counter) counter.textContent = words + " words";
         });
@@ -1503,7 +1503,7 @@ ${(isWriting ? ["Evaluative Essay", "Story", "Informative Essay", "Email", "Char
       const answers = {};
       if (isWriting) {
         const response = form.querySelector('[name="writingResponse"]')?.value.trim() || "";
-        const wordCount = response.split(/\\s+/).filter(Boolean).length;
+        const wordCount = response.split(/\s+/).filter(Boolean).length;
         const minimum = Number(questions[0]?.min_words || 100);
         if (!response || wordCount < minimum) {
           resultBox.textContent = "Please write at least " + minimum + " words. Your current response has " + wordCount + " words.";
