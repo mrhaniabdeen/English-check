@@ -290,6 +290,89 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("previewResult").innerHTML = '<h3>Your score: ' + score + ' / ' + questions.length + '</h3>';
     });
   };
+
+  const showStudentImport = () => {
+    const panel = document.getElementById("studentImportPanel");
+    if (panel) panel.hidden = !panel.hidden;
+  };
+
+  const setupStudentImport = () => {
+    const fileInput = document.getElementById("studentExcelFile");
+    const preview = document.getElementById("studentImportPreview");
+    const importButton = document.getElementById("importStudentsButton");
+    const message = document.getElementById("studentImportMessage");
+    let rows = [];
+    fileInput?.addEventListener("change", async () => {
+      rows = [];
+      importButton.disabled = true;
+      message.textContent = "";
+      preview.innerHTML = "";
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      try {
+        const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+        if (!rawRows.length) throw new Error("The selected Excel sheet is empty.");
+        const headerMap = Object.keys(rawRows[0]).reduce((map, key) => {
+          map[key.trim().toLowerCase()] = key;
+          return map;
+        }, {});
+        const required = ["student name", "grade", "semester"];
+        const missing = required.filter(key => !headerMap[key]);
+        if (missing.length) throw new Error("Missing required columns: " + missing.join(", "));
+        rows = rawRows.map((row, index) => ({
+          name: String(row[headerMap["student name"]] || "").trim(),
+          grade: Number(row[headerMap["grade"]]),
+          semester: Number(row[headerMap["semester"]]),
+          phone: headerMap["student phone"] ? String(row[headerMap["student phone"]] || "").trim() : ""
+        })).filter(row => row.name || row.grade || row.semester);
+        const invalid = rows.filter(row => !row.name || !Number.isInteger(row.grade) || row.grade < 5 || row.grade > 12 || ![1,2].includes(row.semester));
+        if (invalid.length) throw new Error(invalid.length + " row(s) have missing or invalid name, grade or semester. Correct the Excel file and upload it again.");
+        if (!rows.length || rows.length > 200) throw new Error("The file must contain between 1 and 200 student rows.");
+        preview.innerHTML = "<p><strong>" + rows.length + " student row(s) ready.</strong> Grade and semester will be detected from each row. Phone is optional.</p><p>Possible duplicates will be reported before any duplicate account is kept.</p>";
+        importButton.disabled = false;
+      } catch (error) {
+        preview.textContent = error.message || "Could not read this Excel file.";
+        rows = [];
+      }
+    });
+    importButton?.addEventListener("click", async () => {
+      if (!rows.length) return;
+      importButton.disabled = true;
+      importButton.textContent = "Importing...";
+      message.textContent = "Creating student accounts. Please keep this page open.";
+      try {
+        const { data, error } = await supabaseClient.functions.invoke("import-students", { body: { students: rows } });
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+        const created = data.created || [];
+        const duplicates = data.duplicates || [];
+        const failed = data.failed || [];
+        const report = [
+          ...created.map(x => ({ Status: "Created", "Student Name": x.name, Grade: x.grade, Semester: x.semester, "Student Code": x.code, "Temporary Password": x.password, "Student Phone": x.phone || "" })),
+          ...duplicates.map(x => ({ Status: "Duplicate", "Student Name": x.name, Grade: x.grade, Semester: x.semester, Reason: x.reason })),
+          ...failed.map(x => ({ Status: "Invalid / Failed", "Student Name": x.name, Reason: x.reason }))
+        ];
+        if (report.length) {
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(report), "Import report");
+          XLSX.writeFile(wb, "English-Check-Student-Import.xlsx");
+        }
+        message.textContent = "Finished: " + created.length + " account(s) created, " + duplicates.length + " duplicate(s), " + failed.length + " failed row(s). The Excel report has been downloaded.";
+        preview.innerHTML = "<p>Import complete. New student passwords are included only in the downloaded report. Keep that file secure.</p>";
+        rows = [];
+        fileInput.value = "";
+      } catch (error) {
+        console.error("Student import failed:", error);
+        message.textContent = "Import could not be completed. " + (error.message || "Please check your connection and try again.");
+      } finally {
+        importButton.disabled = false;
+        importButton.textContent = "Import students";
+      }
+    });
+  };
+
   const showTeacherPanel = (email) => {
     setView(`
       <button class="back-link" data-action="home">← Back to home</button>
@@ -297,12 +380,14 @@ document.addEventListener("DOMContentLoaded", () => {
         <p class="eyebrow">ENGLISH CHECK · ADMINISTRATION</p>
         <h2 class="view-title">Teacher Panel</h2>
         <p class="view-description">Signed in as <strong>${escapeHtml(email)}</strong></p>
-        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div><div class="teacher-management-actions"><button type="button" class="add-exercise-button" id="addExerciseButton">+ Add Exercise</button><button type="button" class="edit-exercise-button" id="editExerciseButton">Edit Exercise</button><button type="button" class="edit-exercise-button" id="previewAsStudentButton">Preview as Student</button></div></div>
+        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div><div class="teacher-management-actions"><button type="button" class="add-exercise-button" id="addExerciseButton">+ Add Exercise</button><button type="button" class="edit-exercise-button" id="editExerciseButton">Edit Exercise</button><button type="button" class="edit-exercise-button" id="previewAsStudentButton">Preview as Student</button><button type="button" class="edit-exercise-button" id="toggleStudentImportButton">Import Students from Excel</button></div></div><div id="studentImportPanel" class="student-import-panel" hidden><h3>Import students from Excel</h3><p>Required columns: Student Name, Grade, Semester. Student Phone is optional. Maximum 200 rows per upload.</p><input id="studentExcelFile" type="file" accept=".xlsx,.xls,.csv"><div id="studentImportPreview" role="status"></div><button type="button" class="teacher-submit" id="importStudentsButton" disabled>Import students</button><p id="studentImportMessage" role="status"></p></div>
         <div id="teacherExerciseList" class="teacher-exercise-list" hidden><p>Loading exercises...</p></div>
         <button class="teacher-submit teacher-logout" id="teacherLogoutButton" type="button">Log out</button>
       </div>`);
     document.getElementById("addExerciseButton")?.addEventListener("click", () => showExerciseEditor());
     document.getElementById("previewAsStudentButton")?.addEventListener("click", showTeacherPreviewGrades);
+    document.getElementById("toggleStudentImportButton")?.addEventListener("click", showStudentImport);
+    setupStudentImport();
     const exerciseList = document.getElementById("teacherExerciseList");
     document.getElementById("editExerciseButton")?.addEventListener("click", () => {
       exerciseList.hidden = !exerciseList.hidden;
