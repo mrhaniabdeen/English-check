@@ -183,7 +183,7 @@ document.addEventListener("DOMContentLoaded", () => {
             </label>
             <label>Question type
               <select name="question_type" required>
-${(isWriting ? allowedWritingTypes : ["Listening 1", "Listening 2"]).map((type) => `<option value="${type}" ${(isWriting ? initialWritingType : (exercise?.question_type || "Listening 1")) === type ? "selected" : ""}>${type}</option>`).join("")}
+${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Reading" ? ["Reading 1", "Reading 2", "Reading 3"] : (exercise?.section || "Listening") === "Listening" ? ["Listening 1", "Listening 2"] : ["Grammar", "Vocabulary"]).map((type) => `<option value="${type}" ${(isWriting ? initialWritingType : (exercise?.question_type || ((exercise?.section || "Listening") === "Reading" ? "Reading 1" : "Listening 1"))) === type ? "selected" : ""}>${type}</option>`).join("")}
               </select>
             </label>
             <label>Exercise number
