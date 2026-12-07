@@ -132,7 +132,7 @@ document.addEventListener("DOMContentLoaded", () => {
       <section class="editor-question" data-question-card>
         <div class="editor-question-heading"><strong>Question <span data-question-number>${index + 1}</span></strong><button type="button" class="remove-question" data-remove-question>Remove</button></div>
         <label>Question text</label>
-        <textarea data-question-text rows="2" placeholder="Type the question here" required>${escapeHtml(question.text || "")}</textarea>
+        <textarea data-question-text rows="2" placeholder="Type the question here" required>${escapeHtml(question.prompt || question.text || "")}</textarea>
         <div class="editor-options">
           ${[0, 1, 2].map((optionIndex) => `
             <label>Option ${optionIndex + 1}
@@ -847,7 +847,7 @@ ${(isWriting ? ["Evaluative Essay", "Story", "Informative Essay", "Email", "Char
                 const feedback = Array.isArray(submission.feedback) ? submission.feedback.find(item => Number(item.index) === qIndex) : null;
                 const selectedText = writingResponse || (Number.isInteger(Number(selected)) ? question.options?.[Number(selected)] : (selected ?? "No answer"));
                 const correctText = feedback && Number.isInteger(Number(feedback.correct)) ? question.options?.[Number(feedback.correct)] : null;
-                return '<div class="question-card"><strong>Q' + (qIndex + 1) + '. ' + escapeHtml(question.text || "") + '</strong><p>Student answer: ' + escapeHtml(selectedText ?? "No answer") + '</p>' +
+                return '<div class="question-card"><strong>Q' + (qIndex + 1) + '. ' + escapeHtml(question.prompt || question.text || "") + '</strong><p>Student answer: ' + escapeHtml(selectedText ?? "No answer") + '</p>' +
                   (correctText !== null ? '<p>Correct answer: ' + escapeHtml(correctText) + '</p><p>' + (feedback.is_correct ? '✓ Correct' : '✗ Incorrect') + '</p>' : '') + '</div>';
               }).join("") : '<p>Answer details are not available in this format.</p>';
               return '<details class="teacher-submission-card teacher-student-row"><summary><strong>' +
@@ -1089,7 +1089,7 @@ ${(isWriting ? ["Evaluative Essay", "Story", "Informative Essay", "Email", "Char
           const feedback = Array.isArray(submission.feedback) ? submission.feedback.find(item => Number(item.index) === qIndex) : null;
           const selectedText = writingResponse || (Number.isInteger(Number(selected)) ? question.options?.[Number(selected)] : (selected ?? "No answer"));
           const correctText = feedback && Number.isInteger(Number(feedback.correct)) ? question.options?.[Number(feedback.correct)] : null;
-          return '<div class="question-card"><strong>Q' + (qIndex + 1) + '. ' + escapeHtml(question.text || "") +
+          return '<div class="question-card"><strong>Q' + (qIndex + 1) + '. ' + escapeHtml(question.prompt || question.text || "") +
             '</strong><p>Student answer: ' + escapeHtml(selectedText ?? "No answer") + '</p>' +
             (correctText !== null ? '<p>Correct answer: ' + escapeHtml(correctText) + '</p><p>' + (feedback.is_correct ? '✓ Correct' : '✗ Incorrect') + '</p>' : '') +
             '</div>';
