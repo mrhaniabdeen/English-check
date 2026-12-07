@@ -992,12 +992,31 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="eyebrow">' + escapeHtml(exercise.question_type || exercise.section) + '</p><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><p class="view-description">' + escapeHtml(exercise.instructions || "Choose the correct answer.") + '</p><form id="studentExerciseForm"><div class="listening-questions" dir="ltr">' +
-      questions.map((q,i) => '<section class="question-card"><h3>' + (i+1) + '. ' + escapeHtml(q.text) + '</h3><div class="answer-options">' +
-        (q.options || []).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") +
-      '</div><div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") +
-      '</div><button class="teacher-submit" type="submit">Submit answers</button><div id="studentExerciseResult" role="status"></div></form>');
-    document.getElementById("studentExerciseForm")?.addEventListener("submit", async (event) => {
+    const startExercise = () => {
+      setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="eyebrow">' + escapeHtml(exercise.question_type || exercise.section) + '</p><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><p class="view-description">' + escapeHtml(exercise.instructions || "Choose the correct answer.") + '</p><form id="studentExerciseForm"><div class="listening-questions" dir="ltr">' +
+        questions.map((q,i) => '<section class="question-card"><h3>' + (i+1) + '. ' + escapeHtml(q.text) + '</h3><div class="answer-options">' +
+          (q.options || []).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") +
+        '</div><div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") +
+        '</div><button class="teacher-submit" type="submit">Submit answers</button><div id="studentExerciseResult" role="status"></div></form>');
+      const studentForm = document.getElementById("studentExerciseForm");
+      if (studentForm && Number(exercise.time_limit_minutes) > 0) {
+        const timerBox = document.createElement("p");
+        timerBox.className = "view-description";
+        timerBox.setAttribute("role", "timer");
+        studentForm.prepend(timerBox);
+        const endAt = Date.now() + Number(exercise.time_limit_minutes) * 60000;
+        let timer;
+        const updateTimer = () => {
+          const remaining = endAt - Date.now();
+          timerBox.textContent = remaining > 0
+            ? "Time remaining: " + formatRemainingTime(remaining)
+            : "Time is up. Please submit your answers.";
+          if (remaining <= 0) window.clearInterval(timer);
+        };
+        updateTimer();
+        timer = window.setInterval(updateTimer, 1000);
+      }
+      studentForm?.addEventListener("submit", async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
       const button = form.querySelector('button[type="submit"]');
@@ -1046,7 +1065,11 @@ document.addEventListener("DOMContentLoaded", () => {
         resultBox.textContent = submitError.message || "Your answers could not be submitted. Please try again.";
         button.disabled = false; button.textContent = "Submit answers";
       }
-    });
+      });
+    };
+
+    setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="eyebrow">ENGLISH CHECK · EXERCISE</p><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><p class="view-description">' + escapeHtml(exercise.instructions || "Read the instructions before you begin.") + '</p><div class="question-card"><p>Number of questions: <strong>' + questions.length + '</strong></p><p>Time limit: <strong>' + (exercise.time_limit_minutes ? exercise.time_limit_minutes + " minutes" : "No time limit") + '</strong></p><button type="button" class="teacher-submit" id="startExerciseButton">Start Exercise</button></div>');
+    document.getElementById("startExerciseButton")?.addEventListener("click", startExercise);
   };
 
   document.getElementById("teacherLoginButton")?.addEventListener("click", openTeacherArea);
