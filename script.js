@@ -169,7 +169,7 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="teacher-panel">
         <p class="eyebrow">ENGLISH CHECK · EXERCISE EDITOR</p>
         <h2 class="view-title">${exercise ? "Edit exercise" : "Add a new exercise"}</h2>
-        <p class="view-description">Enter the exercise details, questions, three options and correct answers.</p>
+        <p class="view-description">Enter the exercise details. Writing activities use separate instructions, chart/material and writing-task fields.</p>
         <form id="exerciseEditorForm" class="exercise-editor-form" data-exercise-id="${exercise?.id || ""}">
           <div class="editor-meta-grid">
             <label>Grade
@@ -213,7 +213,8 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
           </label>
           <section id="writingSetup" ${isWriting ? "" : "hidden"} class="question-card">
             <h3>Writing task setup</h3>
-            <label>Writing prompt / Topic<textarea name="writing_prompt" rows="4">${escapeHtml(writingTask.prompt || writingTask.text || "")}</textarea></label>
+            <label>Chart / Visual information<textarea name="writing_chart" rows="5" placeholder="Enter chart data or information to display to students">${escapeHtml(writingTask.chart || "")}</textarea></label>
+            <label>Writing task / Question<textarea name="writing_prompt" rows="3" placeholder="Write exactly what students are asked to do">${escapeHtml(writingTask.prompt || writingTask.text || "")}</textarea></label>
             <div class="editor-meta-grid">
               <label>Minimum words<input name="writing_min_words" type="number" min="1" max="2000" value="${Number(writingTask.min_words || 100)}"></label>
               <label>Total marks<input name="writing_max_score" type="number" min="1" max="100" value="${Number(writingTask.max_score || 10)}"></label>
@@ -300,11 +301,12 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
         const minWords = Number(form.querySelector('[name="writing_min_words"]').value);
         const maxScore = Number(form.querySelector('[name="writing_max_score"]').value);
         const guides = form.querySelector('[name="writing_guides"]').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+        const chart = form.querySelector('[name="writing_chart"]').value.trim();
         if (!prompt || !Number.isInteger(minWords) || minWords < 1 || !Number.isInteger(maxScore) || maxScore < 1) {
-          message.textContent = "Enter the writing prompt, minimum word count and total marks.";
+          message.textContent = "Enter the writing task, minimum word count and total marks.";
           return;
         }
-        contentData.push({ type: "writing", prompt, min_words: minWords, max_score: maxScore, guiding_questions: guides });
+        contentData.push({ type: "writing", prompt, chart, min_words: minWords, max_score: maxScore, guiding_questions: guides });
       }
       for (let index = 0; !writing && index < questions.length; index++) {
         const card = questions[index];
@@ -1496,7 +1498,9 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       const task = questions[0] || {};
       const guides = Array.isArray(task.guiding_questions) ? task.guiding_questions : [];
       setView('<button class="back-link" data-action="types">← Back to activities</button><p class="eyebrow">' + escapeHtml(exercise.question_type || exercise.section) + '</p><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><p class="view-description">' + escapeHtml(exercise.instructions || (isWriting ? "Write your response below." : "Choose the correct answer.")) + '</p><form id="studentExerciseForm">' +
-        (isWriting ? '<section class="question-card"><h3>Writing task</h3><p>' + escapeHtml(task.prompt || task.text || "") + '</p>' + (guides.length ? '<ul>' + guides.map(x => '<li>' + escapeHtml(x) + '</li>').join("") + '</ul>' : '') + '<p>Minimum words: <strong>' + Number(task.min_words || 100) + '</strong></p><textarea name="writingResponse" rows="12" required placeholder="Write your answer here"></textarea><p id="writingWordCount">0 words</p></section>' :
+        (isWriting ? '<section class="question-card writing-instructions-box"><h3>Instructions</h3><p>' + escapeHtml(exercise.instructions || "Read the information and complete the writing task.") + '</p></section>' +
+        (task.chart ? '<section class="question-card writing-chart-box"><h3>Chart / Information</h3><pre class="writing-chart-content">' + escapeHtml(task.chart) + '</pre></section>' : '') +
+        '<section class="question-card writing-task-box"><h3>Writing task</h3><p>' + escapeHtml(task.prompt || task.text || "") + '</p>' + (guides.length ? '<ul>' + guides.map(x => '<li>' + escapeHtml(x) + '</li>').join("") + '</ul>' : '') + '<p>Minimum words: <strong>' + Number(task.min_words || 100) + '</strong></p><textarea name="writingResponse" rows="12" required placeholder="Write your answer here"></textarea><p id="writingWordCount">0 words</p></section>' :
         '<div class="listening-questions" dir="ltr">' + questions.map((q,i) => '<section class="question-card"><h3>' + (i+1) + '. ' + escapeHtml(q.text) + '</h3><div class="answer-options">' +
           (q.options || []).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") +
         '</div><div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") + '</div>') +
