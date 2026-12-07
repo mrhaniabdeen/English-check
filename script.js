@@ -940,7 +940,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
     setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="eyebrow">ENGLISH CHECK · EXERCISE</p><h2 class="view-title">Loading exercise...</h2>');
     const { data: exercise, error } = await supabaseClient.from("exercises")
-      .select("id,title,question_type,section,instructions,content,retry_delay_minutes")
+      .select("id,title,question_type,section,instructions,content,retry_delay_minutes,available_at,time_limit_minutes")
       .eq("id", exerciseId)
       .eq("grade", currentStudentProfile.grade)
       .eq("semester", currentStudentProfile.semester)
@@ -950,6 +950,19 @@ document.addEventListener("DOMContentLoaded", () => {
       setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="editor-error">This exercise is unavailable. It may have been unpublished.</p>');
       return;
     }
+    const opensAt = exercise.available_at ? new Date(exercise.available_at).getTime() : 0;
+    if (opensAt > Date.now()) {
+      setView('<button class="back-link" data-action="types">← Back to Listening</button><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><div class="question-card"><p>This exercise is not available yet.</p><h3>It opens in <span id="exerciseOpenCountdown">' + formatRemainingTime(opensAt - Date.now()) + '</span></h3></div>');
+      const openCountdown = document.getElementById("exerciseOpenCountdown");
+      const timer = window.setInterval(() => {
+        if (!openCountdown || !document.body.contains(openCountdown)) { window.clearInterval(timer); return; }
+        const remaining = opensAt - Date.now();
+        openCountdown.textContent = formatRemainingTime(remaining);
+        if (remaining <= 0) { window.clearInterval(timer); showExercise(exerciseId); }
+      }, 1000);
+      return;
+    }
+
     const { data: submissions, error: submissionError } = await supabaseClient.from("exercise_submissions")
       .select("score,total_questions,submitted_at,retry_available_at")
       .eq("exercise_id", exerciseId)
