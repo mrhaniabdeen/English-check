@@ -395,3 +395,12 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .student-login-link:hover { background:#e2f1ff; }
 .teacher-login-form .teacher-login-error { min-height:20px; margin:7px 0 0; color:#b42318; font-size:13px; line-height:1.5; }
 @media (max-width:650px) { .student-login-link { padding:9px 10px; font-size:11px; } }
+
+/* Teacher student results review */
+.teacher-submission-list { display:grid; gap:12px; margin:14px 0; }
+.teacher-submission-card { border:1px solid #e1e7f0; border-radius:12px; background:#fff; overflow:hidden; }
+.teacher-submission-card summary { cursor:pointer; padding:14px 16px; color:#26324b; line-height:1.7; }
+.teacher-submission-card summary span { color:#667085; font-size:12px; }
+.teacher-submission-details { padding:0 14px 14px; border-top:1px solid #edf0f6; }
+.teacher-submission-details .question-card { margin-top:12px; padding:12px; }
+.teacher-submission-details .question-card p { margin:7px 0 0; font-size:13px; }
