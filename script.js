@@ -146,6 +146,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (section === "Reading" && questionType === "Reading 3") return [...shortAnswers(6), ...mcq(4)];
     return null;
   };
+  const getEditorCorrectIndex = (answerKey, index, grade, section, questionType) => {
+    if (Number(grade) === 12 && section === "Listening" && questionType === "Listening 1"
+      && answerKey?.["0"] === undefined && answerKey?.[String(index + 1)] !== undefined) {
+      return Number(answerKey[String(index + 1)]);
+    }
+    return Number(answerKey?.[String(index)] ?? 0);
+  };
   const normalizeGrade12QuestionText = (value, grade, section, questionType) => {
     let text = String(value ?? "");
     if (Number(grade) === 12 && section === "Listening" && questionType === "Listening 2") {
@@ -227,7 +234,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <label>Section
               <select name="section" required>${["Listening","Grammar and Vocabulary","Reading","Writing","Exams Models"].map((section) => `<option value="${section}" ${(exercise?.section || "Listening") === section ? "selected" : ""}>${section}</option>`).join("")}</select>
             </label>
-            <label>Question type
+            <label>Skill / Component
               <select name="question_type" required>
 ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.section || "Listening")).map((type) => `<option value="${type}" ${(isWriting ? initialWritingType : (exercise?.question_type || ((exercise?.section || "Listening") === "Reading" ? "Reading 1" : "Listening 1"))) === type ? "selected" : ""}>${type}</option>`).join("")}
               </select>
@@ -270,7 +277,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           <div id="mcqSetup" ${isWriting ? "hidden" : ""}>
             <div class="editor-questions-heading"><h3>Questions</h3><button type="button" class="add-question-button" id="addQuestionButton">+ Add question</button></div>
             <p id="questionLoadStatus" class="editor-load-status" role="status">Loaded ${content.length} question(s) from the saved exercise.</p>
-            <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, answerKey[String(index)] ?? 0, initialFixedLayout ? { ...initialFixedLayout[index], fixed: true, normalizePrompt: initialSection === "Listening" && initialQuestionType === "Listening 2" } : null, answerKey[String(index)] ?? "")).join("")}</div>
+            <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, getEditorCorrectIndex(answerKey, index, initialGrade, initialSection, initialQuestionType), initialFixedLayout ? { ...initialFixedLayout[index], fixed: true, normalizePrompt: initialSection === "Listening" && initialQuestionType === "Listening 2" } : null, answerKey[String(index)] ?? "")).join("")}</div>
           </div>
           <label class="publish-toggle"><input name="is_published" type="checkbox" ${exercise?.is_published ? "checked" : ""}> Publish this exercise for students</label>
           <div class="editor-actions"><button class="teacher-submit" type="submit">Save exercise</button><p id="exerciseSaveMessage" role="status"></p></div>
