@@ -466,7 +466,11 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     document.getElementById("exerciseEditorForm")?.addEventListener("submit", async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
-      const saveButton = form.querySelector('button[type="submit"]');
+      const customListening1 = Number(form.querySelector('[name="grade"]')?.value) === 12
+        && form.querySelector('[name="section"]')?.value === "Listening"
+        && form.querySelector('[name="question_type"]')?.value === "Listening 1";
+      const saveButton = event.submitter || form.querySelector('button[type="submit"]');
+      const publishNow = customListening1 && saveButton?.dataset.publishNow === "true";
       const message = document.getElementById("exerciseSaveMessage");
       const writing = form.querySelector('[name="section"]')?.value === "Writing";
       const selectedGrade = Number(form.querySelector('[name="grade"]')?.value);
@@ -516,19 +520,33 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         }
       }
       const data = new FormData(form);
+      const retryAmount = customListening1 ? Number(document.getElementById("grade12RetryDelayValue")?.value || 0) : 0;
+      const retryUnit = customListening1 ? (document.getElementById("grade12RetryDelayUnit")?.value || "minutes") : "minutes";
+      if (customListening1 && (!Number.isInteger(retryAmount) || retryAmount < 0)) {
+        message.textContent = "Enter a valid retry duration.";
+        return;
+      }
+      const selectedExerciseNumber = customListening1
+        ? Number(form.querySelector("#grade12Listening1ExerciseNumber")?.value)
+        : Number(data.get("exercise_number"));
+      if (customListening1 && (!Number.isInteger(selectedExerciseNumber) || selectedExerciseNumber < 1)) {
+        message.textContent = "The next available activity number could not be determined. Please try again.";
+        return;
+      }
+      const retryFactors = { minutes: 1, hours: 60, days: 1440, months: 43200 };
       const payload = {
         grade: Number(data.get("grade")),
         section: data.get("section"),
         question_type: data.get("question_type")?.trim() || null,
-        exercise_number: Number(data.get("exercise_number")),
+        exercise_number: selectedExerciseNumber,
         title: data.get("title").trim(),
         instructions: data.get("instructions").trim() || null,
-        retry_delay_minutes: Number(data.get("retry_delay_minutes") || 0),
+        retry_delay_minutes: customListening1 ? retryAmount * retryFactors[retryUnit] : Number(data.get("retry_delay_minutes") || 0),
         time_limit_minutes: data.get("time_limit_minutes") ? Number(data.get("time_limit_minutes")) : null,
         available_at: data.get("available_at") ? new Date(data.get("available_at")).toISOString() : null,
         semester: Number(data.get("semester")),
         content: contentData,
-        is_published: data.get("is_published") === "on",
+        is_published: customListening1 ? publishNow : data.get("is_published") === "on",
         updated_at: new Date().toISOString(),
         ...(form.dataset.restoreAfterSave === "true" ? { is_deleted: false } : {})
       };
@@ -557,7 +575,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           if (keyResult.error) throw keyResult.error;
         }
         message.textContent = writing ? "Writing exercise saved successfully." : "Exercise and answer key saved successfully.";
-        saveButton.textContent = "Saved";
+        saveButton.textContent = customListening1 ? (publishNow ? "تم النشر" : "تم الحفظ") : "Saved";
         if (form.dataset.restoreAfterSave === "true") {
           deletedItemsReturnToList = false; allExercisesReturnToList = false;
           window.alert("The exercise was updated and restored. All previous submissions and results remain saved.");
@@ -574,7 +592,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         console.error("Exercise save failed:", error);
         message.textContent = "Could not save. Please check your connection and database permissions, then try again.";
         saveButton.disabled = false;
-        saveButton.textContent = "Save exercise";
+        saveButton.textContent = customListening1 ? (publishNow ? "نشر الآن" : "حفظ النشاط") : "Save exercise";
       }
     });
   };
