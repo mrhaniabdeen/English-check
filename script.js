@@ -1361,7 +1361,8 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       const row = latest.get(item.id);
       const opens = item.available_at ? new Date(item.available_at).getTime() : 0;
       const status = row?.grading_status === "pending" ? "Awaiting teacher review" : row?.score !== null && row?.score !== undefined ? "Your grade: " + row.score + (row.max_score ? " / " + row.max_score : "") : "Not attempted";
-      return '<button type="button" class="exercise-card" data-exercise-id="' + item.id + '"' + (opens > Date.now() ? ' disabled' : '') + '><strong>' + escapeHtml(item.title) + '</strong><span>' + escapeHtml(item.question_type || section) + '</span><span>' + escapeHtml(status) + '</span>' + (opens > Date.now() ? '<small>Opens: ' + new Date(opens).toLocaleString() + '</small>' : '') + '</button>';
+      const locked = opens > Date.now() || (section === "Writing" && Boolean(row));
+      return '<button type="button" class="exercise-card" data-exercise-id="' + item.id + '"' + (locked ? ' disabled' : '') + '><strong>' + escapeHtml(item.title) + '</strong><span>' + escapeHtml(item.question_type || section) + '</span><span>' + escapeHtml(status) + '</span>' + (opens > Date.now() ? '<small>Opens: ' + new Date(opens).toLocaleString() + '</small>' : '') + '</button>';
     }).join("") + '</div>';
   };
 
@@ -1407,7 +1408,9 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       if (opensLater) {
         return '<button type="button" class="exercise-row" disabled><strong>' + escapeHtml(ex.title || ("Exercise " + ex.exercise_number)) + '</strong><small>Opens in <span data-open-countdown="' + opensAt + '">' + formatRemainingTime(opensAt - Date.now()) + '</span></small><small>' + escapeHtml(resultLabel + durationLabel) + '</small></button>';
       }
-      return '<button type="button" class="exercise-row" data-exercise-id="' + ex.id + '"><strong>' + escapeHtml(ex.title || ("Exercise " + ex.exercise_number)) + '</strong><small>' + escapeHtml(resultLabel + durationLabel) + '</small><span class="exercise-arrow">→</span></button>';
+      const isWriting = section === "Writing";
+      const locked = isWriting && Boolean(submission);
+      return '<button type="button" class="exercise-row" data-exercise-id="' + ex.id + '"' + (locked ? ' disabled' : '') + '><strong>' + escapeHtml(ex.title || ("Exercise " + ex.exercise_number)) + '</strong><small>' + escapeHtml(resultLabel + durationLabel) + '</small>' + (locked ? '' : '<span class="exercise-arrow">→</span>') + '</button>';
     }).join("") + '</div>';
 
     const countdowns = target.querySelectorAll("[data-open-countdown]");
@@ -1470,6 +1473,14 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       return;
     }
     const previous = submissions?.[0];
+    if (previous && exercise.section === "Writing") {
+      const alreadyMarked = ["graded", "marked", "completed"].includes(String(previous.grading_status || "").toLowerCase());
+      const statusMessage = alreadyMarked
+        ? "Your writing has already been marked. Your grade is shown on the activity card."
+        : "Your answers have been submitted. Your result is awaiting teacher review.";
+      setView('<button class="back-link" data-action="types">← Back to activities</button><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><div class="question-card"><h3>Submission already received.</h3><p>' + statusMessage + '</p></div>');
+      return;
+    }
     if (previous?.grading_status === "pending") {
       setView('<button class="back-link" data-action="types">← Back to activities</button><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><div class="question-card"><h3>Your answers have been submitted.</h3><p>Your result is awaiting teacher review.</p></div>');
       return;
