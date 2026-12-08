@@ -2240,10 +2240,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       setView('<p class="editor-error">This exercise has no readable questions.</p>'); return;
     }
     const startExercise = async () => {
-      const isGrade12ListeningAudio = Number(exercise.grade) === 12 && exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type) && Boolean(exercise.audio_file_path);
+      const isGrade12ListeningActivity = Number(exercise.grade) === 12 && exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type);
+      const isGrade12ListeningAudio = isGrade12ListeningActivity && Boolean(exercise.audio_file_path);
       let audioMarkup = "";
       if (isGrade12ListeningAudio) {
         audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><audio id="studentListeningAudio" controls preload="none"></audio><p id="studentListeningCount" role="status">You can listen up to ' + Number(exercise.max_listens || 2) + ' times.</p></section>';
+      } else if (isGrade12ListeningActivity) {
+        audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><p class="editor-error">No audio file is attached to this activity. Please contact your teacher.</p></section>';
       }
       const isWriting = exercise.section === "Writing" || questions[0]?.type === "writing";
       const task = questions[0] || {};
