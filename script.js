@@ -2443,13 +2443,6 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         if (isWriting) {
           form.querySelectorAll("input,textarea,button").forEach(input => { input.disabled = true; });
           resultBox.innerHTML = '<div class="question-card"><h3>Your answers have been submitted.</h3><p>Your result is awaiting teacher review.</p></div>';
-          if (isGrade12GrammarDialogue(exercise.grade, exercise.section, exercise.question_type)) {
-          const message = Number(result.score) === 5 ? "Excellent!" : Number(result.score) === 4 ? "Well done!" : Number(result.score) === 3 ? "Good job!" : Number(result.score) === 2 ? "Do your best!" : "Try harder!";
-          const motivation = document.createElement("p");
-          motivation.className = "result-motivation";
-          motivation.textContent = message;
-          resultBox.appendChild(motivation);
-        }
         button.textContent = "Submitted";
           const retryTimestamp = result?.retry_available_at ? new Date(result.retry_available_at).getTime() : NaN;
           if (Number.isFinite(retryTimestamp)) {
@@ -2484,6 +2477,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         resultBox.innerHTML = '<div class="question-card"><h3>Your result: ' + result.score + ' / ' + result.total_questions + '</h3><p>Score: ' + result.percentage + '%</p><p>' +
           (Number(result.retry_delay_minutes) > 0 ? 'You can try again after ' + escapeHtml(formatRemainingTime(Number(result.retry_delay_minutes) * 60000)) + '.' : 'You can start another attempt now.') +
           '</p><p>Next attempt: ' + retryDate.toLocaleString() + '</p></div>';
+        if (isGrade12GrammarDialogue(exercise.grade, exercise.section, exercise.question_type)) {
+          const message = Number(result.score) === 5 ? "Excellent!" : Number(result.score) === 4 ? "Well done!" : Number(result.score) === 3 ? "Good job!" : Number(result.score) === 2 ? "Do your best!" : "Try harder!";
+          const motivation = document.createElement("p");
+          motivation.className = "result-motivation";
+          motivation.textContent = message;
+          resultBox.appendChild(motivation);
+        }
         button.textContent = "Submitted";
         if (Number(result.retry_delay_minutes) > 0) {
           const countdown = document.createElement("p");
