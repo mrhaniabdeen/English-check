@@ -899,12 +899,16 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       status.textContent = submissions.length + " submission(s), grouped by grade.";
 
       const commentOptions = [
-        { category: "Content", phrases: ["You need to develop your ideas.","Add more relevant details.","Try to answer the question more clearly.","Your ideas need more supporting details."] },
-        { category: "Vocabulary", phrases: ["Try to use a wider range of vocabulary.","Avoid repeating the same words.","Choose more suitable words.","Try to use more precise expressions."] },
-        { category: "Spelling", phrases: ["You need to focus on spelling.","Check your spelling carefully.","Practise writing difficult words."] },
-        { category: "Sentence structure and grammar", phrases: ["Pay attention to sentence structure.","Try to write complete sentences.","Revise your use of tenses.","Check your grammar carefully."] },
-        { category: "Organisation", phrases: ["Work more on organisation.","Organise your ideas more clearly.","Use linking words to connect your ideas.","Make sure your paragraphs follow a clear order."] },
-        { category: "Punctuation", phrases: ["Pay attention to punctuation.","Remember to use capital letters and full stops."] }
+        "Develop your ideas more fully.",
+        "Add relevant details and examples to support your points.",
+        "Answer the task more clearly and stay on topic.",
+        "Use a wider range of vocabulary.",
+        "Choose words and expressions more accurately.",
+        "Check your spelling carefully.",
+        "Pay attention to grammar and verb tenses.",
+        "Write complete and well-structured sentences.",
+        "Organise your ideas in a clear and logical order.",
+        "Use linking words and punctuation appropriately."
       ];
       const motivationOptions = [
         "Excellent effort! Keep it up. — مجهود ممتاز، استمر.",
@@ -942,7 +946,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
             </label>
             <fieldset class="grading-checklist">
               <legend>Teacher comments / تعليقات المعلم (choose one or more)</legend>
-              ${commentOptions.map(group => '<div class="grading-comment-group"><strong>' + escapeHtml(group.category) + '</strong>' + group.phrases.map(phrase => '<label><input type="checkbox" data-grade-comment value="' + escapeHtml(phrase) + '" ' + (selectedItems.includes(phrase) ? "checked" : "") + '><span>' + escapeHtml(phrase) + '</span></label>').join("") + '</div>').join("")}
+              ${commentOptions.map(phrase => '<label><input type="checkbox" data-grade-comment value="' + escapeHtml(phrase) + '" ' + (selectedItems.includes(phrase) ? "checked" : "") + '><span>' + escapeHtml(phrase) + '</span></label>').join("")}
             </fieldset>
             <label class="grading-field-label">Additional comment (optional) / تعليق إضافي
               <textarea data-grade-feedback rows="2" placeholder="Add a personal comment if needed">${escapeHtml(submission.teacher_feedback || "")}</textarea>
@@ -1584,6 +1588,22 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
           form.querySelectorAll("input,textarea,button").forEach(input => { input.disabled = true; });
           resultBox.innerHTML = '<div class="question-card"><h3>Your answers have been submitted.</h3><p>Your result is awaiting teacher review.</p></div>';
           button.textContent = "Submitted";
+          const retryTimestamp = result?.retry_available_at ? new Date(result.retry_available_at).getTime() : NaN;
+          if (Number.isFinite(retryTimestamp)) {
+            const retryCountdown = document.createElement("p");
+            retryCountdown.className = "result-retry";
+            resultBox.appendChild(retryCountdown);
+            let retryTimer;
+            const updateRetryCountdown = () => {
+              const remaining = retryTimestamp - Date.now();
+              retryCountdown.textContent = remaining > 0
+                ? "You can try again in: " + formatRemainingTime(remaining)
+                : "You can try this activity again now.";
+              if (remaining <= 0) window.clearInterval(retryTimer);
+            };
+            updateRetryCountdown();
+            if (retryTimestamp > Date.now()) retryTimer = window.setInterval(updateRetryCountdown, 1000);
+          }
           return;
         }
         form.querySelectorAll("input").forEach(input => { input.disabled = true; });
