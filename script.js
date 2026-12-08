@@ -172,7 +172,7 @@ document.addEventListener("DOMContentLoaded", () => {
       : (isWriting ? [{ type: "writing", prompt: "", min_words: 100, max_score: 10, guiding_questions: [] }] : [{ text: "", options: ["", "", ""] }]);
     const writingTask = content[0] || {};
     setView(`
-      <button class="back-link" data-action="${allExercisesReturnToList && exercise?.id ? "all-exercises-current" : "teacher-panel"}">← ${allExercisesReturnToList && exercise?.id ? "Back to exercises" : "Back to Teacher Panel"}</button>
+      <button class="back-link" data-action="${deletedItemsReturnToList && exercise?.id ? "deleted-items-current" : allExercisesReturnToList && exercise?.id ? "all-exercises-current" : "teacher-panel"}">← ${deletedItemsReturnToList && exercise?.id ? "Back to Deleted Items" : allExercisesReturnToList && exercise?.id ? "Back to exercises" : "Back to Teacher Panel"}</button>
       <div class="teacher-panel">
         <p class="eyebrow">ENGLISH CHECK · EXERCISE EDITOR</p>
         <h2 class="view-title">${exercise ? "Edit exercise" : "Add a new exercise"}</h2>
@@ -370,6 +370,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         message.textContent = writing ? "Writing exercise saved successfully." : "Exercise and answer key saved successfully.";
         saveButton.textContent = "Saved";
         if (form.dataset.restoreAfterSave === "true") {
+          deletedItemsReturnToList = false; allExercisesReturnToList = false;
           window.alert("The exercise was updated and restored. All previous submissions and results remain saved.");
           showTeacherPanel(TEACHER_EMAIL);
           return;
@@ -478,7 +479,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
   };
 
 
-  let deletedExercisesCache=[],deletedCurrentGrade=null,deletedCurrentSection=null,deletedCurrentType=null;
+  let deletedExercisesCache=[],deletedCurrentGrade=null,deletedCurrentSection=null,deletedCurrentType=null,deletedItemsReturnToList=false;
   const renderDeletedGrades=()=>{
     const list=document.getElementById("deletedItemsList"),path=document.getElementById("deletedItemsPath");if(!list||!path)return;
     path.innerHTML="Choose a grade";const grades=[...new Set(deletedExercisesCache.map(x=>Number(x.grade)))].sort((a,b)=>a-b);
@@ -517,7 +518,16 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     list.innerHTML='<div class="deleted-exercise-preview"><p><strong>Grade '+ex.grade+'</strong> · '+escapeHtml(ex.section)+' · '+escapeHtml(ex.question_type||"")+'</p><h3>'+escapeHtml(ex.title||"Exercise")+'</h3><p>'+escapeHtml(ex.instructions||"")+'</p>'+body+'<div class="all-exercises-preview-actions"><button class="edit-exercise-button" id="deletedRestore">Restore</button><button class="edit-exercise-button" id="deletedEditRestore">Edit &amp; Restore</button></div></div>';
     path.querySelector("[data-deleted-back]")?.addEventListener("click",()=>renderDeletedActivities(deletedCurrentGrade,deletedCurrentSection,deletedCurrentType));
     document.getElementById("deletedRestore")?.addEventListener("click",async()=>{if(!confirm("Restore this exercise? All submissions and results will remain saved."))return;const {error}=await supabaseClient.from("exercises").update({is_deleted:false}).eq("id",id);if(error){alert(error.message);return;}deletedExercisesCache=deletedExercisesCache.filter(x=>x.id!==id);renderDeletedActivities(deletedCurrentGrade,deletedCurrentSection,deletedCurrentType);});
-    document.getElementById("deletedEditRestore")?.addEventListener("click",async()=>{const {data:key,error}=await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id",id).maybeSingle();if(error){alert(error.message);return;}showExerciseEditor({...ex,content:qs},key?.answer_key||{},true);});
+    document.getElementById("deletedEditRestore")?.addEventListener("click",async()=>{const {data:key,error}=await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id",id).maybeSingle();if(error){alert(error.message);return;}deletedItemsReturnToList=true;showExerciseEditor({...ex,content:qs},key?.answer_key||{},true);});
+  };
+  const restoreDeletedItemsView=async()=>{
+    const grade=deletedCurrentGrade,section=deletedCurrentSection,type=deletedCurrentType;
+    showTeacherPanel(TEACHER_EMAIL);
+    const panel=document.getElementById("deletedItemsPanel"),allPanel=document.getElementById("allExercisesPanel"),list=document.getElementById("teacherExerciseList");
+    if(panel)panel.hidden=false;if(allPanel)allPanel.hidden=true;if(list)list.hidden=true;
+    await loadDeletedExercises();
+    if(grade!==null&&section){renderDeletedSections(grade);renderDeletedTypes(grade,section);if(type)renderDeletedActivities(grade,section,type);}
+    deletedItemsReturnToList=false;
   };
   const loadDeletedExercises=async()=>{
     const list=document.getElementById("deletedItemsList"),status=document.getElementById("deletedItemsStatus");if(!list||!supabaseClient)return;
@@ -1437,7 +1447,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if (!panel.hidden) loadStudentPortfolios();
     });
     document.getElementById("refreshTeacherStudentPortfoliosButton")?.addEventListener("click", loadStudentPortfolios);
-    document.getElementById("addExerciseButton")?.addEventListener("click", () => showExerciseEditor());
+    document.getElementById("addExerciseButton")?.addEventListener("click", () => { allExercisesReturnToList=false; deletedItemsReturnToList=false; showExerciseEditor(); });
     document.getElementById("previewAsStudentButton")?.addEventListener("click", showTeacherPreviewGrades);
     document.getElementById("toggleManualStudentPanelButton")?.addEventListener("click", () => { const panel = document.getElementById("manualStudentPanel"); if (panel) panel.hidden = !panel.hidden; });
     document.getElementById("toggleStudentImportButton")?.addEventListener("click", showStudentImport);
@@ -1452,6 +1462,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     });
     document.getElementById("refreshStudentListButton")?.addEventListener("click", loadTeacherStudents);
     document.getElementById("deletedItemsButton")?.addEventListener("click", () => {
+      allExercisesReturnToList=false; deletedItemsReturnToList=false;
       const panel = document.getElementById("deletedItemsPanel");
       const allPanel = document.getElementById("allExercisesPanel");
       const list = document.getElementById("teacherExerciseList");
@@ -1461,6 +1472,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if (panel && !panel.hidden) loadDeletedExercises();
     });
     document.getElementById("allExercisesButton")?.addEventListener("click", () => {
+      deletedItemsReturnToList=false; allExercisesReturnToList=false;
       const panel = document.getElementById("allExercisesPanel");
       const deleted = document.getElementById("deletedItemsPanel");
       const list = document.getElementById("teacherExerciseList");
@@ -1474,6 +1486,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     setupStudentImport();
     const exerciseList = document.getElementById("teacherExerciseList");
     document.getElementById("editExerciseButton")?.addEventListener("click", () => {
+      allExercisesReturnToList=false; deletedItemsReturnToList=false;
       const deleted = document.getElementById("deletedItemsPanel");
       const allPanel = document.getElementById("allExercisesPanel");
       if (deleted) deleted.hidden = true;
@@ -1941,6 +1954,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if (action.dataset.action === "home") showHome();
       if (action.dataset.action === "teacher-panel") showTeacherPanel(TEACHER_EMAIL);
       if (action.dataset.action === "all-exercises-current" && allExercisesCurrentGrade !== null && allExercisesCurrentSection) restoreAllExercisesView();
+      if (action.dataset.action === "deleted-items-current" && deletedCurrentGrade !== null && deletedCurrentSection) restoreDeletedItemsView();
       if (action.dataset.action === "preview-grades") showTeacherPreviewGrades();
       if (action.dataset.action === "preview-home") showTeacherPreviewHome(previewGrade);
       if (action.dataset.action === "preview-section") showTeacherPreviewExercises(action.dataset.previewSection);
