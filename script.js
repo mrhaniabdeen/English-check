@@ -523,6 +523,79 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
   };
 
   let allExercisesCache = [];
+  const renderAllExercisesSection = (grade, section) => {
+    const content = document.getElementById("allExercisesContent");
+    const path = document.getElementById("allExercisesPath");
+    if (!content || !path) return;
+    const rows = allExercisesCache.filter(x => Number(x.grade) === grade && x.section === section);
+    path.innerHTML = '<button type="button" class="back-link" data-all-back-sections>← Sections</button> / Grade ' + grade + ' / ' + escapeHtml(section);
+    content.innerHTML = rows.length ? '<div class="all-exercises-activity-list">' + rows.map(x => `
+      <article class="teacher-exercise-row all-exercises-activity">
+        <div class="all-exercises-activity-info"><strong>${escapeHtml(x.title || "Exercise " + x.exercise_number)}</strong><small>${escapeHtml(x.question_type || section)} · Semester ${x.semester || 1}</small><span class="exercise-status ${x.is_active ? "published" : ""}">${x.is_active ? "Active" : "Deactivated"}</span><span class="exercise-status ${x.is_published ? "published" : ""}">${x.is_published ? "Published" : "Draft"}</span></div>
+        <div class="all-exercises-actions">
+          <button type="button" class="edit-exercise-button" data-all-open="${x.id}">Open / Preview</button>
+          <button type="button" class="edit-exercise-button" data-all-edit="${x.id}">Edit</button>
+          <button type="button" class="edit-exercise-button" data-all-toggle="${x.id}">${x.is_active ? "Deactivate" : "Activate"}</button>
+          <button type="button" class="edit-exercise-button" data-all-delete="${x.id}">Delete</button>
+        </div>
+      </article>`).join("") + '</div>' : "<p class='editor-empty'>No activities in this section.</p>";
+    path.querySelector("[data-all-back-sections]")?.addEventListener("click", () => renderAllExercisesSections(grade));
+    content.querySelectorAll("[data-all-open]").forEach(button => button.addEventListener("click", () => showTeacherPreviewExercise(button.dataset.allOpen)));
+    content.querySelectorAll("[data-all-edit]").forEach(button => button.addEventListener("click", async () => {
+      button.disabled = true;
+      try {
+        const { data: exercise, error } = await supabaseClient.from("exercises")
+          .select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,is_active,is_deleted,retry_delay_minutes,time_limit_minutes,available_at,updated_at")
+          .eq("id", button.dataset.allEdit).eq("is_deleted", false).single();
+        if (error) throw error;
+        let savedContent = exercise.content;
+        if (typeof savedContent === "string") { try { savedContent = JSON.parse(savedContent); } catch (_) {} }
+        if (!Array.isArray(savedContent) || !savedContent.length) throw new Error("Saved questions could not be loaded.");
+        const { data: keyRow, error: keyError } = await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id", exercise.id).maybeSingle();
+        if (keyError) throw keyError;
+        showExerciseEditor({ ...exercise, content: savedContent }, keyRow?.answer_key || {});
+      } catch (error) {
+        window.alert("Could not open this activity for editing: " + (error.message || "Please try again."));
+        button.disabled = false;
+      }
+    }));
+    content.querySelectorAll("[data-all-toggle]").forEach(button => button.addEventListener("click", async () => {
+      const exercise = allExercisesCache.find(x => x.id === button.dataset.allToggle);
+      if (!exercise) return;
+      const nextActive = !exercise.is_active;
+      if (!window.confirm("Are you sure you want to " + (nextActive ? "activate" : "deactivate") + " this activity? All submissions and results will be kept.")) return;
+      button.disabled = true;
+      const { error } = await supabaseClient.from("exercises").update({ is_active: nextActive }).eq("id", exercise.id);
+      if (error) { window.alert("Could not update this activity: " + (error.message || "Please try again.")); button.disabled = false; return; }
+      exercise.is_active = nextActive;
+      renderAllExercisesSection(grade, section);
+    }));
+    content.querySelectorAll("[data-all-delete]").forEach(button => button.addEventListener("click", async () => {
+      const exercise = allExercisesCache.find(x => x.id === button.dataset.allDelete);
+      if (!exercise) return;
+      if (!window.confirm("Move this activity to Deleted Items? All submissions and results will be kept.")) return;
+      button.disabled = true;
+      const { error } = await supabaseClient.from("exercises").update({ is_deleted: true }).eq("id", exercise.id);
+      if (error) { window.alert("Could not move this activity to Deleted Items: " + (error.message || "Please try again.")); button.disabled = false; return; }
+      allExercisesCache = allExercisesCache.filter(x => x.id !== exercise.id);
+      renderAllExercisesSection(grade, section);
+    }));
+  };
+
+  const renderAllExercisesSections = (grade) => {
+    const content = document.getElementById("allExercisesContent");
+    const path = document.getElementById("allExercisesPath");
+    if (!content || !path) return;
+    const sections = ["Listening","Grammar and Vocabulary","Reading","Writing","Exams Models"];
+    path.innerHTML = '<button type="button" class="back-link" data-all-back-grades>← Grades</button> / Grade ' + grade + ' / Choose a section';
+    content.innerHTML = '<div class="all-exercises-grid">' + sections.map(section => {
+      const count = allExercisesCache.filter(x => Number(x.grade) === grade && x.section === section).length;
+      return '<button type="button" class="type-card all-exercises-large-card" data-all-section="' + escapeHtml(section) + '"><span class="type-number">›</span><span><strong>' + escapeHtml(section) + '</strong><small>' + count + ' activities</small></span></button>';
+    }).join("") + '</div>';
+    path.querySelector("[data-all-back-grades]")?.addEventListener("click", renderAllExercisesGrades);
+    content.querySelectorAll("[data-all-section]").forEach(button => button.addEventListener("click", () => renderAllExercisesSection(grade, button.dataset.allSection)));
+  };
+
   const renderAllExercisesGrades = async () => {
     const content = document.getElementById("allExercisesContent");
     const path = document.getElementById("allExercisesPath");
@@ -535,30 +608,11 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       .order("grade", { ascending: true }).order("section", { ascending: true }).order("exercise_number", { ascending: true });
     if (error) { content.innerHTML = "<p class='editor-error'>Unable to load exercises.</p>"; return; }
     allExercisesCache = data || [];
-    content.innerHTML = '<div class="type-grid">' + Array.from({length:12},(_,i)=>i+1).map(g =>
-      '<button type="button" class="type-card" data-all-grade="'+g+'"><strong>Grade '+g+'</strong><span> → </span></button>'
-    ).join("") + '</div>';
-    content.querySelectorAll("[data-all-grade]").forEach(button => button.addEventListener("click", () => {
-      const grade = Number(button.dataset.allGrade);
-      const sections = ["Listening","Grammar and Vocabulary","Reading","Writing","Exams Models"];
-      path.innerHTML = '<button type="button" class="back-link" data-all-back-grades>← Grades</button> / Grade ' + grade + ' / Choose a section';
-      content.innerHTML = '<div class="type-grid">' + sections.map(section =>
-        '<button type="button" class="type-card" data-all-section="'+escapeHtml(section)+'"><strong>'+escapeHtml(section)+'</strong><span> → </span></button>'
-      ).join("") + '</div>';
-      path.querySelector("[data-all-back-grades]")?.addEventListener("click", renderAllExercisesGrades);
-      content.querySelectorAll("[data-all-section]").forEach(sectionButton => sectionButton.addEventListener("click", () => {
-        const section = sectionButton.dataset.allSection;
-        const rows = allExercisesCache.filter(x => Number(x.grade) === grade && x.section === section);
-        path.innerHTML = '<button type="button" class="back-link" data-all-back-sections>← Sections</button> / Grade ' + grade + ' / ' + escapeHtml(section);
-        content.innerHTML = rows.length ? rows.map(x => `
-          <article class="teacher-exercise-row"><div><strong>${escapeHtml(x.title || "Exercise "+x.exercise_number)}</strong><small>${escapeHtml(x.question_type || section)} · Semester ${x.semester || 1}</small></div><button type="button" class="edit-exercise-button" data-all-open="${x.id}">Open / Preview</button></article>`).join("") : "<p class='editor-empty'>No activities in this section.</p>";
-        path.querySelector("[data-all-back-sections]")?.addEventListener("click", () => {
-          const allBtn = document.getElementById("allExercisesButton");
-          if (allBtn) { const panel = document.getElementById("allExercisesPanel"); if(panel && !panel.hidden) renderAllExercisesGrades(); }
-        });
-        content.querySelectorAll("[data-all-open]").forEach(openButton => openButton.addEventListener("click", () => showTeacherPreviewExercise(openButton.dataset.allOpen)));
-      }));
-    }));
+    content.innerHTML = '<div class="all-exercises-grid">' + Array.from({length:12},(_,i)=>i+1).map(g => {
+      const count = allExercisesCache.filter(x => Number(x.grade) === g).length;
+      return '<button type="button" class="type-card all-exercises-large-card" data-all-grade="' + g + '"><span class="type-number">' + g + '</span><span><strong>Grade ' + g + '</strong><small>' + count + ' activities</small></span></button>';
+    }).join("") + '</div>';
+    content.querySelectorAll("[data-all-grade]").forEach(button => button.addEventListener("click", () => renderAllExercisesSections(Number(button.dataset.allGrade))));
   };
 
   const loadTeacherExercisesOriginal = loadTeacherExercises;
