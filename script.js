@@ -1349,81 +1349,115 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
     if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
     setView('<button class="back-link" data-action="home">← Back to home</button><p class="eyebrow">ENGLISH CHECK · ' + escapeHtml(section) + '</p><h2 class="view-title">' + escapeHtml(section) + '</h2><div id="sectionExerciseList">Loading activities...</div>');
     const target = document.getElementById("sectionExerciseList");
-    const { data, error } = await supabaseClient.from("exercises").select("id,title,exercise_number,question_type,available_at,time_limit_minutes").eq("grade", currentStudentProfile.grade).eq("semester", currentStudentProfile.semester).eq("section", section).eq("is_published", true).order("exercise_number", { ascending: true });
+    const { data, error } = await supabaseClient.from("exercises").select("id,title,exercise_number,question_type,available_at,time_limit_minutes")
+      .eq("grade", currentStudentProfile.grade).eq("semester", currentStudentProfile.semester).eq("section", section)
+      .eq("is_published", true).order("exercise_number", { ascending: true });
     if (!target) return;
     if (error) { target.textContent = "Unable to load activities. Please refresh and try again."; return; }
     if (!data?.length) { target.innerHTML = '<p class="editor-empty">No published activities are available here yet.</p>'; return; }
-    const { data: submissions, error: submissionError } = await supabaseClient.from("exercise_submissions").select("exercise_id,score,max_score,grading_status,submitted_at").eq("student_id", currentStudentProfile.id).in("exercise_id", data.map(item => item.id)).order("submitted_at", { ascending: false });
+    const { data: submissions, error: submissionError } = await supabaseClient.from("exercise_submissions")
+      .select("exercise_id,score,max_score,grading_status,submitted_at,retry_available_at")
+      .eq("student_id", currentStudentProfile.id).in("exercise_id", data.map(item => item.id)).order("submitted_at", { ascending: false });
     if (submissionError) { target.textContent = "Unable to load your activity status."; return; }
     const latest = new Map();
     (submissions || []).forEach(row => { if (!latest.has(row.exercise_id)) latest.set(row.exercise_id, row); });
     target.innerHTML = '<div class="exercise-list">' + data.map(item => {
-      const row = latest.get(item.id);
-      const opens = item.available_at ? new Date(item.available_at).getTime() : 0;
-      const status = row?.grading_status === "pending" ? "Awaiting teacher review" : row?.score !== null && row?.score !== undefined ? "Your grade: " + row.score + (row.max_score ? " / " + row.max_score : "") : "Not attempted";
-      const locked = opens > Date.now() || (section === "Writing" && Boolean(row));
-      return '<button type="button" class="exercise-card" data-exercise-id="' + item.id + '"' + (locked ? ' disabled' : '') + '><strong>' + escapeHtml(item.title) + '</strong><span>' + escapeHtml(item.question_type || section) + '</span><span>' + escapeHtml(status) + '</span>' + (opens > Date.now() ? '<small>Opens: ' + new Date(opens).toLocaleString() + '</small>' : '') + '</button>';
+      const row = latest.get(item.id), opensAt = item.available_at ? new Date(item.available_at).getTime() : 0;
+      const opensLater = opensAt > Date.now(), retryAt = row?.retry_available_at ? new Date(row.retry_available_at).getTime() : 0;
+      const retryLater = Boolean(row) && retryAt > Date.now();
+      const pending = row && !["graded","marked","completed","not_required"].includes(String(row.grading_status || "").toLowerCase());
+      const grade = pending ? "Awaiting teacher review" : row && row.score !== null && row.score !== undefined
+        ? "Your grade: " + row.score + (row.max_score !== null ? " / " + row.max_score : "") : row ? "Submitted" : "Not attempted";
+      const timing = opensLater ? '<small>Opens in <span data-open-countdown="' + opensAt + '">' + formatRemainingTime(opensAt-Date.now()) + '</span></small>'
+        : retryLater ? '<small>Reopens in <span data-retry-countdown="' + retryAt + '">' + formatRemainingTime(retryAt-Date.now()) + '</span></small><small>Next attempt: ' + new Date(retryAt).toLocaleString() + '</small>'
+        : row ? '<small class="exercise-reopen-ready">Available to try again now</small>' : '';
+      return '<button type="button" class="exercise-card' + (row ? ' has-submission' : '') + '" data-exercise-id="' + item.id + '"><strong>' +
+        escapeHtml(item.title) + '</strong><span>' + escapeHtml(item.question_type || section) + '</span><span class="exercise-grade">' +
+        escapeHtml(grade) + '</span>' + timing + (opensLater ? '<small>Not open yet</small>' : '') + '</button>';
     }).join("") + '</div>';
+    const timers = target.querySelectorAll("[data-open-countdown],[data-retry-countdown]");
+    if (timers.length) {
+      const timer = window.setInterval(() => {
+        if (!document.body.contains(target)) { window.clearInterval(timer); return; }
+        let refresh=false;
+        timers.forEach(node => { const remaining=Number(node.dataset.openCountdown || node.dataset.retryCountdown)-Date.now(); node.textContent=formatRemainingTime(remaining); if(remaining<=0)refresh=true; });
+        if(refresh){window.clearInterval(timer);showSectionExercises(section);}
+      },1000);
+    }
   };
 
   const showExercises = async (type, section = "Listening") => {
     if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
     setView('<button class="back-link" data-action="' + (section === "Reading" ? "reading-types" : "types") + '">← Back to ' + escapeHtml(section) + '</button><p class="eyebrow">' + escapeHtml(section.toUpperCase()) + ' PRACTICE</p><h2 class="view-title">' + escapeHtml(type) + '</h2><p class="view-description">Loading published exercises...</p><div id="studentExerciseList"></div>');
-    const target = document.getElementById("studentExerciseList");
-    const { data, error } = await supabaseClient.from("exercises")
-      .select("id,title,exercise_number,available_at,time_limit_minutes")
-      .eq("grade", currentStudentProfile.grade)
-      .eq("semester", currentStudentProfile.semester)
-      .eq("section", section)
-      .eq("question_type", type)
-      .eq("is_published", true)
-      .order("exercise_number", { ascending: true });
-    if (!target) return;
-    if (error) { target.textContent = "Unable to load exercises. Please refresh and try again."; return; }
-    if (!data?.length) { target.innerHTML = '<p class="editor-empty">No published exercises are available in this section yet.</p>'; return; }
+    const target=document.getElementById("studentExerciseList");
+    const {data,error}=await supabaseClient.from("exercises").select("id,title,exercise_number,available_at,time_limit_minutes")
+      .eq("grade",currentStudentProfile.grade).eq("semester",currentStudentProfile.semester).eq("section",section).eq("question_type",type)
+      .eq("is_published",true).order("exercise_number",{ascending:true});
+    if(!target)return;if(error){target.textContent="Unable to load exercises. Please refresh and try again.";return;}
+    if(!data?.length){target.innerHTML='<p class="editor-empty">No published exercises are available in this section yet.</p>';return;}
+    const {data:submissions,error:submissionError}=await supabaseClient.from("exercise_submissions")
+      .select("exercise_id,score,max_score,grading_status,submitted_at,retry_available_at").eq("student_id",currentStudentProfile.id)
+      .in("exercise_id",data.map(ex=>ex.id)).order("submitted_at",{ascending:false});
+    if(submissionError){target.textContent="Unable to load your results. Please refresh and try again.";return;}
+    const latestByExercise=new Map();(submissions||[]).forEach(row=>{if(!latestByExercise.has(row.exercise_id))latestByExercise.set(row.exercise_id,row);});
+    target.innerHTML='<div class="exercise-list">'+data.map(ex=>{
+      const submission=latestByExercise.get(ex.id),opensAt=ex.available_at?new Date(ex.available_at).getTime():0,opensLater=opensAt>Date.now();
+      const retryAt=submission?.retry_available_at?new Date(submission.retry_available_at).getTime():0,retryLater=Boolean(submission)&&retryAt>Date.now();
+      const pending=submission&&!["graded","marked","completed","not_required"].includes(String(submission.grading_status||"").toLowerCase());
+      const resultLabel=!submission?"Not attempted":pending?"Awaiting teacher review":submission.score!==null&&submission.score!==undefined
+        ?"Your grade: "+submission.score+(submission.max_score!==null?" / "+submission.max_score:""):"Submitted";
+      const timing=opensLater?'<small>Opens in <span data-open-countdown="'+opensAt+'">'+formatRemainingTime(opensAt-Date.now())+'</span></small>'
+        :retryLater?'<small>Reopens in <span data-retry-countdown="'+retryAt+'">'+formatRemainingTime(retryAt-Date.now())+'</span></small>'
+        :submission?'<small class="exercise-reopen-ready">Available to try again now</small>':'';
+      return '<button type="button" class="exercise-row'+(submission?' has-submission':'')+'" data-exercise-id="'+ex.id+'"><strong>'+
+        escapeHtml(ex.title||("Exercise "+ex.exercise_number))+'</strong><small class="exercise-grade">'+escapeHtml(resultLabel+(ex.time_limit_minutes?" · "+ex.time_limit_minutes+" minutes":""))+
+        '</small>'+timing+(opensLater?'<small>Not open yet</small>':'<span class="exercise-arrow">→</span>')+'</button>';
+    }).join("")+'</div>';
+    const timers=target.querySelectorAll("[data-open-countdown],[data-retry-countdown]");
+    if(timers.length){const timer=window.setInterval(()=>{if(!document.body.contains(target)){window.clearInterval(timer);return;}let refresh=false;
+      timers.forEach(node=>{const remaining=Number(node.dataset.openCountdown||node.dataset.retryCountdown)-Date.now();node.textContent=formatRemainingTime(remaining);if(remaining<=0)refresh=true;});
+      if(refresh){window.clearInterval(timer);showExercises(type,section);}},1000);}
+  };
 
-    const { data: submissions, error: submissionError } = await supabaseClient.from("exercise_submissions")
-      .select("exercise_id,score,max_score,grading_status,submitted_at")
-      .eq("student_id", currentStudentProfile.id)
-      .in("exercise_id", data.map(ex => ex.id))
-      .order("submitted_at", { ascending: false });
-    if (submissionError) { target.textContent = "Unable to load your results. Please refresh and try again."; return; }
-    const latestByExercise = new Map();
-    (submissions || []).forEach(submission => {
-      if (!latestByExercise.has(submission.exercise_id)) latestByExercise.set(submission.exercise_id, submission);
-    });
-
-    target.innerHTML = '<div class="exercise-list">' + data.map(ex => {
-      const submission = latestByExercise.get(ex.id);
-      const opensAt = ex.available_at ? new Date(ex.available_at).getTime() : 0;
-      const opensLater = opensAt > Date.now();
-      let resultLabel = "Not attempted";
-      if (submission) {
-        const status = String(submission.grading_status || "").toLowerCase();
-        if (status && !["not_required", "graded", "marked", "completed"].includes(status)) resultLabel = "Your answers are awaiting teacher review";
-        else if (submission.score !== null && submission.score !== undefined) resultLabel = "Your grade: " + submission.score + (submission.max_score !== null ? " / " + submission.max_score : "");
-        else resultLabel = "Submitted";
-      }
-      const durationLabel = ex.time_limit_minutes ? " · " + ex.time_limit_minutes + " minutes" : "";
-      if (opensLater) {
-        return '<button type="button" class="exercise-row" disabled><strong>' + escapeHtml(ex.title || ("Exercise " + ex.exercise_number)) + '</strong><small>Opens in <span data-open-countdown="' + opensAt + '">' + formatRemainingTime(opensAt - Date.now()) + '</span></small><small>' + escapeHtml(resultLabel + durationLabel) + '</small></button>';
-      }
-      const isWriting = section === "Writing";
-      const locked = isWriting && Boolean(submission);
-      return '<button type="button" class="exercise-row" data-exercise-id="' + ex.id + '"' + (locked ? ' disabled' : '') + '><strong>' + escapeHtml(ex.title || ("Exercise " + ex.exercise_number)) + '</strong><small>' + escapeHtml(resultLabel + durationLabel) + '</small>' + (locked ? '' : '<span class="exercise-arrow">→</span>') + '</button>';
-    }).join("") + '</div>';
-
-    const countdowns = target.querySelectorAll("[data-open-countdown]");
-    if (countdowns.length) {
-      const timer = window.setInterval(() => {
-        if (!document.body.contains(target)) { window.clearInterval(timer); return; }
-        countdowns.forEach(node => {
-          const remaining = Number(node.dataset.openCountdown) - Date.now();
-          node.textContent = formatRemainingTime(remaining);
-          if (remaining <= 0) { window.clearInterval(timer); showExercises(type); }
-        });
-      }, 1000);
-    }
+  const showStudentResults = async () => {
+    if(!currentStudentProfile){showStudentLogin("Please log in to continue.");return;}
+    setView('<button class="back-link" data-action="home">← Back to home</button><p class="eyebrow">ENGLISH CHECK · STUDENT AREA</p><h2 class="view-title">My Results</h2><p class="view-description">Review your submitted work, grades and teacher feedback.</p><div id="myResultsList">Loading your results...</div>');
+    const target=document.getElementById("myResultsList");
+    const {data:submissions,error}=await supabaseClient.from("exercise_submissions")
+      .select("id,exercise_id,answers,feedback,score,total_questions,max_score,grading_status,submitted_at,retry_available_at,manual_score,auto_score,teacher_feedback,correction_items,motivational_message,graded_at")
+      .eq("student_id",currentStudentProfile.id).order("submitted_at",{ascending:false});
+    if(!target)return;if(error){target.innerHTML='<p class="editor-error">Unable to load your results. Please refresh and try again.</p>';return;}
+    if(!submissions?.length){target.innerHTML='<p class="editor-empty">You have not submitted any activities yet.</p>';return;}
+    const ids=[...new Set(submissions.map(row=>row.exercise_id))];
+    const {data:exercises,error:exerciseError}=await supabaseClient.from("exercises").select("id,title,section,question_type,content").in("id",ids);
+    if(exerciseError){target.innerHTML='<p class="editor-error">Your results were loaded, but activity details could not be retrieved.</p>';return;}
+    const map=new Map((exercises||[]).map(row=>[row.id,row]));
+    const cards=submissions.map((submission,index)=>{
+      const exercise=map.get(submission.exercise_id)||{},status=String(submission.grading_status||"").toLowerCase();
+      const pending=!["graded","marked","completed","not_required"].includes(status);
+      const score=pending?"Awaiting teacher review":submission.score!==null&&submission.score!==undefined
+        ?String(submission.score)+" / "+String(submission.max_score??submission.total_questions??"—"):"Submitted";
+      let questions=exercise.content||[];if(typeof questions==="string"){try{questions=JSON.parse(questions);}catch(_){questions=[];}}
+      const answer=submission.answers?.response
+        ?'<div class="result-answer"><strong>Your answer</strong><p>'+escapeHtml(submission.answers.response)+'</p></div>'
+        :(Array.isArray(questions)?questions.map((q,i)=>{
+          const selected=submission.answers?.[String(i)],fb=Array.isArray(submission.feedback)?submission.feedback.find(x=>Number(x.index)===i):null;
+          const answerText=Number.isInteger(Number(selected))?q.options?.[Number(selected)]:(selected??"No answer");
+          const correct=fb&&Number.isInteger(Number(fb.correct))?q.options?.[Number(fb.correct)]:null;
+          return '<div class="result-answer"><strong>Q'+(i+1)+'. '+escapeHtml(q.prompt||q.text||"")+'</strong><p>Your answer: '+escapeHtml(answerText??"No answer")+'</p>'+
+            (correct!==null?'<p>Correct answer: '+escapeHtml(correct)+'</p><p>'+(fb.is_correct?'✓ Correct':'✗ Incorrect')+'</p>':'')+'</div>';
+        }).join(""):'<p>Answer details are not available.</p>');
+      const corrections=Array.isArray(submission.correction_items)&&submission.correction_items.length?'<p><strong>Areas to improve:</strong> '+escapeHtml(submission.correction_items.join(", "))+'</p>':'';
+      const teacher=submission.teacher_feedback?'<div class="result-feedback"><strong>Teacher comments</strong><p>'+escapeHtml(submission.teacher_feedback)+'</p>'+corrections+'</div>':corrections?'<div class="result-feedback">'+corrections+'</div>':'';
+      const motivation=submission.motivational_message?'<div class="result-motivation"><strong>A message for you</strong><p>'+escapeHtml(submission.motivational_message)+'</p></div>':'';
+      const retry=submission.retry_available_at?new Date(submission.retry_available_at).getTime():0;
+      const retryInfo=retry>Date.now()?'<p class="result-retry">Next attempt: '+new Date(retry).toLocaleString()+'</p>':'<p class="result-retry">Available to try again now</p>';
+      return '<details class="student-result-card" '+(index===0?'open':'')+'><summary><span><strong>'+escapeHtml(exercise.title||"Activity")+'</strong><small>'+
+        escapeHtml(exercise.section||"")+' · '+escapeHtml(exercise.question_type||"")+'</small></span><span class="student-result-score">'+escapeHtml(score)+'</span></summary>'+
+        '<div class="student-result-details"><p>Submitted: '+escapeHtml(submission.submitted_at?new Date(submission.submitted_at).toLocaleString():"—")+
+        '</p>'+answer+teacher+motivation+retryInfo+'</div></details>';
+    }).join("");
+    target.innerHTML='<div class="student-results-list">'+cards+'</div>';
   };
 
   const formatRemainingTime = (milliseconds) => {
@@ -1463,7 +1497,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
     }
 
     const { data: submissions, error: submissionError } = await supabaseClient.from("exercise_submissions")
-      .select("student_id,score,total_questions,grading_status,submitted_at,retry_available_at")
+      .select("student_id,answers,feedback,score,total_questions,max_score,manual_score,auto_score,grading_status,submitted_at,retry_available_at,teacher_feedback,correction_items,motivational_message")
       .eq("student_id", currentStudentProfile.id)
       .eq("exercise_id", exerciseId)
       .order("submitted_at", { ascending: false })
@@ -1473,37 +1507,13 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       return;
     }
     const previous = submissions?.[0];
-    if (previous && exercise.section === "Writing") {
-      const alreadyMarked = ["graded", "marked", "completed"].includes(String(previous.grading_status || "").toLowerCase());
-      const statusMessage = alreadyMarked
-        ? "Your writing has already been marked. Your grade is shown on the activity card."
-        : "Your answers have been submitted. Your result is awaiting teacher review.";
-      setView('<button class="back-link" data-action="types">← Back to activities</button><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><div class="question-card"><h3>Submission already received.</h3><p>' + statusMessage + '</p></div>');
-      return;
-    }
-    if (previous?.grading_status === "pending") {
-      setView('<button class="back-link" data-action="types">← Back to activities</button><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><div class="question-card"><h3>Your answers have been submitted.</h3><p>Your result is awaiting teacher review.</p></div>');
-      return;
-    }
-    const retryAt = previous ? new Date(previous.retry_available_at) : null;
-    const locked = retryAt && retryAt.getTime() > Date.now();
+    const retryAt = previous?.retry_available_at ? new Date(previous.retry_available_at) : null;
+    const retryLocked = Boolean(retryAt && retryAt.getTime() > Date.now());
     let questions = exercise.content;
     if (typeof questions === "string") { try { questions = JSON.parse(questions); } catch (_) { questions = []; } }
     if (!Array.isArray(questions) || !questions.length) {
       setView('<p class="editor-error">This exercise has no readable questions.</p>'); return;
     }
-    if (locked) {
-      setView('<button class="back-link" data-action="types">← Back to Listening</button><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><p class="view-description">You have already submitted this exercise.</p><div class="question-card"><h3>Your last result: ' + previous.score + ' / ' + previous.total_questions + '</h3><p>You can try again in:</p><h2 id="retryCountdown">' + formatRemainingTime(retryAt.getTime() - Date.now()) + '</h2><p>Next attempt available: ' + retryAt.toLocaleString() + '</p></div>');
-      const countdown = document.getElementById("retryCountdown");
-      const timer = window.setInterval(() => {
-        if (!countdown || !document.body.contains(countdown)) { window.clearInterval(timer); return; }
-        const remaining = retryAt.getTime() - Date.now();
-        countdown.textContent = formatRemainingTime(remaining);
-        if (remaining <= 0) { window.clearInterval(timer); showExercise(exerciseId); }
-      }, 1000);
-      return;
-    }
-
     const startExercise = () => {
       const isWriting = exercise.section === "Writing" || questions[0]?.type === "writing";
       const task = questions[0] || {};
@@ -1611,6 +1621,24 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       });
     };
 
+    if(previous){
+      const status=String(previous.grading_status||"").toLowerCase(),pending=!["graded","marked","completed","not_required"].includes(status);
+      const scoreText=pending?"Your result is awaiting teacher review.":previous.score!==null&&previous.score!==undefined
+        ?"Your grade: "+previous.score+" / "+(previous.max_score??previous.total_questions??"—"):"Your answers have been submitted.";
+      const answerText=previous.answers?.response||"";
+      const corrections=Array.isArray(previous.correction_items)&&previous.correction_items.length?'<p><strong>Areas to improve:</strong> '+escapeHtml(previous.correction_items.join(", "))+'</p>':'';
+      const feedback=previous.teacher_feedback?'<div class="result-feedback"><strong>Teacher comments</strong><p>'+escapeHtml(previous.teacher_feedback)+'</p>'+corrections+'</div>':corrections?'<div class="result-feedback">'+corrections+'</div>':'';
+      const motivation=previous.motivational_message?'<div class="result-motivation"><strong>A message for you</strong><p>'+escapeHtml(previous.motivational_message)+'</p></div>':'';
+      const review='<div class="question-card"><h3>'+escapeHtml(scoreText)+'</h3><p>Submitted: '+escapeHtml(previous.submitted_at?new Date(previous.submitted_at).toLocaleString():"—")+'</p>'+
+        (answerText?'<div class="result-answer"><strong>Your answer</strong><p>'+escapeHtml(answerText)+'</p></div>':'')+feedback+motivation+'</div>';
+      const timing=retryLocked?'<p>You can try this activity again in:</p><h2 id="retryCountdown">'+formatRemainingTime(retryAt.getTime()-Date.now())+'</h2><p>Next attempt available: '+retryAt.toLocaleString()+'</p>'
+        :'<p class="exercise-reopen-ready">You can start another attempt now.</p><button type="button" class="teacher-submit" id="startExerciseButton">Start another attempt</button>';
+      setView('<button class="back-link" data-action="types">← Back to activities</button><p class="eyebrow">ENGLISH CHECK · ACTIVITY REVIEW</p><h2 class="view-title">'+escapeHtml(exercise.title)+'</h2>'+review+'<div class="question-card">'+timing+'</div>');
+      if(retryLocked){const countdown=document.getElementById("retryCountdown");const timer=window.setInterval(()=>{if(!countdown||!document.body.contains(countdown)){window.clearInterval(timer);return;}
+        const remaining=retryAt.getTime()-Date.now();countdown.textContent=formatRemainingTime(remaining);if(remaining<=0){window.clearInterval(timer);showExercise(exerciseId);}},1000);}
+      else document.getElementById("startExerciseButton")?.addEventListener("click",startExercise);
+      return;
+    }
     setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="eyebrow">ENGLISH CHECK · EXERCISE</p><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><p class="view-description">' + escapeHtml(exercise.instructions || "Read the instructions before you begin.") + '</p><div class="question-card"><p>Number of questions: <strong>' + questions.length + '</strong></p><p>Time limit: <strong>' + (exercise.time_limit_minutes ? exercise.time_limit_minutes + " minutes" : "No time limit") + '</strong></p><button type="button" class="teacher-submit" id="startExerciseButton">Start Exercise</button></div>');
     document.getElementById("startExerciseButton")?.addEventListener("click", startExercise);
   };
@@ -1632,7 +1660,8 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       event.preventDefault();
       if (!currentStudentProfile && !teacherSessionActive) { showStudentLogin("Please log in with your student code to continue."); return; }
       if (currentStudentProfile?.must_change_password) { showStudentPasswordChange(); return; }
-      if (card.dataset.section === "Listening") showListeningTypes();
+      if (card.dataset.section === "My Results") showStudentResults();
+      else if (card.dataset.section === "Listening") showListeningTypes();
       else if (card.dataset.section === "Reading") showReadingTypes();
       else showSectionExercises(card.dataset.section);
       return;
