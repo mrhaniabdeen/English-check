@@ -246,6 +246,23 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
               </select>
             </label>
           </div>
+          <section id="grade12Listening1Settings" class="grade12-listening1-settings" hidden>
+            <label>Exercise number (automatic)
+              <input id="grade12Listening1NumberDisplay" type="text" value="" readonly>
+            </label>
+            <div id="grade12Listening1OpenAtSlot"></div>
+            <label>Retry delay
+              <div class="retry-delay-custom">
+                <input id="grade12RetryDelayValue" type="number" min="0" step="1" value="0" aria-label="Retry delay amount">
+                <select id="grade12RetryDelayUnit" aria-label="Retry delay unit">
+                  <option value="minutes">Minute</option>
+                  <option value="hours">Hour</option>
+                  <option value="days">Day</option>
+                  <option value="months">Month</option>
+                </select>
+              </div>
+            </label>
+          </section>
           <label>Exercise title
             <input name="title" type="text" value="Exercise ${Number(exercise?.exercise_number || 1)}" readonly required>
           </label>
@@ -260,7 +277,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
               <input name="available_at" type="datetime-local" value="${toDateTimeLocal(exercise?.available_at)}">
             </label>
           </div>
-          <label>Retry delay
+          <label id="standardRetryDelayLabel">Retry delay
             <select name="retry_delay_minutes">
               ${[{value:0,label:"No waiting period"},{value:5,label:"5 minutes (test)"},{value:60,label:"1 hour"},{value:1440,label:"1 day"},{value:4320,label:"3 days"},{value:10080,label:"7 days"}].map(option => `<option value="${option.value}" ${Number(exercise?.retry_delay_minutes || 0) === option.value ? "selected" : ""}>${option.label}</option>`).join("")}
             </select>
@@ -280,8 +297,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
             <p id="questionLoadStatus" class="editor-load-status" role="status">Loaded ${content.length} question(s) from the saved exercise.</p>
             <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, getEditorCorrectIndex(answerKey, index, initialGrade, initialSection, initialQuestionType), initialFixedLayout ? { ...initialFixedLayout[index], fixed: true, normalizePrompt: initialSection === "Listening", questionType: initialQuestionType, grade: initialGrade } : null, answerKey[String(index)] ?? "")).join("")}</div>
           </div>
-          <label class="publish-toggle"><input name="is_published" type="checkbox" ${exercise?.is_published ? "checked" : ""}> Publish this exercise for students</label>
-          <div class="editor-actions"><button class="teacher-submit" type="submit">Save exercise</button><p id="exerciseSaveMessage" role="status"></p></div>
+          <label class="publish-toggle" id="standardPublishToggle"><input name="is_published" type="checkbox" ${exercise?.is_published ? "checked" : ""}> Publish this exercise for students</label>
+          <div class="editor-actions">
+            <button class="teacher-submit" id="standardSaveExerciseButton" type="submit">Save exercise</button>
+            <button class="grade12-save-draft-button" id="grade12SaveDraftButton" type="submit" data-publish-now="false" hidden>حفظ النشاط</button>
+            <button class="grade12-publish-now-button" id="grade12PublishNowButton" type="submit" data-publish-now="true" hidden>نشر الآن</button>
+            <p id="exerciseSaveMessage" role="status"></p>
+          </div>
         </form>
       </div>`);
 
