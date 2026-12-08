@@ -180,6 +180,17 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     return text;
   };
+
+  const isGrade12GrammarDialogue = (grade, section, type) => Number(grade) === 12 && section === "Grammar and Vocabulary" && type === "Grammar";
+  const renderGrade12GrammarEditor = (turns = [], items = []) => {
+    const speakers = ["A","B","A","B","A","B","A"];
+    const turnFields = speakers.map((speaker, i) => '<label>SPEAKER ' + speaker + ' · Turn ' + (i + 1) + '<textarea rows="2" data-grammar-turn="' + i + '" required placeholder="Write this turn. Insert {1} to {5} where the choices belong.">' + escapeHtml(turns[i] || "") + '</textarea></label>').join("");
+    const itemFields = Array.from({length:5}, (_, i) => {
+      const q = items[i] || {};
+      return '<section class="editor-question"><strong>Item ' + (i+1) + ' · Marker {' + (i+1) + '}</strong><div class="editor-meta-grid"><label>Option 1<input data-grammar-option="' + i + '-0" value="' + escapeHtml(q.options?.[0] || "") + '" required></label><label>Option 2<input data-grammar-option="' + i + '-1" value="' + escapeHtml(q.options?.[1] || "") + '" required></label><label>Correct answer<select data-grammar-correct="' + i + '"><option value="0" ' + (Number(q.correct || 0) === 0 ? "selected" : "") + '>Option 1</option><option value="1" ' + (Number(q.correct || 0) === 1 ? "selected" : "") + '>Option 2</option></select></label></div></section>';
+    }).join("");
+    return '<section class="question-card grammar-dialogue-editor"><h3>Dialogue · 7 turns</h3><p>Enter the seven turns in order. Use each marker {1}, {2}, {3}, {4} and {5} exactly once.</p>' + turnFields + '<h3>Inline choices · 5 items</h3>' + itemFields + '</section>';
+  };
   const renderQuestionEditor = (question = {}, index = 0, correctIndex = 0, questionConfig = null, answerValue = "") => {
     const kind = questionConfig?.type || (question.type === "short_answer" ? "short_answer" : "multiple_choice");
     const optionCount = questionConfig?.optionCount || 3;
@@ -346,6 +357,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
             </div>
             <label>Guiding questions / Ideas (one per line)<textarea name="writing_guides" rows="4">${escapeHtml(Array.isArray(writingTask.guiding_questions) ? writingTask.guiding_questions.join("\n") : "")}</textarea></label>
           </section>
+          <div id="grammarDialogueSetup" hidden></div>
           <div id="mcqSetup" ${isWriting ? "hidden" : ""}>
             <div class="editor-questions-heading"><h3>Questions</h3><button type="button" class="add-question-button" id="addQuestionButton">+ Add question</button></div>
             <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, getEditorCorrectIndex(answerKey, index, initialGrade, initialSection, initialQuestionType), initialFixedLayout ? { ...initialFixedLayout[index], fixed: true, normalizePrompt: initialSection === "Listening", questionType: initialQuestionType, grade: initialGrade } : null, answerKey[String(index)] ?? "")).join("")}</div>
@@ -376,6 +388,8 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const gradeSelect = editorForm?.querySelector('[name="grade"]');
     const typeSelect = editorForm?.querySelector('[name="question_type"]');
     const questionContainer = document.getElementById("editorQuestions");
+    const grammarDialogueSetup = document.getElementById("grammarDialogueSetup");
+    const standardQuestionSetup = document.getElementById("mcqSetup");
     const questionLoadStatus = document.getElementById("questionLoadStatus");
     const availableAtInput = editorForm?.querySelector('[name="available_at"]');
     const availableAtLabel = availableAtInput?.closest("label");
@@ -500,6 +514,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     exerciseNumberSelect?.addEventListener("change", () => {
       if (exerciseTitleInput) exerciseTitleInput.value = `Exercise ${exerciseNumberSelect.value}`;
     });
+    const isGrammarDialogueSelected = () => isGrade12GrammarDialogue(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
     const collectQuestionDrafts = () => Array.from(questionContainer?.querySelectorAll("[data-question-card]") || []).map(card => ({
       text: card.querySelector("[data-question-text]")?.value || "",
       type: card.dataset.fixedKind || "multiple_choice",
@@ -509,6 +524,23 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     }));
     const renderQuestionCardsForSelection = () => {
       if (!questionContainer) return;
+      const grammarMode = isGrammarDialogueSelected();
+      if (grammarDialogueSetup) {
+        grammarDialogueSetup.hidden = !grammarMode;
+        if (grammarMode) {
+          const oldTurns = Array.from(grammarDialogueSetup.querySelectorAll("[data-grammar-turn]")).map(x => x.value);
+          const oldItems = Array.from({length:5}, (_, i) => ({
+            options: [0,1].map(j => grammarDialogueSetup.querySelector('[data-grammar-option="' + i + '-' + j + '"]')?.value || ""),
+            correct: Number(grammarDialogueSetup.querySelector('[data-grammar-correct="' + i + '"]')?.value || 0)
+          }));
+          grammarDialogueSetup.innerHTML = renderGrade12GrammarEditor(oldTurns, oldItems);
+        }
+      }
+      if (standardQuestionSetup) standardQuestionSetup.hidden = grammarMode;
+      if (grammarMode) {
+        if (questionLoadStatus) questionLoadStatus.textContent = "Grade 12 Grammar: seven dialogue turns and five inline two-option items.";
+        return;
+      }
       const fixedLayout = getFixedQuestionLayout(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
       const drafts = collectQuestionDrafts();
       const layout = fixedLayout || Array.from({ length: Math.max(drafts.length, 1) }, () => ({ type: "multiple_choice", optionCount: 3 }));
@@ -625,12 +657,29 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         return;
       }
       const questions = Array.from(questionContainer.querySelectorAll("[data-question-card]"));
-      if (fixedQuestionLayout && questions.length !== fixedQuestionLayout.length) {
+      if (!grammarMode && fixedQuestionLayout && questions.length !== fixedQuestionLayout.length) {
         message.textContent = "This Grade " + selectedGrade + " skill requires exactly " + fixedQuestionLayout.length + " questions.";
         return;
       }
       const contentData = [];
       const answerData = {};
+      const grammarMode = isGrade12GrammarDialogue(selectedGrade, selectedSection, selectedType);
+      if (grammarMode) {
+        const turns = Array.from(form.querySelectorAll("[data-grammar-turn]")).map(input => input.value.trim());
+        if (turns.length !== 7 || turns.some(turn => !turn)) { message.textContent = "Complete all seven dialogue turns."; return; }
+        const markerText = turns.join(" ");
+        const markers = markerText.match(/\\{[1-5]\\}/g) || [];
+        if (markers.length !== 5 || [1,2,3,4,5].some(n => markers.filter(marker => marker === "{" + n + "}").length !== 1)) {
+          message.textContent = "Use each marker {1}, {2}, {3}, {4} and {5} exactly once."; return;
+        }
+        for (let index = 0; index < 5; index++) {
+          const options = [0,1].map(option => form.querySelector('[data-grammar-option="' + index + '-' + option + '"]')?.value.trim() || "");
+          if (options.some(option => !option)) { message.textContent = "Complete both choices for item " + (index + 1) + "."; return; }
+          const correct = Number(form.querySelector('[data-grammar-correct="' + index + '"]')?.value || 0);
+          contentData.push({ type: "multiple_choice", text: "Dialogue item " + (index + 1), options, ...(index === 0 ? { dialogue_turns: turns } : {}) });
+          answerData[String(index)] = correct;
+        }
+      }
       if (writing) {
         const prompt = form.querySelector('[name="writing_prompt"]').value.trim();
         const minWords = Number(form.querySelector('[name="writing_min_words"]').value);
@@ -643,7 +692,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         }
         contentData.push({ type: "writing", prompt, chart, min_words: minWords, max_score: maxScore, guiding_questions: guides });
       }
-      for (let index = 0; !writing && index < questions.length; index++) {
+      for (let index = 0; !writing && !grammarMode && index < questions.length; index++) {
         const card = questions[index];
         const text = card.querySelector("[data-question-text]").value.trim();
         const questionConfig = fixedQuestionLayout?.[index];
@@ -2270,11 +2319,22 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         audioMarkup + (isWriting ? '<section class="question-card writing-instructions-box"><h3>Instructions</h3><p>' + escapeHtml(exercise.instructions || "Read the information and complete the writing task.") + '</p></section>' +
         (task.chart ? '<section class="question-card writing-chart-box"><h3>Chart / Information</h3><pre class="writing-chart-content">' + escapeHtml(task.chart) + '</pre></section>' : '') +
         '<section class="question-card writing-task-box"><h3>Writing task</h3><p>' + escapeHtml(task.prompt || task.text || "") + '</p>' + (guides.length ? '<ul>' + guides.map(x => '<li>' + escapeHtml(x) + '</li>').join("") + '</ul>' : '') + '<p>Minimum words: <strong>' + Number(task.min_words || 100) + '</strong></p><textarea name="writingResponse" rows="12" required placeholder="Write your answer here"></textarea><p id="writingWordCount">0 words</p></section>' :
-        '<div class="listening-questions" dir="ltr">' + questions.map((q,i) => ([11, 12].includes(Number(exercise.grade)) && exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type) && !(Number(exercise.grade) === 12 && exercise.question_type === "Listening 1") && i === 4 ? '<div class="listening-part-two-title">' + (Number(exercise.grade) === 12 && exercise.question_type === "Listening 2" ? "Listen to Part 2 and choose the correct answer." : "Now listen to Part Two and for each item, choose the correct option.") + '</div>' : '') + '<section class="question-card"><h3>' + ([11, 12].includes(Number(exercise.grade)) && exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type) && !(Number(exercise.grade) === 12 && exercise.question_type === "Listening 1") ? '' : (i+1) + '. ') + escapeHtml(normalizeGrade12QuestionText(q.text, exercise.grade, exercise.section, exercise.question_type)) + '</h3>' +
+        (isGrade12GrammarDialogue(exercise.grade, exercise.section, exercise.question_type)
+          ? '<div class="listening-questions grammar-dialogue-student" dir="ltr"><section class="question-card"><h3>Complete the dialogue</h3>' +
+            (Array.isArray(questions[0]?.dialogue_turns) ? questions[0].dialogue_turns : []).map((turn, turnIndex) => {
+              const speaker = ["A","B","A","B","A","B","A"][turnIndex];
+              const inline = escapeHtml(turn).replace(/\\{([1-5])\\}/g, (_, number) => {
+                const itemIndex = Number(number) - 1, item = questions[itemIndex] || {};
+                return '<span class="grammar-inline-choices" role="group" aria-label="Item ' + number + '">' +
+                  (item.options || []).slice(0,2).map((option, optionIndex) => '<label class="grammar-inline-choice"><input required type="radio" name="q' + itemIndex + '" value="' + optionIndex + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</span>';
+              });
+              return '<p class="grammar-dialogue-line"><strong>SPEAKER ' + speaker + ':</strong> ' + inline + '</p>';
+            }).join("") + '</section></div>'
+          : '<div class="listening-questions" dir="ltr">' + questions.map((q,i) => ([11, 12].includes(Number(exercise.grade)) && exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type) && !(Number(exercise.grade) === 12 && exercise.question_type === "Listening 1") && i === 4 ? '<div class="listening-part-two-title">' + (Number(exercise.grade) === 12 && exercise.question_type === "Listening 2" ? "Listen to Part 2 and choose the correct answer." : "Now listen to Part Two and for each item, choose the correct option.") + '</div>' : '') + '<section class="question-card"><h3>' + ([11, 12].includes(Number(exercise.grade)) && exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type) && !(Number(exercise.grade) === 12 && exercise.question_type === "Listening 1") ? '' : (i+1) + '. ') + escapeHtml(normalizeGrade12QuestionText(q.text, exercise.grade, exercise.section, exercise.question_type)) + '</h3>' +
           (q.type === "short_answer"
             ? '<label class="short-answer-response">Your answer<textarea required rows="3" name="q' + i + '" autocomplete="off" placeholder="Write your answer here"></textarea></label>'
             : '<div class="answer-options">' + (q.options || []).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</div>') +
-          '<div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") + '</div>') +
+          '<div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") + '</div>')) +
         '<button class="teacher-submit" type="submit">Submit answers</button><div id="studentExerciseResult" role="status"></div></form>');
       const studentForm = document.getElementById("studentExerciseForm");
       if (isGrade12ListeningAudio) {
