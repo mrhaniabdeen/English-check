@@ -528,6 +528,18 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       const saveButton = event.submitter || form.querySelector('button[type="submit"]');
       const publishNow = customListening && saveButton?.dataset.publishNow === "true";
       const message = document.getElementById("exerciseSaveMessage");
+      if (customListening && publishNow && !selectedAudioFile && !exercise?.audio_file_path) {
+        message.textContent = "Please upload an audio file before publishing this listening activity.";
+        return;
+      }
+      if (customListening && selectedAudioFile && selectedAudioFile.size > 25 * 1024 * 1024) {
+        message.textContent = "The audio file must be 25 MB or smaller.";
+        return;
+      }
+      if (customListening && selectedAudioFile && !selectedAudioFile.type.startsWith("audio/")) {
+        message.textContent = "Please choose a valid audio file.";
+        return;
+      }
       const writing = form.querySelector('[name="section"]')?.value === "Writing";
       const selectedGrade = Number(form.querySelector('[name="grade"]')?.value);
       const selectedSection = form.querySelector('[name="section"]')?.value;
