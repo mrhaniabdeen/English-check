@@ -1000,7 +1000,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     previewSection=section; previewType=type;
     setView('<div class="preview-notice"><strong>Teacher preview</strong> · Grade '+previewGrade+'</div><nav id="previewBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><h2 class="view-title">'+escapeHtml(type)+'</h2><div id="previewExerciseList">Loading activities...</div>');
     const list=document.getElementById("previewExerciseList");
-    const {data,error}=await supabaseClient.from("exercises").select("id,grade,section,question_type,exercise_number,title,is_published").eq("grade",previewGrade).eq("section",section).eq("question_type",type).order("exercise_number",{ascending:true});
+    const {data,error}=await supabaseClient.from("exercises").select("id,grade,section,question_type,exercise_number,title,is_published").eq("grade",previewGrade).eq("section",section).eq("question_type",type).eq("is_deleted",false).order("exercise_number",{ascending:true});
     if(!list)return;
     renderTeacherBreadcrumb("previewBreadcrumb",[{label:"Preview as a Student",action:showTeacherPreviewGrades},{label:"Grade "+previewGrade,action:()=>showTeacherPreviewHome(previewGrade)},{label:section,action:()=>showTeacherPreviewTypes(section)},{label:type}]);
     if(error){list.textContent="Unable to load exercises. Please try again.";return;}
@@ -1518,7 +1518,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         resultsNav.innerHTML="";resultsData.hidden=false;
         resultsData.querySelectorAll("[data-results-exercise]").forEach(node=>{node.hidden=node.dataset.resultsExercise!==id;if(!node.hidden)node.open=true;});
         resultsData.querySelectorAll(".teacher-activity-group:not([data-results-exercise])").forEach(node=>{node.hidden=!node.querySelector('[data-results-exercise="'+id+'"]');if(!node.hidden)node.open=true;});
-        resultsData.querySelectorAll(".teacher-grade-group").forEach(node=>{node.hidden=node.querySelector('[data-results-exercise="'+id+'"]')===null;});
+        resultsData.querySelectorAll(".teacher-grade-group").forEach(node=>{node.hidden=node.querySelector('[data-results-exercise="'+id+'"]')===null;if(!node.hidden)node.open=true;});
         const ex=exerciseMap.get(id)||{};
         renderTeacherBreadcrumb("teacherResultsBreadcrumb",[{label:"Students Results",action:renderResultGrades},{label:"Grade "+resultNavGrade,action:()=>renderResultSections(resultNavGrade)},{label:resultNavSection,action:()=>renderResultTypes(resultNavSection)},{label:resultNavType,action:()=>renderResultActivities(resultNavType)},{label:ex.title||"Activity"}]);
       };
@@ -1830,7 +1830,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         portfoliosNav.innerHTML="";portfoliosData.hidden=false;
         portfoliosData.querySelectorAll("[data-portfolio-exercise]").forEach(node=>{node.hidden=node.dataset.portfolioExercise!==id;});
         portfoliosData.querySelectorAll(".teacher-portfolio-student").forEach(node=>{node.hidden=!node.querySelector('[data-portfolio-exercise="'+id+'"]');});
-        portfoliosData.querySelectorAll(".teacher-grade-group").forEach(node=>{node.hidden=node.querySelector('[data-portfolio-exercise="'+id+'"]')===null;});
+        portfoliosData.querySelectorAll(".teacher-grade-group").forEach(node=>{node.hidden=node.querySelector('[data-portfolio-exercise="'+id+'"]')===null;if(!node.hidden)node.open=true;});
         const ex=exerciseMap.get(id)||{};
         renderTeacherBreadcrumb("teacherPortfoliosBreadcrumb",[{label:"Students Portfolios",action:renderPortfolioGrades},{label:"Grade "+portfolioGrade,action:()=>renderPortfolioSections(portfolioGrade)},{label:portfolioSection,action:()=>renderPortfolioTypes(portfolioSection)},{label:portfolioType,action:()=>renderPortfolioActivities(portfolioType)},{label:ex.title||"Activity"}]);
       };
