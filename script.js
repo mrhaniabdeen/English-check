@@ -307,17 +307,100 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         </form>
       </div>`);
 
-    const exerciseNumberSelect = document.querySelector('#exerciseEditorForm [name="exercise_number"]');
-    const exerciseTitleInput = document.querySelector('#exerciseEditorForm [name="title"]');
-    exerciseNumberSelect?.addEventListener("change", () => {
-      exerciseTitleInput.value = `Exercise ${exerciseNumberSelect.value}`;
-    });
-
+    const editorForm = document.getElementById("exerciseEditorForm");
+    const exerciseNumberSelect = editorForm?.querySelector('[name="exercise_number"]');
+    const exerciseTitleInput = editorForm?.querySelector('[name="title"]');
+    const exerciseNumberLabel = exerciseNumberSelect?.closest("label");
+    const sectionSelect = editorForm?.querySelector('[name="section"]');
+    const gradeSelect = editorForm?.querySelector('[name="grade"]');
+    const typeSelect = editorForm?.querySelector('[name="question_type"]');
     const questionContainer = document.getElementById("editorQuestions");
-    const sectionSelect = document.querySelector('#exerciseEditorForm [name="section"]');
-    const gradeSelect = document.querySelector('#exerciseEditorForm [name="grade"]');
-    const typeSelect = document.querySelector('#exerciseEditorForm [name="question_type"]');
     const questionLoadStatus = document.getElementById("questionLoadStatus");
+    const availableAtInput = editorForm?.querySelector('[name="available_at"]');
+    const availableAtLabel = availableAtInput?.closest("label");
+    const originalAvailableAtParent = availableAtLabel?.parentElement;
+    const originalAvailableAtNext = availableAtLabel?.nextSibling || null;
+    const specialSettings = document.getElementById("grade12Listening1Settings");
+    const specialOpenAtSlot = document.getElementById("grade12Listening1OpenAtSlot");
+    const specialNumberDisplay = document.getElementById("grade12Listening1NumberDisplay");
+    const specialRetryValue = document.getElementById("grade12RetryDelayValue");
+    const specialRetryUnit = document.getElementById("grade12RetryDelayUnit");
+    const standardRetryLabel = document.getElementById("standardRetryDelayLabel");
+    const standardRetrySelect = standardRetryLabel?.querySelector('[name="retry_delay_minutes"]');
+    let specialExerciseNumberInput = null;
+    let specialNumberRequest = 0;
+    const isGrade12Listening1 = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 1";
+    const retryUnits = { minutes: 1, hours: 60, days: 1440, months: 43200 };
+    const setSpecialRetryInitialValue = () => {
+      const minutes = Number(exercise?.retry_delay_minutes || 0);
+      let unit = "minutes"; let amount = minutes;
+      if (minutes > 0 && minutes % 43200 === 0) { unit = "months"; amount = minutes / 43200; }
+      else if (minutes > 0 && minutes % 1440 === 0) { unit = "days"; amount = minutes / 1440; }
+      else if (minutes > 0 && minutes % 60 === 0) { unit = "hours"; amount = minutes / 60; }
+      if (specialRetryValue) specialRetryValue.value = String(amount);
+      if (specialRetryUnit) specialRetryUnit.value = unit;
+    };
+    const configureGrade12Listening1 = async () => {
+      const active = isGrade12Listening1();
+      if (specialSettings) specialSettings.hidden = !active;
+      if (exerciseNumberLabel) exerciseNumberLabel.hidden = active;
+      if (exerciseNumberSelect) exerciseNumberSelect.disabled = active;
+      if (standardRetryLabel) standardRetryLabel.hidden = active;
+      if (standardRetrySelect) standardRetrySelect.disabled = active;
+      const publishToggle = document.getElementById("standardPublishToggle");
+      const standardSave = document.getElementById("standardSaveExerciseButton");
+      const saveDraft = document.getElementById("grade12SaveDraftButton");
+      const publishNow = document.getElementById("grade12PublishNowButton");
+      if (publishToggle) publishToggle.hidden = active;
+      if (standardSave) standardSave.hidden = active;
+      if (saveDraft) saveDraft.hidden = !active;
+      if (publishNow) publishNow.hidden = !active;
+      if (availableAtLabel && specialOpenAtSlot && originalAvailableAtParent) {
+        if (active) {
+          if (availableAtLabel.firstChild) availableAtLabel.firstChild.textContent = "Exercise opens at";
+          specialOpenAtSlot.appendChild(availableAtLabel);
+        } else if (availableAtLabel.parentElement !== originalAvailableAtParent) {
+          originalAvailableAtParent.insertBefore(availableAtLabel, originalAvailableAtNext);
+          if (availableAtLabel.firstChild) availableAtLabel.firstChild.textContent = "Exercise opens at · Leave blank to open immediately";
+        }
+      }
+      if (!active) {
+        if (specialExerciseNumberInput) { specialExerciseNumberInput.remove(); specialExerciseNumberInput = null; }
+        return;
+      }
+      setSpecialRetryInitialValue();
+      if (!specialExerciseNumberInput) {
+        specialExerciseNumberInput = document.createElement("input");
+        specialExerciseNumberInput.type = "hidden";
+        specialExerciseNumberInput.name = "exercise_number";
+        specialExerciseNumberInput.id = "grade12Listening1ExerciseNumber";
+        editorForm.appendChild(specialExerciseNumberInput);
+      }
+      const requestId = ++specialNumberRequest;
+      const editingThisExercise = exercise && Number(exercise.grade) === 12 && exercise.section === "Listening" && exercise.question_type === "Listening 1";
+      if (editingThisExercise) {
+        specialExerciseNumberInput.value = String(exercise.exercise_number);
+      } else {
+        const semester = Number(editorForm.querySelector('[name="semester"]')?.value || 1);
+        const { data: usedRows, error: usedError } = await supabaseClient.from("exercises")
+          .select("exercise_number")
+          .eq("grade", 12).eq("semester", semester).eq("section", "Listening").eq("question_type", "Listening 1").eq("is_deleted", false);
+        if (requestId !== specialNumberRequest || !isGrade12Listening1()) return;
+        if (usedError) {
+          if (questionLoadStatus) questionLoadStatus.textContent = "Could not determine the next available activity number. Please try again.";
+          return;
+        }
+        const used = new Set((usedRows || []).map(row => Number(row.exercise_number)));
+        let nextNumber = 1;
+        while (used.has(nextNumber)) nextNumber++;
+        specialExerciseNumberInput.value = String(nextNumber);
+      }
+      if (specialNumberDisplay) specialNumberDisplay.value = specialExerciseNumberInput.value;
+      if (exerciseTitleInput) exerciseTitleInput.value = "Exercise " + specialExerciseNumberInput.value;
+    };
+    exerciseNumberSelect?.addEventListener("change", () => {
+      if (exerciseTitleInput) exerciseTitleInput.value = `Exercise ${exerciseNumberSelect.value}`;
+    });
     const collectQuestionDrafts = () => Array.from(questionContainer?.querySelectorAll("[data-question-card]") || []).map(card => ({
       text: card.querySelector("[data-question-text]")?.value || "",
       type: card.dataset.fixedKind || "multiple_choice",
