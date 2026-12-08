@@ -886,7 +886,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const panel=document.getElementById("deletedItemsPanel"),allPanel=document.getElementById("allExercisesPanel"),list=document.getElementById("teacherExerciseList");
     if(panel)panel.hidden=false;if(allPanel)allPanel.hidden=true;if(list)list.hidden=true;
     await loadDeletedExercises();
-    if(grade!==null&&section){renderDeletedSections(grade);renderDeletedTypes(grade,section);if(type)renderDeletedActivities(grade,section,type);}
+    if(grade!==null)renderDeletedSections(grade);
+    if(grade!==null&&section)renderDeletedTypes(grade,section);
+    if(grade!==null&&section&&type)renderDeletedActivities(grade,section,type);
     deletedItemsReturnToList=false;
   };
   const loadDeletedExercises=async()=>{
@@ -975,7 +977,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const panel=document.getElementById("allExercisesPanel"),list=document.getElementById("teacherExerciseList");
     if(panel)panel.hidden=false;if(list)list.hidden=true;
     await renderAllExercisesGrades();
-    if(grade!==null&&section){renderAllExercisesSections(grade);renderAllExercisesTypes(grade,section);if(type)renderAllExercisesActivities(grade,section,type);}
+    if(grade!==null)renderAllExercisesSections(grade);
+    if(grade!==null&&section)renderAllExercisesTypes(grade,section);
+    if(grade!==null&&section&&type)renderAllExercisesActivities(grade,section,type);
   };
 
   const loadTeacherExercisesOriginal = loadTeacherExercises;
