@@ -650,3 +650,7 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 @media (max-width:650px) { .grade12-listening1-settings { padding:14px; } .grade12-save-draft-button,.grade12-publish-now-button { width:100%; } }
 
 .exercise-editor-form > label[hidden],.editor-meta-grid label[hidden],.publish-toggle[hidden] { display:none !important; }
+
+
+/* Grade 12 Listening 2 fixed part instructions */
+.grade12-listening2-part-instruction { margin: 18px 0 10px; padding: 12px 14px; border: 1px solid #d7e2f2; border-radius: 10px; background: linear-gradient(145deg,#fbfdff,#f4f7ff); color: #202545; font-size: 15px; line-height: 1.5; font-weight: 800; }
