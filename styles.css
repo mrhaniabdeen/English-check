@@ -664,3 +664,11 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .grade12-audio-upload audio,.student-audio-player audio { display:block; width:100%; max-width:100%; margin-top:8px; }
 .student-audio-player h3 { margin:0 0 8px; }
 .student-audio-player p { margin:10px 0 0; color:#596780; font-size:12px; line-height:1.5; }
+
+/* Interactive teacher navigation path */
+.teacher-breadcrumb{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:12px 0 20px;padding:12px 14px;border:1px solid #e1e7f0;border-radius:11px;background:#fff;color:#667085;font-size:12px;line-height:1.5}
+.teacher-breadcrumb-link{padding:2px 0;border:0;background:transparent;color:#6254cb;font:800 12px "Nunito",sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.teacher-breadcrumb-link:hover{color:#4436a7}
+.teacher-breadcrumb-separator{color:#a0a7b7;font-size:17px;font-weight:900}
+.teacher-breadcrumb-current{color:#26344f;font-weight:900}
+.teacher-breadcrumb-link:focus-visible{outline:2px solid #8979e8;outline-offset:3px;border-radius:3px}
