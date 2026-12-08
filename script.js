@@ -957,35 +957,41 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
 
   let previewGrade = null;
 
+
+  let previewSection = null, previewType = null;
   const showTeacherPreviewGrades = async () => {
     const { data } = await supabaseClient.auth.getSession();
     if (data.session?.user?.email?.toLowerCase() !== TEACHER_EMAIL) { window.alert("Teacher access is required."); showTeacherLogin(); return; }
-    setView(
-      '<button class="back-link" data-action="teacher-panel">← Back to Teacher Panel</button>' +
-      '<div class="teacher-panel"><p class="eyebrow">ENGLISH CHECK · TEACHER PREVIEW</p><h2 class="view-title">Preview as Student</h2>' +
-      '<p class="view-description">Choose a grade. Drafts are visible only in this teacher preview.</p><div class="type-grid">' +
-      [1,2,3,4,5,6,7,8,9,10,11,12].map(g => '<button type="button" class="type-card" data-preview-grade="' + g + '"><strong>Grade ' + g + '</strong><span> → </span></button>').join("") +
-      '</div></div>');
+    setView('<button class="back-link" data-action="teacher-panel">← Back to Teacher Panel</button><div class="teacher-panel"><p class="eyebrow">ENGLISH CHECK · TEACHER PREVIEW</p><h2 class="view-title">Preview as Student</h2><p class="view-description">Choose a grade. Drafts are visible only in this teacher preview.</p><nav id="previewBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><div class="all-exercises-grid">'+[1,2,3,4,5,6,7,8,9,10,11,12].map(g=>'<button type="button" class="type-card all-exercises-large-card" data-preview-grade="'+g+'"><span class="type-number">'+g+'</span><span><strong>Grade '+g+'</strong></span></button>').join("")+'</div></div>');
+    renderTeacherBreadcrumb("previewBreadcrumb",[{label:"Preview as a Student"},{label:"Choose a grade"}]);
   };
-
-  const showTeacherPreviewHome = (grade) => {
-    previewGrade = Number(grade);
-    setView(
-      '<div class="preview-notice"><strong>Teacher preview</strong> · Grade ' + previewGrade + ' · No student results saved</div>' +
-      '<button class="back-link" data-action="preview-grades">← Choose another grade</button>' +
-      '<h2 class="view-title">Grade ' + previewGrade + ' · Choose a subject</h2><div class="type-grid">' +
-      ["Listening","Grammar and Vocabulary","Reading","Writing","Exams Models"].map(section => '<button type="button" class="type-card" data-preview-section="' + escapeHtml(section) + '"><strong>' + escapeHtml(section) + '</strong><span> → </span></button>').join("") +
-      '</div><button class="teacher-submit" data-action="teacher-panel" type="button">Back to Teacher Panel</button>');
+  const showTeacherPreviewHome = grade => {
+    previewGrade=Number(grade); previewSection=null; previewType=null;
+    setView('<div class="preview-notice"><strong>Teacher preview</strong> · Grade '+previewGrade+' · No student results saved</div><nav id="previewBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><h2 class="view-title">Grade '+previewGrade+' · Choose a subject</h2><div class="all-exercises-grid">'+teacherSections.map(section=>'<button type="button" class="type-card all-exercises-large-card" data-preview-section="'+escapeHtml(section)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(section)+'</strong></span></button>').join("")+'</div>');
+    renderTeacherBreadcrumb("previewBreadcrumb",[{label:"Preview as a Student",action:showTeacherPreviewGrades},{label:"Grade "+previewGrade}]);
   };
-
-  const showTeacherPreviewExercises = async (section) => {
-    setView('<div class="preview-notice"><strong>Teacher preview</strong> · Grade ' + previewGrade + '</div><button class="back-link" data-action="preview-home">← Back to subjects</button><h2 class="view-title">' + escapeHtml(section) + '</h2><div id="previewExerciseList">Loading...</div>');
-    const list = document.getElementById("previewExerciseList");
-    const { data, error } = await supabaseClient.from("exercises").select("id,grade,section,question_type,exercise_number,title,instructions,content,is_published,retry_delay_minutes").eq("grade", previewGrade).eq("section", section).order("exercise_number", { ascending: true });
-    if (!list) return;
-    if (error) { list.textContent = "Unable to load exercises. Please try again."; return; }
-    if (!data?.length) { list.textContent = "No exercises have been added in this section yet."; return; }
-    list.innerHTML = '<div class="exercise-list">' + data.map(ex => '<button type="button" class="exercise-row" data-preview-exercise="' + ex.id + '"><strong>' + escapeHtml(ex.title || ("Exercise " + ex.exercise_number)) + '</strong><span class="exercise-status">' + (ex.is_published ? "Published" : "Draft · Preview only") + '</span> →</button>').join("") + '</div>';
+  const showTeacherPreviewTypes = async section => {
+    previewSection=section; previewType=null;
+    setView('<div class="preview-notice"><strong>Teacher preview</strong> · Grade '+previewGrade+'</div><nav id="previewBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><h2 class="view-title">'+escapeHtml(section)+' · Choose a type</h2><div id="previewExerciseList">Loading types...</div>');
+    const list=document.getElementById("previewExerciseList");
+    const {data,error}=await supabaseClient.from("exercises").select("question_type").eq("grade",previewGrade).eq("section",section);
+    if(!list)return;
+    renderTeacherBreadcrumb("previewBreadcrumb",[{label:"Preview as a Student",action:showTeacherPreviewGrades},{label:"Grade "+previewGrade,action:()=>showTeacherPreviewHome(previewGrade)},{label:section}]);
+    if(error){list.textContent="Unable to load activity types.";return;}
+    const types=[...new Set((data||[]).map(x=>x.question_type||section))].sort();
+    list.innerHTML=types.length?'<div class="all-exercises-grid">'+types.map(type=>'<button class="type-card all-exercises-large-card" data-preview-type="'+escapeHtml(type)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(type)+'</strong></span></button>').join("")+'</div>':'<p class="editor-empty">No activity types are available.</p>';
+    list.querySelectorAll("[data-preview-type]").forEach(b=>b.addEventListener("click",()=>showTeacherPreviewExercises(section,b.dataset.previewType)));
+  };
+  const showTeacherPreviewExercises = async (section,type) => {
+    previewSection=section; previewType=type;
+    setView('<div class="preview-notice"><strong>Teacher preview</strong> · Grade '+previewGrade+'</div><nav id="previewBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><h2 class="view-title">'+escapeHtml(type)+'</h2><div id="previewExerciseList">Loading activities...</div>');
+    const list=document.getElementById("previewExerciseList");
+    const {data,error}=await supabaseClient.from("exercises").select("id,grade,section,question_type,exercise_number,title,is_published").eq("grade",previewGrade).eq("section",section).eq("question_type",type).order("exercise_number",{ascending:true});
+    if(!list)return;
+    renderTeacherBreadcrumb("previewBreadcrumb",[{label:"Preview as a Student",action:showTeacherPreviewGrades},{label:"Grade "+previewGrade,action:()=>showTeacherPreviewHome(previewGrade)},{label:section,action:()=>showTeacherPreviewTypes(section)},{label:type}]);
+    if(error){list.textContent="Unable to load exercises. Please try again.";return;}
+    if(!data?.length){list.innerHTML='<p class="editor-empty">No exercises have been added in this type yet.</p>';return;}
+    list.innerHTML='<div class="all-exercises-activity-list">'+data.map(ex=>'<article class="teacher-exercise-row all-exercises-activity"><strong>'+escapeHtml(ex.title||("Exercise "+ex.exercise_number))+'</strong><small>'+(ex.is_published?"Published":"Draft · Preview only")+'</small><button type="button" class="edit-exercise-button" data-preview-exercise="'+ex.id+'">Preview activity</button></article>').join("")+'</div>';
   };
 
   const showTeacherPreviewExercise = async (id) => {
@@ -2340,7 +2346,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const gradeChoice = event.target.closest("[data-preview-grade]");
     if (gradeChoice) { showTeacherPreviewHome(gradeChoice.dataset.previewGrade); return; }
     const previewSection = event.target.closest("[data-preview-section]");
-    if (previewSection) { showTeacherPreviewExercises(previewSection.dataset.previewSection); return; }
+    if (previewSection) { showTeacherPreviewTypes(previewSection.dataset.previewSection); return; }
     const previewExercise = event.target.closest("[data-preview-exercise]");
     if (previewExercise) { showTeacherPreviewExercise(previewExercise.dataset.previewExercise); return; }
     const card = event.target.closest("[data-section]");
