@@ -187,9 +187,27 @@ document.addEventListener("DOMContentLoaded", () => {
     const turnFields = speakers.map((speaker, i) => '<label>SPEAKER ' + speaker + ' · Turn ' + (i + 1) + '<textarea rows="2" data-grammar-turn="' + i + '" placeholder="Write this turn. Insert {1} to {5} where the choices belong.">' + escapeHtml(turns[i] || "") + '</textarea></label>').join("");
     const itemFields = Array.from({length:5}, (_, i) => {
       const q = items[i] || {};
-      return '<section class="editor-question"><strong>Item ' + (i+1) + ' · Marker {' + (i+1) + '}</strong><div class="editor-meta-grid"><label>Option 1<input data-grammar-option="' + i + '-0" value="' + escapeHtml(q.options?.[0] || "") + '></label><label>Option 2<input data-grammar-option="' + i + '-1" value="' + escapeHtml(q.options?.[1] || "") + '></label><label>Correct answer<select data-grammar-correct="' + i + '"><option value="0" ' + (Number(q.correct || 0) === 0 ? "selected" : "") + '>Option 1</option><option value="1" ' + (Number(q.correct || 0) === 1 ? "selected" : "") + '>Option 2</option></select></label></div></section>';
+      const option1 = escapeHtml(q.options?.[0] || "");
+      const option2 = escapeHtml(q.options?.[1] || "");
+      const correct = Number(q.correct || 0);
+      return `
+        <section class="editor-question grammar-choice-item">
+          <strong>Item ${i + 1} · Marker {${i + 1}}</strong>
+          <label>Option 1
+            <input type="text" data-grammar-option="${i}-0" value="${option1}" placeholder="Enter the first word">
+          </label>
+          <label>Option 2
+            <input type="text" data-grammar-option="${i}-1" value="${option2}" placeholder="Enter the second word">
+          </label>
+          <label>Correct answer
+            <select data-grammar-correct="${i}">
+              <option value="0" ${correct === 0 ? "selected" : ""}>Option 1</option>
+              <option value="1" ${correct === 1 ? "selected" : ""}>Option 2</option>
+            </select>
+          </label>
+        </section>`;
     }).join("");
-    return '<section class="question-card grammar-dialogue-editor"><h3>Dialogue · 7 turns</h3><p>Enter the seven turns in order. Use each marker {1}, {2}, {3}, {4} and {5} exactly once.</p>' + turnFields + '<h3>Inline choices · 5 items</h3>' + itemFields + '</section>';
+    return '<section class="question-card grammar-dialogue-editor"><h3>Dialogue · 7 turns</h3><p>Enter the seven turns in order. Use each marker {1}, {2}, {3}, {4} and {5} exactly once.</p>' + turnFields + '<h3>Inline choices · 5 items</h3><p>For each marker, enter two words and select the correct answer.</p>' + itemFields + '</section>';
   };
   const renderQuestionEditor = (question = {}, index = 0, correctIndex = 0, questionConfig = null, answerValue = "") => {
     const kind = questionConfig?.type || (question.type === "short_answer" ? "short_answer" : "multiple_choice");
