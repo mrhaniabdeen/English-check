@@ -262,6 +262,11 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
                 </select>
               </div>
             </label>
+            <label>Maximum audio listens
+              <select id="grade12MaxListens">
+                ${Array.from({ length: 10 }, (_, index) => { const number = index + 1; return '<option value="' + number + '" ' + (Number(exercise?.max_listens ?? 2) === number ? "selected" : "") + '>' + number + ' time' + (number === 1 ? "" : "s") + '</option>'; }).join("")}
+              </select>
+            </label>
           </section>
           <label>Exercise title
             <input name="title" type="text" value="Exercise ${Number(exercise?.exercise_number || 1)}" readonly required>
@@ -297,6 +302,14 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
             <div class="editor-questions-heading"><h3>Questions</h3><button type="button" class="add-question-button" id="addQuestionButton">+ Add question</button></div>
             <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, getEditorCorrectIndex(answerKey, index, initialGrade, initialSection, initialQuestionType), initialFixedLayout ? { ...initialFixedLayout[index], fixed: true, normalizePrompt: initialSection === "Listening", questionType: initialQuestionType, grade: initialGrade } : null, answerKey[String(index)] ?? "")).join("")}</div>
           </div>
+          <section id="grade12AudioUpload" class="grade12-audio-upload" hidden>
+            <label>Audio file
+              <input id="grade12AudioFile" type="file" accept="audio/*">
+            </label>
+            <p id="grade12AudioFileName" class="editor-load-status">${escapeHtml(exercise?.audio_file_path ? exercise.audio_file_path.split("/").pop() : "No audio file selected.")}</p>
+            <audio id="grade12AudioPreview" controls preload="metadata" ${exercise?.audio_file_path ? "" : "hidden"}></audio>
+            <p class="editor-load-status">Upload an audio file for students to listen to during this activity.</p>
+          </section>
           <label class="publish-toggle" id="standardPublishToggle"><input name="is_published" type="checkbox" ${exercise?.is_published ? "checked" : ""}> Publish this exercise for students</label>
           <div class="editor-actions">
             <button class="teacher-submit" id="standardSaveExerciseButton" type="submit">Save exercise</button>
@@ -325,6 +338,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const specialNumberDisplay = document.getElementById("grade12Listening1NumberDisplay");
     const specialRetryValue = document.getElementById("grade12RetryDelayValue");
     const specialRetryUnit = document.getElementById("grade12RetryDelayUnit");
+    const maxListensSelect = document.getElementById("grade12MaxListens");
+    const audioUploadSection = document.getElementById("grade12AudioUpload");
+    const audioFileInput = document.getElementById("grade12AudioFile");
+    const audioFileName = document.getElementById("grade12AudioFileName");
+    const audioPreview = document.getElementById("grade12AudioPreview");
+    let selectedAudioFile = null;
+    let audioPreviewObjectUrl = null;
     const standardRetryLabel = document.getElementById("standardRetryDelayLabel");
     const standardRetrySelect = standardRetryLabel?.querySelector('[name="retry_delay_minutes"]');
     const standardInstructionsLabel = document.getElementById("standardInstructionsLabel");
@@ -348,6 +368,8 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       const active = isGrade12ListeningSpecial();
       const listening2 = isGrade12Listening2();
       if (specialSettings) specialSettings.hidden = !active;
+      if (audioUploadSection) audioUploadSection.hidden = !active;
+      if (maxListensSelect) maxListensSelect.value = String(exercise?.max_listens ?? 2);
       if (standardInstructionsLabel) standardInstructionsLabel.hidden = listening2;
       if (listening2PartOneInstruction) listening2PartOneInstruction.hidden = !listening2;
       if (specialRetryUnit) {
@@ -409,6 +431,17 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if (specialNumberDisplay) specialNumberDisplay.value = specialExerciseNumberInput.value;
       if (exerciseTitleInput) exerciseTitleInput.value = "Exercise " + specialExerciseNumberInput.value;
     };
+    audioFileInput?.addEventListener("change", () => {
+      selectedAudioFile = audioFileInput.files?.[0] || null;
+      if (audioFileName) audioFileName.textContent = selectedAudioFile?.name || (exercise?.audio_file_path ? exercise.audio_file_path.split("/").pop() : "No audio file selected.");
+      if (audioPreviewObjectUrl) URL.revokeObjectURL(audioPreviewObjectUrl);
+      audioPreviewObjectUrl = selectedAudioFile ? URL.createObjectURL(selectedAudioFile) : null;
+      if (audioPreview) {
+        audioPreview.hidden = !audioPreviewObjectUrl && !exercise?.audio_file_path;
+        if (audioPreviewObjectUrl) audioPreview.src = audioPreviewObjectUrl;
+        else if (!exercise?.audio_file_path) audioPreview.removeAttribute("src");
+      }
+    });
     exerciseNumberSelect?.addEventListener("change", () => {
       if (exerciseTitleInput) exerciseTitleInput.value = `Exercise ${exerciseNumberSelect.value}`;
     });
@@ -564,6 +597,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         available_at: data.get("available_at") ? new Date(data.get("available_at")).toISOString() : null,
         semester: Number(data.get("semester")),
         content: contentData,
+        ...(customListening ? { max_listens: Number(maxListensSelect?.value || 2) } : {}),
         is_published: customListening ? publishNow : data.get("is_published") === "on",
         updated_at: new Date().toISOString(),
         ...(form.dataset.restoreAfterSave === "true" ? { is_deleted: false } : {})
@@ -585,6 +619,16 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         }
         // Keep the new record ID in the form so a retry updates it instead of creating a duplicate.
         form.dataset.exerciseId = savedExercise.id;
+        if (customListening && selectedAudioFile) {
+          const safeName = selectedAudioFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const audioPath = "grade12/" + savedExercise.id + "/" + Date.now() + "-" + safeName;
+          const uploadResult = await supabaseClient.storage.from("listening-audio").upload(audioPath, selectedAudioFile, { contentType: selectedAudioFile.type || "audio/mpeg", upsert: false });
+          if (uploadResult.error) throw uploadResult.error;
+          const audioUpdate = await supabaseClient.from("exercises").update({ audio_file_path: audioPath }).eq("id", savedExercise.id);
+          if (audioUpdate.error) throw audioUpdate.error;
+          exercise.audio_file_path = audioPath;
+          selectedAudioFile = null;
+        }
         if (!writing) {
           const keyResult = await supabaseClient.from("exercise_answer_keys").upsert(
             { exercise_id: savedExercise.id, answer_key: answerData, updated_at: new Date().toISOString() },
@@ -646,7 +690,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       try {
         // Fetch the selected exercise again so the editor always receives the complete JSONB content.
         const { data: exercise, error: exerciseError } = await supabaseClient.from("exercises")
-          .select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,is_active,retry_delay_minutes,time_limit_minutes,available_at,updated_at")
+          .select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,is_active,retry_delay_minutes,time_limit_minutes,available_at,updated_at,audio_file_path,max_listens")
           .eq("id", exerciseId).single();
         if (exerciseError) throw exerciseError;
         let exerciseContent = exercise?.content;
@@ -1955,7 +1999,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
     setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="eyebrow">ENGLISH CHECK · EXERCISE</p><h2 class="view-title">Loading exercise...</h2>');
     const { data: exercise, error } = await supabaseClient.from("exercises")
-      .select("id,title,question_type,section,instructions,content,retry_delay_minutes,available_at,time_limit_minutes")
+      .select("id,grade,semester,title,question_type,section,instructions,content,retry_delay_minutes,available_at,time_limit_minutes,audio_file_path,max_listens")
       .eq("id", exerciseId)
       .eq("grade", currentStudentProfile.grade)
       .eq("semester", currentStudentProfile.semester)
@@ -1997,12 +2041,19 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     if (!Array.isArray(questions) || !questions.length) {
       setView('<p class="editor-error">This exercise has no readable questions.</p>'); return;
     }
-    const startExercise = () => {
+    const startExercise = async () => {
+      const isGrade12ListeningAudio = Number(exercise.grade) === 12 && exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type) && Boolean(exercise.audio_file_path);
+      let audioMarkup = "";
+      if (isGrade12ListeningAudio) {
+        const { data: signedAudio, error: audioError } = await supabaseClient.storage.from("listening-audio").createSignedUrl(exercise.audio_file_path, 300);
+        if (audioError || !signedAudio?.signedUrl) { window.alert("The listening audio could not be loaded. Please contact your teacher."); return; }
+        audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><audio id="studentListeningAudio" controls preload="none" src="' + escapeHtml(signedAudio.signedUrl) + '" ></audio><p id="studentListeningCount" role="status">You can listen up to ' + Number(exercise.max_listens || 2) + ' times.</p></section>';
+      }
       const isWriting = exercise.section === "Writing" || questions[0]?.type === "writing";
       const task = questions[0] || {};
       const guides = Array.isArray(task.guiding_questions) ? task.guiding_questions : [];
       setView('<button class="back-link" data-action="types">← Back to activities</button><p class="eyebrow">' + escapeHtml(exercise.question_type || exercise.section) + '</p><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2>' + (!isWriting ? '<p class="view-description">' + escapeHtml(exercise.instructions || "Choose the correct answer.") + '</p>' : '') + '<form id="studentExerciseForm">' +
-        (isWriting ? '<section class="question-card writing-instructions-box"><h3>Instructions</h3><p>' + escapeHtml(exercise.instructions || "Read the information and complete the writing task.") + '</p></section>' +
+        audioMarkup + (isWriting ? '<section class="question-card writing-instructions-box"><h3>Instructions</h3><p>' + escapeHtml(exercise.instructions || "Read the information and complete the writing task.") + '</p></section>' +
         (task.chart ? '<section class="question-card writing-chart-box"><h3>Chart / Information</h3><pre class="writing-chart-content">' + escapeHtml(task.chart) + '</pre></section>' : '') +
         '<section class="question-card writing-task-box"><h3>Writing task</h3><p>' + escapeHtml(task.prompt || task.text || "") + '</p>' + (guides.length ? '<ul>' + guides.map(x => '<li>' + escapeHtml(x) + '</li>').join("") + '</ul>' : '') + '<p>Minimum words: <strong>' + Number(task.min_words || 100) + '</strong></p><textarea name="writingResponse" rows="12" required placeholder="Write your answer here"></textarea><p id="writingWordCount">0 words</p></section>' :
         '<div class="listening-questions" dir="ltr">' + questions.map((q,i) => ([11, 12].includes(Number(exercise.grade)) && exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type) && !(Number(exercise.grade) === 12 && exercise.question_type === "Listening 1") && i === 4 ? '<div class="listening-part-two-title">' + (Number(exercise.grade) === 12 && exercise.question_type === "Listening 2" ? "Listen to Part 2 and choose the correct answer." : "Now listen to Part Two and for each item, choose the correct option.") + '</div>' : '') + '<section class="question-card"><h3>' + ([11, 12].includes(Number(exercise.grade)) && exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type) && !(Number(exercise.grade) === 12 && exercise.question_type === "Listening 1") ? '' : (i+1) + '. ') + escapeHtml(normalizeGrade12QuestionText(q.text, exercise.grade, exercise.section, exercise.question_type)) + '</h3>' +
@@ -2012,6 +2063,33 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           '<div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") + '</div>') +
         '<button class="teacher-submit" type="submit">Submit answers</button><div id="studentExerciseResult" role="status"></div></form>');
       const studentForm = document.getElementById("studentExerciseForm");
+      if (isGrade12ListeningAudio) {
+        const audio = document.getElementById("studentListeningAudio");
+        const counter = document.getElementById("studentListeningCount");
+        let sessionStarted = false;
+        let playbackBusy = false;
+        let used = 0;
+        const max = Math.max(1, Math.min(10, Number(exercise.max_listens || 2)));
+        audio?.addEventListener("play", async () => {
+          if (sessionStarted || playbackBusy) return;
+          playbackBusy = true; audio.pause();
+          try {
+            const { data: listenResult, error: listenError } = await supabaseClient.rpc("record_listening_audio_play", { p_exercise_id: exerciseId });
+            if (listenError) throw listenError;
+            used = Number(listenResult?.listens_used || used);
+            if (!listenResult?.allowed) { audio.pause(); audio.currentTime = 0; audio.controls = false; if (counter) counter.textContent = "You have used all " + max + " listening attempts."; return; }
+            sessionStarted = true;
+            if (counter) counter.textContent = "Listening " + used + " of " + max + ". Remaining: " + Number(listenResult.remaining || 0) + ".";
+            await audio.play();
+          } catch (error) { audio.pause(); if (counter) counter.textContent = error.message || "Audio playback is unavailable. Please try again."; }
+          finally { playbackBusy = false; }
+        });
+        audio?.addEventListener("ended", () => {
+          sessionStarted = false;
+          if (used >= max) { audio.controls = false; if (counter) counter.textContent = "You have used all " + max + " listening attempts."; }
+          else if (counter) counter.textContent = "Listening completed. " + (max - used) + " attempt(s) remaining.";
+        });
+      }
       if (isWriting) {
         const writingInput = studentForm?.querySelector('[name="writingResponse"]');
         writingInput?.addEventListener("input", () => {
