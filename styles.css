@@ -654,3 +654,13 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 
 /* Grade 12 Listening 2 fixed part instructions */
 .grade12-listening2-part-instruction { margin: 18px 0 10px; padding: 12px 14px; border: 1px solid #d7e2f2; border-radius: 10px; background: linear-gradient(145deg,#fbfdff,#f4f7ff); color: #202545; font-size: 15px; line-height: 1.5; font-weight: 800; }
+
+
+/* Grade 12 Listening audio upload and student player */
+.grade12-audio-upload { display:grid; gap:10px; margin:16px 0; padding:16px; border:1px solid #d7e2f2; border-radius:14px; background:#fbfdff; }
+.grade12-audio-upload[hidden] { display:none; }
+.grade12-audio-upload label { display:grid; gap:8px; color:#39415e; font-size:12px; font-weight:900; }
+.grade12-audio-upload input[type="file"] { width:100%; padding:10px; border:1px solid #dce2ee; border-radius:9px; background:#fff; }
+.grade12-audio-upload audio,.student-audio-player audio { display:block; width:100%; max-width:100%; margin-top:8px; }
+.student-audio-player h3 { margin:0 0 8px; }
+.student-audio-player p { margin:10px 0 0; color:#596780; font-size:12px; line-height:1.5; }
