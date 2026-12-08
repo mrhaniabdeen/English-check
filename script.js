@@ -645,7 +645,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           if (uploadResult.error) throw uploadResult.error;
           const audioUpdate = await supabaseClient.from("exercises").update({ audio_file_path: audioPath }).eq("id", savedExercise.id);
           if (audioUpdate.error) throw audioUpdate.error;
-          exercise.audio_file_path = audioPath;
+          if (exercise) exercise.audio_file_path = audioPath;
           selectedAudioFile = null;
         }
         if (!writing) {
