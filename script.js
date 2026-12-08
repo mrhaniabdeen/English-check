@@ -899,16 +899,16 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       status.textContent = submissions.length + " submission(s), grouped by grade.";
 
       const commentOptions = [
-        "Develop your ideas more fully.",
-        "Add relevant details and examples to support your points.",
-        "Answer the task more clearly and stay on topic.",
-        "Use a wider range of vocabulary.",
-        "Choose words and expressions more accurately.",
-        "Check your spelling carefully.",
-        "Pay attention to grammar and verb tenses.",
-        "Write complete and well-structured sentences.",
-        "Organise your ideas in a clear and logical order.",
-        "Use linking words and punctuation appropriately."
+        { en: "Develop your ideas more fully.", ar: "طوّر أفكارك بشكل أكثر تفصيلًا." },
+        { en: "Add relevant details and examples to support your points.", ar: "أضف تفاصيل وأمثلة مناسبة لدعم أفكارك." },
+        { en: "Answer the task more clearly and stay on topic.", ar: "أجب عن المطلوب بوضوح أكبر والتزم بالموضوع." },
+        { en: "Use a wider range of vocabulary.", ar: "استخدم مجموعة أوسع من المفردات." },
+        { en: "Choose words and expressions more accurately.", ar: "اختر الكلمات والتعبيرات بدقة أكبر." },
+        { en: "Check your spelling carefully.", ar: "راجع تهجئة الكلمات بعناية." },
+        { en: "Pay attention to grammar and verb tenses.", ar: "انتبه إلى القواعد وأزمنة الأفعال." },
+        { en: "Write complete and well-structured sentences.", ar: "اكتب جملًا مكتملة ومنظمة بشكل جيد." },
+        { en: "Organise your ideas in a clear and logical order.", ar: "رتّب أفكارك ترتيبًا واضحًا ومنطقيًا." },
+        { en: "Use linking words and punctuation appropriately.", ar: "استخدم أدوات الربط وعلامات الترقيم بشكل مناسب." }
       ];
       const motivationOptions = [
         "Excellent effort! Keep it up. — مجهود ممتاز، استمر.",
@@ -946,7 +946,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
             </label>
             <fieldset class="grading-checklist">
               <legend>Teacher comments / تعليقات المعلم (choose one or more)</legend>
-              ${commentOptions.map(phrase => '<label><input type="checkbox" data-grade-comment value="' + escapeHtml(phrase) + '" ' + (selectedItems.includes(phrase) ? "checked" : "") + '><span>' + escapeHtml(phrase) + '</span></label>').join("")}
+              ${commentOptions.map(phrase => '<label><input type="checkbox" data-grade-comment value="' + escapeHtml(phrase.en) + '" ' + (selectedItems.includes(phrase.en) ? "checked" : "") + '><span>' + escapeHtml(phrase.en) + '<br><span lang="ar" dir="rtl">' + escapeHtml(phrase.ar) + '</span></span></label>').join("")}
             </fieldset>
             <label class="grading-field-label">Additional comment (optional) / تعليق إضافي
               <textarea data-grade-feedback rows="2" placeholder="Add a personal comment if needed">${escapeHtml(submission.teacher_feedback || "")}</textarea>
