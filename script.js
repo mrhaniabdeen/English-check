@@ -1119,7 +1119,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         previewAudioMarkup='<section class="question-card student-audio-player"><h3>Listening audio</h3><p class="editor-error">No audio file is attached to this activity.</p></section>';
       }
     }
-    const isGrammarDialogue = isGrade12GrammarDialogue(ex.grade, ex.section, ex.question_type);
+    const isGrammarDialogue = Number(ex.grade) === 12 && String(ex.section || "").trim().toLowerCase() === "grammar and vocabulary" && String(ex.question_type || "").trim().toLowerCase() === "grammar" && Array.isArray(questions[0]?.dialogue_turns) && questions[0].dialogue_turns.length === 7;
     const grammarDialogueMarkup = isGrammarDialogue
       ? '<div class="listening-questions grammar-dialogue-student" dir="ltr"><section class="question-card"><h3>Complete the dialogue</h3>' +
         (Array.isArray(questions[0]?.dialogue_turns) ? questions[0].dialogue_turns : []).map((turn, turnIndex) => {
