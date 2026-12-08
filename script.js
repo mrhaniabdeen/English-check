@@ -149,7 +149,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const normalizeGrade12QuestionText = (value, grade, section, questionType) => {
     let text = String(value ?? "");
     if (Number(grade) === 12 && section === "Listening" && questionType === "Listening 2") {
-      text = text.replace(/^\\s*\\d+\\s*[.)]\\s*/, "").replace(/\\[blank\\]/gi, "________________");
+      text = text.replace(/^\s*\d+\s*[.)]\s*/, "").replace(/\[blank\]/gi, "________________");
     }
     return text;
   };
