@@ -634,3 +634,17 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
   line-height:1.6;
   resize:vertical;
 }
+
+ 
+/* Dedicated Grade 12 Listening 1 editor */
+.grade12-listening1-settings { display:grid; gap:14px; padding:17px; border:1px solid #d7e2f2; border-radius:14px; background:linear-gradient(145deg,#fbfdff,#f4f7ff); }
+.grade12-listening1-settings[hidden] { display:none; }
+.grade12-listening1-settings > label { display:grid; gap:7px; color:#39415e; font-size:12px; font-weight:900; }
+.grade12-listening1-settings input,.grade12-listening1-settings select { width:100%; min-height:43px; padding:10px 12px; border:1px solid #dce2ee; border-radius:9px; background:#fff; color:var(--ink); font:600 13px "Nunito",sans-serif; }
+.retry-delay-custom { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.grade12-save-draft-button,.grade12-publish-now-button { min-width:160px; min-height:46px; padding:0 20px; border:0; border-radius:11px; color:#fff; font:900 14px "Nunito",sans-serif; cursor:pointer; box-shadow:0 5px 13px #26344f18; transition:transform .18s ease,box-shadow .18s ease,filter .18s ease; }
+.grade12-save-draft-button { background:linear-gradient(135deg,#4388d8,#2866b4); }
+.grade12-publish-now-button { background:linear-gradient(135deg,#27a875,#16865e); }
+.grade12-save-draft-button:hover,.grade12-publish-now-button:hover { transform:translateY(-1px); filter:brightness(1.04); box-shadow:0 8px 17px #26344f24; }
+.grade12-save-draft-button:disabled,.grade12-publish-now-button:disabled { opacity:.65; cursor:wait; transform:none; }
+@media (max-width:650px) { .grade12-listening1-settings { padding:14px; } .grade12-save-draft-button,.grade12-publish-now-button { width:100%; } }
