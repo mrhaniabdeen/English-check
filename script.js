@@ -988,7 +988,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     previewSection=section; previewType=null;
     setView('<div class="preview-notice"><strong>Teacher preview</strong> · Grade '+previewGrade+'</div><nav id="previewBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><h2 class="view-title">'+escapeHtml(section)+' · Choose a type</h2><div id="previewExerciseList">Loading types...</div>');
     const list=document.getElementById("previewExerciseList");
-    const {data,error}=await supabaseClient.from("exercises").select("question_type").eq("grade",previewGrade).eq("section",section);
+    const {data,error}=await supabaseClient.from("exercises").select("question_type").eq("grade",previewGrade).eq("section",section).eq("is_deleted",false);
     if(!list)return;
     renderTeacherBreadcrumb("previewBreadcrumb",[{label:"Preview as a Student",action:showTeacherPreviewGrades},{label:"Grade "+previewGrade,action:()=>showTeacherPreviewHome(previewGrade)},{label:section}]);
     if(error){list.textContent="Unable to load activity types.";return;}
