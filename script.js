@@ -1408,6 +1408,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
   };
 
   const showTeacherPanel = (email) => {
+    allExercisesReturnToList = false; deletedItemsReturnToList = false;
     teacherSessionActive = true; currentStudentProfile = null; setStudentHeader();
     setView(`
       <button class="back-link" data-action="home">← Back to home</button>
