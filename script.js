@@ -266,9 +266,10 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           <label>Exercise title
             <input name="title" type="text" value="Exercise ${Number(exercise?.exercise_number || 1)}" readonly required>
           </label>
-          <label>Instructions
+          <label id="standardInstructionsLabel">Instructions
             <textarea name="instructions" rows="2" placeholder="Write the instructions shown to students">${escapeHtml(exercise?.instructions || "")}</textarea>
           </label>
+          <div id="grade12Listening2PartOneInstruction" class="grade12-listening2-part-instruction" hidden>Listen to Part 1 and write a short answer.</div>
           <div class="editor-meta-grid">
             <label>Time limit (minutes) · Leave blank for no limit
               <input name="time_limit_minutes" type="number" min="1" step="1" placeholder="No time limit" value="${exercise?.time_limit_minutes ?? ""}">
@@ -300,7 +301,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           <label class="publish-toggle" id="standardPublishToggle"><input name="is_published" type="checkbox" ${exercise?.is_published ? "checked" : ""}> Publish this exercise for students</label>
           <div class="editor-actions">
             <button class="teacher-submit" id="standardSaveExerciseButton" type="submit">Save exercise</button>
-            <button class="grade12-save-draft-button" id="grade12SaveDraftButton" type="submit" data-publish-now="false" hidden>Save Activity</button>
+            <button class="grade12-save-draft-button" id="grade12SaveDraftButton" type="submit" data-publish-now="false" hidden>Save the Activity</button>
             <button class="grade12-publish-now-button" id="grade12PublishNowButton" type="submit" data-publish-now="true" hidden>Publish Now</button>
             <p id="exerciseSaveMessage" role="status"></p>
           </div>
@@ -327,9 +328,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const specialRetryUnit = document.getElementById("grade12RetryDelayUnit");
     const standardRetryLabel = document.getElementById("standardRetryDelayLabel");
     const standardRetrySelect = standardRetryLabel?.querySelector('[name="retry_delay_minutes"]');
+    const standardInstructionsLabel = document.getElementById("standardInstructionsLabel");
+    const listening2PartOneInstruction = document.getElementById("grade12Listening2PartOneInstruction");
     let specialExerciseNumberInput = null;
     let specialNumberRequest = 0;
     const isGrade12Listening1 = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 1";
+    const isGrade12Listening2 = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 2";
+    const isGrade12ListeningSpecial = () => isGrade12Listening1() || isGrade12Listening2();
     const retryUnits = { minutes: 1, hours: 60, days: 1440, months: 43200 };
     const setSpecialRetryInitialValue = () => {
       const minutes = Number(exercise?.retry_delay_minutes || 0);
@@ -341,8 +346,15 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if (specialRetryUnit) specialRetryUnit.value = unit;
     };
     const configureGrade12Listening1 = async () => {
-      const active = isGrade12Listening1();
+      const active = isGrade12ListeningSpecial();
+      const listening2 = isGrade12Listening2();
       if (specialSettings) specialSettings.hidden = !active;
+      if (standardInstructionsLabel) standardInstructionsLabel.hidden = listening2;
+      if (listening2PartOneInstruction) listening2PartOneInstruction.hidden = !listening2;
+      if (specialRetryUnit) {
+        const unitLabels = listening2 ? ["Minute", "Hours", "Days", "Month"] : ["Minute", "Hour", "Day", "Month"];
+        Array.from(specialRetryUnit.options).forEach((option, index) => { option.textContent = unitLabels[index] || option.textContent; });
+      }
       if (exerciseNumberLabel) exerciseNumberLabel.hidden = active;
       if (exerciseNumberSelect) exerciseNumberSelect.disabled = active;
       if (standardRetryLabel) standardRetryLabel.hidden = active;
@@ -377,14 +389,14 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         editorForm.appendChild(specialExerciseNumberInput);
       }
       const requestId = ++specialNumberRequest;
-      const editingThisExercise = exercise && Number(exercise.grade) === 12 && exercise.section === "Listening" && exercise.question_type === "Listening 1";
+      const editingThisExercise = exercise && Number(exercise.grade) === 12 && exercise.section === "Listening" && exercise.question_type === typeSelect?.value;
       if (editingThisExercise) {
         specialExerciseNumberInput.value = String(exercise.exercise_number);
       } else {
         const semester = Number(editorForm.querySelector('[name="semester"]')?.value || 1);
         const { data: usedRows, error: usedError } = await supabaseClient.from("exercises")
           .select("exercise_number")
-          .eq("grade", 12).eq("semester", semester).eq("section", "Listening").eq("question_type", "Listening 1").eq("is_deleted", false);
+          .eq("grade", 12).eq("semester", semester).eq("section", "Listening").eq("question_type", typeSelect.value).eq("is_deleted", false);
         if (requestId !== specialNumberRequest || !isGrade12Listening1()) return;
         if (usedError) {
           if (questionLoadStatus) questionLoadStatus.textContent = "Could not determine the next available activity number. Please try again.";
@@ -418,7 +430,8 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         const sameKind = draft.type === config.type;
         const question = { text: draft.text || "", options: config.fixedOptions || (sameKind && Array.isArray(draft.options) ? draft.options : Array(config.optionCount || 3).fill("")) };
         const answer = config.type === "short_answer" && sameKind ? draft.answer : "";
-        return renderQuestionEditor(question, index, sameKind ? draft.correct : 0, fixedLayout ? { ...config, fixed: true, normalizePrompt: sectionSelect.value === "Listening", questionType: typeSelect.value, grade: Number(gradeSelect.value) } : config, answer);
+        const partTwoHeading = isGrade12Listening2() && index === 4 ? '<div class="grade12-listening2-part-instruction">Listen to Part 2 and choose the correct answer.</div>' : "";
+        return partTwoHeading + renderQuestionEditor(question, index, sameKind ? draft.correct : 0, fixedLayout ? { ...config, fixed: true, normalizePrompt: sectionSelect.value === "Listening", questionType: typeSelect.value, grade: Number(gradeSelect.value) } : config, answer);
       }).join("");
       const addButton = document.getElementById("addQuestionButton");
       if (addButton) addButton.hidden = Boolean(fixedLayout);
@@ -469,8 +482,12 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       const customListening1 = Number(form.querySelector('[name="grade"]')?.value) === 12
         && form.querySelector('[name="section"]')?.value === "Listening"
         && form.querySelector('[name="question_type"]')?.value === "Listening 1";
+      const customListening2 = Number(form.querySelector('[name="grade"]')?.value) === 12
+        && form.querySelector('[name="section"]')?.value === "Listening"
+        && form.querySelector('[name="question_type"]')?.value === "Listening 2";
+      const customListening = customListening1 || customListening2;
       const saveButton = event.submitter || form.querySelector('button[type="submit"]');
-      const publishNow = customListening1 && saveButton?.dataset.publishNow === "true";
+      const publishNow = customListening && saveButton?.dataset.publishNow === "true";
       const message = document.getElementById("exerciseSaveMessage");
       const writing = form.querySelector('[name="section"]')?.value === "Writing";
       const selectedGrade = Number(form.querySelector('[name="grade"]')?.value);
@@ -520,16 +537,16 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         }
       }
       const data = new FormData(form);
-      const retryAmount = customListening1 ? Number(document.getElementById("grade12RetryDelayValue")?.value || 0) : 0;
-      const retryUnit = customListening1 ? (document.getElementById("grade12RetryDelayUnit")?.value || "minutes") : "minutes";
-      if (customListening1 && (!Number.isInteger(retryAmount) || retryAmount < 0)) {
+      const retryAmount = customListening ? Number(document.getElementById("grade12RetryDelayValue")?.value || 0) : 0;
+      const retryUnit = customListening ? (document.getElementById("grade12RetryDelayUnit")?.value || "minutes") : "minutes";
+      if (customListening && (!Number.isInteger(retryAmount) || retryAmount < 0)) {
         message.textContent = "Enter a valid retry duration.";
         return;
       }
-      const selectedExerciseNumber = customListening1
+      const selectedExerciseNumber = customListening
         ? Number(form.querySelector("#grade12Listening1ExerciseNumber")?.value)
         : Number(data.get("exercise_number"));
-      if (customListening1 && (!Number.isInteger(selectedExerciseNumber) || selectedExerciseNumber < 1)) {
+      if (customListening && (!Number.isInteger(selectedExerciseNumber) || selectedExerciseNumber < 1)) {
         message.textContent = "The next available activity number could not be determined. Please try again.";
         return;
       }
@@ -540,13 +557,15 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         question_type: data.get("question_type")?.trim() || null,
         exercise_number: selectedExerciseNumber,
         title: data.get("title").trim(),
-        instructions: data.get("instructions").trim() || null,
-        retry_delay_minutes: customListening1 ? retryAmount * retryFactors[retryUnit] : Number(data.get("retry_delay_minutes") || 0),
+        instructions: customListening2
+          ? "Listen to Part 1 and write a short answer."
+          : (data.get("instructions").trim() || null),
+        retry_delay_minutes: customListening ? retryAmount * retryFactors[retryUnit] : Number(data.get("retry_delay_minutes") || 0),
         time_limit_minutes: data.get("time_limit_minutes") ? Number(data.get("time_limit_minutes")) : null,
         available_at: data.get("available_at") ? new Date(data.get("available_at")).toISOString() : null,
         semester: Number(data.get("semester")),
         content: contentData,
-        is_published: customListening1 ? publishNow : data.get("is_published") === "on",
+        is_published: customListening ? publishNow : data.get("is_published") === "on",
         updated_at: new Date().toISOString(),
         ...(form.dataset.restoreAfterSave === "true" ? { is_deleted: false } : {})
       };
@@ -575,7 +594,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           if (keyResult.error) throw keyResult.error;
         }
         message.textContent = writing ? "Writing exercise saved successfully." : "Exercise and answer key saved successfully.";
-        saveButton.textContent = customListening1 ? (publishNow ? "تم النشر" : "تم الحفظ") : "Saved";
+        saveButton.textContent = customListening ? (publishNow ? "Published" : "Saved") : "Saved";
         if (form.dataset.restoreAfterSave === "true") {
           deletedItemsReturnToList = false; allExercisesReturnToList = false;
           window.alert("The exercise was updated and restored. All previous submissions and results remain saved.");
@@ -592,7 +611,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         console.error("Exercise save failed:", error);
         message.textContent = "Could not save. Please check your connection and database permissions, then try again.";
         saveButton.disabled = false;
-        saveButton.textContent = customListening1 ? (publishNow ? "Publish Now" : "Save Activity") : "Save exercise";
+        saveButton.textContent = customListening ? (publishNow ? "Publish Now" : "Save the Activity") : "Save exercise";
       }
     });
   };
@@ -846,7 +865,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     if (keyError) { window.alert("Could not load the answer key."); return; }
     const key = keyRow?.answer_key || {};
     setView('<div class="preview-notice"><strong>Teacher preview</strong> · Answers are checked here only; nothing is saved.</div><button class="back-link" data-action="' + (allExercisesReturnToList ? "all-exercises-current" : "preview-section") + '" data-preview-section="' + escapeHtml(ex.section) + '">← Back to exercises</button><h2 class="view-title">' + escapeHtml(ex.title || "Exercise") + '</h2><p class="view-description">' + escapeHtml(ex.instructions || "Choose the correct answer.") + '</p><form id="teacherPreviewForm"><div class="listening-questions">' +
-      questions.map((q,i) => ([11, 12].includes(Number(ex.grade)) && ex.section === "Listening" && ["Listening 1", "Listening 2"].includes(ex.question_type) && !(Number(ex.grade) === 12 && ex.question_type === "Listening 1") && i === 4 ? '<div class="listening-part-two-title">Now listen to Part Two and for each item, choose the correct option.</div>' : '') + '<section class="question-card"><h3>' + ([11, 12].includes(Number(ex.grade)) && ex.section === "Listening" && ["Listening 1", "Listening 2"].includes(ex.question_type) && !(Number(ex.grade) === 12 && ex.question_type === "Listening 1") ? '' : (i+1) + '. ') + escapeHtml(normalizeGrade12QuestionText(q.text, ex.grade, ex.section, ex.question_type)) + '</h3>' + (q.type === "short_answer" ? '<label class="short-answer-response">Your answer<textarea required rows="3" name="q' + i + '" autocomplete="off" placeholder="Write your answer here"></textarea></label>' : '<div class="answer-options">' + (q.options || []).map((opt,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(opt) + '</span></label>').join("") + '</div>') + '<div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") +
+      questions.map((q,i) => ([11, 12].includes(Number(ex.grade)) && ex.section === "Listening" && ["Listening 1", "Listening 2"].includes(ex.question_type) && !(Number(ex.grade) === 12 && ex.question_type === "Listening 1") && i === 4 ? '<div class="listening-part-two-title">Listen to Part 2 and choose the correct answer.</div>' : '') + '<section class="question-card"><h3>' + ([11, 12].includes(Number(ex.grade)) && ex.section === "Listening" && ["Listening 1", "Listening 2"].includes(ex.question_type) && !(Number(ex.grade) === 12 && ex.question_type === "Listening 1") ? '' : (i+1) + '. ') + escapeHtml(normalizeGrade12QuestionText(q.text, ex.grade, ex.section, ex.question_type)) + '</h3>' + (q.type === "short_answer" ? '<label class="short-answer-response">Your answer<textarea required rows="3" name="q' + i + '" autocomplete="off" placeholder="Write your answer here"></textarea></label>' : '<div class="answer-options">' + (q.options || []).map((opt,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(opt) + '</span></label>').join("") + '</div>') + '<div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") +
       '</div><button class="teacher-submit" type="submit">Check my answers</button><div id="previewResult"></div></form>');
     document.getElementById("teacherPreviewForm")?.addEventListener("submit", (event) => {
       event.preventDefault(); const form = event.currentTarget; let score = 0;
