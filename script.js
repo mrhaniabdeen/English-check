@@ -1503,8 +1503,8 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       };
       const showResultActivity=id=>{
         resultsNav.innerHTML="";resultsData.hidden=false;
-        resultsData.querySelectorAll("[data-results-exercise]").forEach(node=>{node.hidden=node.dataset.resultsExercise!==id;});
-        resultsData.querySelectorAll(".teacher-activity-group:not([data-results-exercise])").forEach(node=>{node.hidden=!node.querySelector('[data-results-exercise="'+id+'"]');});
+        resultsData.querySelectorAll("[data-results-exercise]").forEach(node=>{node.hidden=node.dataset.resultsExercise!==id;if(!node.hidden)node.open=true;});
+        resultsData.querySelectorAll(".teacher-activity-group:not([data-results-exercise])").forEach(node=>{node.hidden=!node.querySelector('[data-results-exercise="'+id+'"]');if(!node.hidden)node.open=true;});
         resultsData.querySelectorAll(".teacher-grade-group").forEach(node=>{node.hidden=node.querySelector('[data-results-exercise="'+id+'"]')===null;});
         const ex=exerciseMap.get(id)||{};
         renderTeacherBreadcrumb("teacherResultsBreadcrumb",[{label:"Students Results",action:renderResultGrades},{label:"Grade "+resultNavGrade,action:()=>renderResultSections(resultNavGrade)},{label:resultNavSection,action:()=>renderResultTypes(resultNavSection)},{label:resultNavType,action:()=>renderResultActivities(resultNavType)},{label:ex.title||"Activity"}]);
