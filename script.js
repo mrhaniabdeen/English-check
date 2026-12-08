@@ -133,31 +133,45 @@ document.addEventListener("DOMContentLoaded", () => {
     if (section === "Exams Models" && g === 10) return ["Listening 1", "Listening 2", "Grammar", "Vocabulary", "Reading 1", "Reading 2", "Writing 1", "Writing 2"];
     return ["Grammar", "Vocabulary"];
   };
-  const renderQuestionEditor = (question = {}, index = 0, correctIndex = 0, enableMixed = false, answerValue = "") => {
-    const options = Array.isArray(question.options) ? question.options : ["", "", ""];
-    const kind = question.type === "short_answer" ? "short_answer" : "multiple_choice";
+  const getGrade12QuestionLayout = (grade, section, questionType) => {
+    if (Number(grade) !== 12) return null;
+    const mcq = (count, optionCount = 3) => Array.from({ length: count }, () => ({ type: "multiple_choice", optionCount }));
+    const shortAnswers = (count) => Array.from({ length: count }, () => ({ type: "short_answer" }));
+    if (section === "Listening" && questionType === "Listening 1") return mcq(7);
+    if (section === "Listening" && questionType === "Listening 2") return [...shortAnswers(4), ...mcq(4)];
+    if (section === "Grammar and Vocabulary" && questionType === "Grammar") return mcq(5, 2);
+    if (section === "Grammar and Vocabulary" && questionType === "Vocabulary") return mcq(5, 3);
+    if (section === "Reading" && questionType === "Reading 1") return Array.from({ length: 7 }, () => ({ type: "multiple_choice", optionCount: 2, fixedOptions: ["True", "False"] }));
+    if (section === "Reading" && questionType === "Reading 2") return mcq(8);
+    if (section === "Reading" && questionType === "Reading 3") return [...shortAnswers(6), ...mcq(4)];
+    return null;
+  };
+  const normalizeGrade12QuestionText = (value, grade, section, questionType) => {
+    let text = String(value ?? "");
+    if (Number(grade) === 12 && section === "Listening" && questionType === "Listening 2") {
+      text = text.replace(/^\\s*\\d+\\s*[.)]\\s*/, "").replace(/\\[blank\\]/gi, "________________");
+    }
+    return text;
+  };
+  const renderQuestionEditor = (question = {}, index = 0, correctIndex = 0, questionConfig = null, answerValue = "") => {
+    const kind = questionConfig?.type || (question.type === "short_answer" ? "short_answer" : "multiple_choice");
+    const optionCount = questionConfig?.optionCount || 3;
+    const options = questionConfig?.fixedOptions || (Array.isArray(question.options) ? question.options : Array(optionCount).fill(""));
     const shortAnswer = Array.isArray(answerValue) ? answerValue.join(" / ") : (typeof answerValue === "string" ? answerValue : (question.answer || ""));
+    const prompt = questionConfig?.normalizePrompt ? normalizeGrade12QuestionText(question.prompt || question.text || "", 12, "Listening", "Listening 2") : (question.prompt || question.text || "");
     return `
-      <section class="editor-question" data-question-card>
-        <div class="editor-question-heading"><strong>Question <span data-question-number>${index + 1}</span></strong><button type="button" class="remove-question" data-remove-question>Remove</button></div>
-        <div data-question-mode-wrap ${enableMixed ? "" : "hidden"}>
-          <label>Answer type
-            <select data-question-kind>
-              <option value="multiple_choice" ${kind === "multiple_choice" ? "selected" : ""}>Multiple Choice</option>
-              <option value="short_answer" ${kind === "short_answer" ? "selected" : ""}>Short Answer</option>
-            </select>
-          </label>
-        </div>
+      <section class="editor-question" data-question-card data-fixed-kind="${kind}" data-option-count="${optionCount}">
+        <div class="editor-question-heading"><strong>Question <span data-question-number>${index + 1}</span></strong><button type="button" class="remove-question" data-remove-question ${questionConfig?.fixed ? "hidden" : ""}>Remove</button></div>
         <label>Question text</label>
-        <textarea data-question-text rows="2" placeholder="Type the question here" required>${escapeHtml(question.prompt || question.text || "")}</textarea>
+        <textarea data-question-text rows="2" placeholder="Type the question here" required>${escapeHtml(prompt)}</textarea>
         <div class="editor-options" data-mcq-fields ${kind === "short_answer" ? "hidden" : ""}>
-          ${[0, 1, 2].map((optionIndex) => `
+          ${Array.from({ length: optionCount }, (_, optionIndex) => `
             <label>Option ${optionIndex + 1}
-              <input data-option-index="${optionIndex}" type="text" value="${escapeHtml(options[optionIndex] || "")}" placeholder="Enter option ${optionIndex + 1}" ${kind === "multiple_choice" && optionIndex < 2 ? "required" : ""}>
+              <input data-option-index="${optionIndex}" type="text" value="${escapeHtml(options[optionIndex] || "")}" placeholder="Enter option ${optionIndex + 1}" ${questionConfig?.fixedOptions ? "readonly" : ""} ${kind === "multiple_choice" ? "required" : ""}>
             </label>`).join("")}
           <label>Correct answer</label>
           <select data-correct-answer>
-            ${[0, 1, 2].map((optionIndex) => `<option value="${optionIndex}" ${Number(correctIndex) === optionIndex ? "selected" : ""}>Option ${optionIndex + 1}</option>`).join("")}
+            ${Array.from({ length: optionCount }, (_, optionIndex) => `<option value="${optionIndex}" ${Number(correctIndex) === optionIndex ? "selected" : ""}>Option ${optionIndex + 1}</option>`).join("")}
           </select>
         </div>
         <div data-short-answer-fields ${kind === "short_answer" ? "" : "hidden"}>
@@ -183,10 +197,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }[Number(grade)] || ["Informative Essay"]);
     const allowedWritingTypes = writingTypesForGrade(initialGrade);
     const initialWritingType = allowedWritingTypes.includes(exercise?.question_type) ? exercise.question_type : allowedWritingTypes[0];
-    const content = Array.isArray(savedContent) && savedContent.length
+    const rawContent = Array.isArray(savedContent) && savedContent.length
       ? savedContent
       : (isWriting ? [{ type: "writing", prompt: "", min_words: 100, max_score: 10, guiding_questions: [] }] : [{ text: "", options: ["", "", ""] }]);
-    const supportsShortAnswer = Number(exercise?.grade || 11) === 12 && (((exercise?.section || "") === "Reading" && exercise?.question_type === "Reading 3") || ((exercise?.section || "") === "Listening" && exercise?.question_type === "Listening 2"));
+    const initialSection = exercise?.section || "Listening";
+    const initialQuestionType = exercise?.question_type || (initialSection === "Reading" ? "Reading 1" : initialSection === "Grammar and Vocabulary" ? "Grammar" : "Listening 1");
+    const initialFixedLayout = getGrade12QuestionLayout(initialGrade, initialSection, initialQuestionType);
+    const content = initialFixedLayout ? initialFixedLayout.map((config, index) => {
+      const existing = rawContent[index] || {};
+      return config.type === "short_answer"
+        ? { ...existing, type: "short_answer" }
+        : { ...existing, type: "multiple_choice", options: config.fixedOptions || (Array.isArray(existing.options) ? existing.options.slice(0, config.optionCount) : Array(config.optionCount).fill("")) };
+    }) : rawContent;
     const writingTask = content[0] || {};
     setView(`
       <button class="back-link" data-action="${deletedItemsReturnToList && exercise?.id ? "deleted-items-current" : allExercisesReturnToList && exercise?.id ? "all-exercises-current" : "teacher-panel"}">← ${deletedItemsReturnToList && exercise?.id ? "Back to Deleted Items" : allExercisesReturnToList && exercise?.id ? "Back to exercises" : "Back to Teacher Panel"}</button>
@@ -248,7 +270,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           <div id="mcqSetup" ${isWriting ? "hidden" : ""}>
             <div class="editor-questions-heading"><h3>Questions</h3><button type="button" class="add-question-button" id="addQuestionButton">+ Add question</button></div>
             <p id="questionLoadStatus" class="editor-load-status" role="status">Loaded ${content.length} question(s) from the saved exercise.</p>
-            <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, answerKey[String(index)] ?? 0, supportsShortAnswer, answerKey[String(index)] ?? "")).join("")}</div>
+            <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, answerKey[String(index)] ?? 0, initialFixedLayout ? { ...initialFixedLayout[index], fixed: true, normalizePrompt: initialSection === "Listening" && initialQuestionType === "Listening 2" } : null, answerKey[String(index)] ?? "")).join("")}</div>
           </div>
           <label class="publish-toggle"><input name="is_published" type="checkbox" ${exercise?.is_published ? "checked" : ""}> Publish this exercise for students</label>
           <div class="editor-actions"><button class="teacher-submit" type="submit">Save exercise</button><p id="exerciseSaveMessage" role="status"></p></div>
@@ -265,14 +287,41 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const sectionSelect = document.querySelector('#exerciseEditorForm [name="section"]');
     const gradeSelect = document.querySelector('#exerciseEditorForm [name="grade"]');
     const typeSelect = document.querySelector('#exerciseEditorForm [name="question_type"]');
+    const questionLoadStatus = document.getElementById("questionLoadStatus");
+    const collectQuestionDrafts = () => Array.from(questionContainer?.querySelectorAll("[data-question-card]") || []).map(card => ({
+      text: card.querySelector("[data-question-text]")?.value || "",
+      type: card.dataset.fixedKind || "multiple_choice",
+      options: Array.from(card.querySelectorAll("[data-option-index]")).map(input => input.value),
+      answer: card.querySelector("[data-short-answer]")?.value || "",
+      correct: Number(card.querySelector("[data-correct-answer]")?.value || 0)
+    }));
+    const renderQuestionCardsForSelection = () => {
+      if (!questionContainer) return;
+      const fixedLayout = getGrade12QuestionLayout(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
+      const drafts = collectQuestionDrafts();
+      const layout = fixedLayout || Array.from({ length: Math.max(drafts.length, 1) }, () => ({ type: "multiple_choice", optionCount: 3 }));
+      questionContainer.innerHTML = layout.map((config, index) => {
+        const draft = drafts[index] || {};
+        const sameKind = draft.type === config.type;
+        const question = { text: draft.text || "", options: config.fixedOptions || (sameKind && Array.isArray(draft.options) ? draft.options : Array(config.optionCount || 3).fill("")) };
+        const answer = config.type === "short_answer" && sameKind ? draft.answer : "";
+        return renderQuestionEditor(question, index, sameKind ? draft.correct : 0, fixedLayout ? { ...config, fixed: true, normalizePrompt: sectionSelect.value === "Listening" && typeSelect.value === "Listening 2" } : config, answer);
+      }).join("");
+      const addButton = document.getElementById("addQuestionButton");
+      if (addButton) addButton.hidden = Boolean(fixedLayout);
+      if (questionLoadStatus) questionLoadStatus.textContent = fixedLayout
+        ? "Fixed Grade 12 structure: " + layout.length + " questions. Question types and option counts are set automatically."
+        : "Add or remove questions as needed.";
+    };
     const refreshQuestionTypes = () => {
       const writing = sectionSelect?.value === "Writing";
       const types = writing ? writingTypesForGrade(gradeSelect?.value) : getQuestionTypes(gradeSelect?.value, sectionSelect?.value);
       const current = typeSelect?.value;
       if (typeSelect) {
         typeSelect.innerHTML = types.map(type => '<option value="' + type + '">' + type + '</option>').join("");
-        if (types.includes(current)) typeSelect.value = current;
+        typeSelect.value = types.includes(current) ? current : types[0];
       }
+      renderQuestionCardsForSelection();
     };
     sectionSelect?.addEventListener("change", () => {
       const writing = sectionSelect.value === "Writing";
@@ -280,48 +329,19 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       document.getElementById("mcqSetup").hidden = writing;
       refreshQuestionTypes();
     });
-    gradeSelect?.addEventListener("change", () => { refreshQuestionTypes(); syncAllQuestionCardModes(); });
-    typeSelect?.addEventListener("change", syncAllQuestionCardModes);
-    sectionSelect?.addEventListener("change", syncAllQuestionCardModes);
-    syncAllQuestionCardModes();
-    const questionLoadStatus = document.getElementById("questionLoadStatus");
-    if (questionLoadStatus && questionContainer && questionContainer.children.length !== content.length) {
-      questionLoadStatus.textContent = "Display error: saved questions were received but could not all be rendered. Do not save this form.";
-      questionLoadStatus.classList.add("editor-error");
-    }
-    const supportsCurrentShortAnswer = () => Number(gradeSelect?.value) === 12 && ((sectionSelect?.value === "Reading" && typeSelect?.value === "Reading 3") || (sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 2"));
-    const syncQuestionCardMode = (card) => {
-      const mixed = supportsCurrentShortAnswer();
-      const modeWrap = card.querySelector("[data-question-mode-wrap]");
-      if (modeWrap) modeWrap.hidden = !mixed;
-      const kind = mixed ? (card.querySelector("[data-question-kind]")?.value || "multiple_choice") : "multiple_choice";
-      const mcqFields = card.querySelector("[data-mcq-fields]");
-      const shortFields = card.querySelector("[data-short-answer-fields]");
-      if (mcqFields) mcqFields.hidden = kind !== "multiple_choice";
-      if (shortFields) shortFields.hidden = kind !== "short_answer";
-      card.querySelectorAll("[data-option-index]").forEach(input => { input.required = kind === "multiple_choice" && Number(input.dataset.optionIndex) < 2; });
-      const shortInput = card.querySelector("[data-short-answer]");
-      if (shortInput) shortInput.required = kind === "short_answer";
-    };
-    const syncAllQuestionCardModes = () => questionContainer?.querySelectorAll("[data-question-card]").forEach(syncQuestionCardMode);
+    gradeSelect?.addEventListener("change", refreshQuestionTypes);
+    typeSelect?.addEventListener("change", renderQuestionCardsForSelection);
+    renderQuestionCardsForSelection();
     document.getElementById("addQuestionButton")?.addEventListener("click", () => {
-      questionContainer.insertAdjacentHTML("beforeend", renderQuestionEditor({}, questionContainer.children.length, 0, supportsCurrentShortAnswer()));
-      if (questionContainer.lastElementChild) syncQuestionCardMode(questionContainer.lastElementChild);
-    });
-    questionContainer?.addEventListener("change", (event) => {
-      if (event.target.matches("[data-question-kind]")) syncQuestionCardMode(event.target.closest("[data-question-card]"));
+      if (getGrade12QuestionLayout(gradeSelect?.value, sectionSelect?.value, typeSelect?.value)) return;
+      questionContainer.insertAdjacentHTML("beforeend", renderQuestionEditor({}, questionContainer.children.length, 0, null, ""));
     });
     questionContainer?.addEventListener("click", (event) => {
       const remove = event.target.closest("[data-remove-question]");
-      if (!remove) return;
-      if (questionContainer.children.length === 1) {
-        window.alert("An exercise must contain at least one question.");
-        return;
-      }
+      if (!remove || getGrade12QuestionLayout(gradeSelect?.value, sectionSelect?.value, typeSelect?.value)) return;
+      if (questionContainer.children.length === 1) { window.alert("An exercise must contain at least one question."); return; }
       remove.closest("[data-question-card]")?.remove();
-      Array.from(questionContainer.children).forEach((card, index) => {
-        card.querySelector("[data-question-number]").textContent = index + 1;
-      });
+      Array.from(questionContainer.children).forEach((card, index) => { card.querySelector("[data-question-number]").textContent = index + 1; });
     });
 
     // Keep editor interactions (especially the publish checkbox on mobile) away from the main navigation click handler.
@@ -334,12 +354,18 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       const message = document.getElementById("exerciseSaveMessage");
       const writing = form.querySelector('[name="section"]')?.value === "Writing";
       const selectedGrade = Number(form.querySelector('[name="grade"]')?.value);
+      const selectedSection = form.querySelector('[name="section"]')?.value;
       const selectedType = form.querySelector('[name="question_type"]')?.value;
+      const fixedQuestionLayout = getGrade12QuestionLayout(selectedGrade, selectedSection, selectedType);
       if (writing && !writingTypesForGrade(selectedGrade).includes(selectedType)) {
         message.textContent = "This writing type is not available for the selected grade.";
         return;
       }
       const questions = Array.from(questionContainer.querySelectorAll("[data-question-card]"));
+      if (fixedQuestionLayout && questions.length !== fixedQuestionLayout.length) {
+        message.textContent = "This Grade 12 skill requires exactly " + fixedQuestionLayout.length + " questions.";
+        return;
+      }
       const contentData = [];
       const answerData = {};
       if (writing) {
@@ -357,7 +383,8 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       for (let index = 0; !writing && index < questions.length; index++) {
         const card = questions[index];
         const text = card.querySelector("[data-question-text]").value.trim();
-        const kind = supportsCurrentShortAnswer() ? (card.querySelector("[data-question-kind]")?.value || "multiple_choice") : "multiple_choice";
+        const questionConfig = fixedQuestionLayout?.[index];
+        const kind = questionConfig?.type || "multiple_choice";
         if (!text) { message.textContent = "Please enter the question text."; return; }
         if (kind === "short_answer") {
           const expected = card.querySelector("[data-short-answer]")?.value.trim() || "";
@@ -365,10 +392,10 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           contentData.push({ type: "short_answer", text });
           answerData[String(index)] = expected;
         } else {
-          const options = [0,1,2].map((optionIndex) => card.querySelector(`[data-option-index="${optionIndex}"]`).value.trim());
-          if (options[0] === "" || options[1] === "") { message.textContent = "Please complete at least two multiple-choice options."; return; }
-          const availableOptions = options.filter(Boolean);
-          contentData.push(supportsCurrentShortAnswer() ? { type: "multiple_choice", text, options: availableOptions } : { text, options: availableOptions });
+          const optionCount = questionConfig?.optionCount || 3;
+          const options = Array.from({ length: optionCount }, (_, optionIndex) => card.querySelector(`[data-option-index="${optionIndex}"]`)?.value.trim() || "");
+          if (options.some(option => !option)) { message.textContent = "Please complete all " + optionCount + " options for question " + (index + 1) + "."; return; }
+          contentData.push(questionConfig?.fixedOptions ? { type: "multiple_choice", text, options: questionConfig.fixedOptions } : (fixedQuestionLayout ? { type: "multiple_choice", text, options } : { text, options }));
           answerData[String(index)] = Number(card.querySelector("[data-correct-answer]").value);
         }
       }
@@ -685,11 +712,11 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     if (keyError) { window.alert("Could not load the answer key."); return; }
     const key = keyRow?.answer_key || {};
     setView('<div class="preview-notice"><strong>Teacher preview</strong> · Answers are checked here only; nothing is saved.</div><button class="back-link" data-action="' + (allExercisesReturnToList ? "all-exercises-current" : "preview-section") + '" data-preview-section="' + escapeHtml(ex.section) + '">← Back to exercises</button><h2 class="view-title">' + escapeHtml(ex.title || "Exercise") + '</h2><p class="view-description">' + escapeHtml(ex.instructions || "Choose the correct answer.") + '</p><form id="teacherPreviewForm"><div class="listening-questions">' +
-      questions.map((q,i) => '<section class="question-card"><h3>' + (i+1) + '. ' + escapeHtml(q.text) + '</h3>' + (q.type === "short_answer" ? '<label class="short-answer-response">Your answer<input required type="text" name="q' + i + '" autocomplete="off"></label>' : '<div class="answer-options">' + (q.options || []).map((opt,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(opt) + '</span></label>').join("") + '</div>') + '<div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") +
+      questions.map((q,i) => '<section class="question-card"><h3>' + (i+1) + '. ' + escapeHtml(normalizeGrade12QuestionText(q.text, exercise.grade, exercise.section, exercise.question_type)) + '</h3>' + (q.type === "short_answer" ? '<label class="short-answer-response">Your answer<input required type="text" name="q' + i + '" autocomplete="off"></label>' : '<div class="answer-options">' + (q.options || []).map((opt,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(opt) + '</span></label>').join("") + '</div>') + '<div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") +
       '</div><button class="teacher-submit" type="submit">Check my answers</button><div id="previewResult"></div></form>');
     document.getElementById("teacherPreviewForm")?.addEventListener("submit", (event) => {
       event.preventDefault(); const form = event.currentTarget; let score = 0;
-      questions.forEach((q,i) => { const feedback = form.querySelector('[data-preview-feedback="' + i + '"]'); let ok = false; let correctText = ""; if (q.type === "short_answer") { const typed = form.querySelector('input[name="q' + i + '"]')?.value.trim() || ""; const accepted = Array.isArray(key[String(i)]) ? key[String(i)].map(String) : [String(key[String(i)] || "")]; correctText = accepted.join(" / "); const normalize = value => value.toLowerCase().replace(/\\s+/g, " ").replace(/^(the |it was )/i, ""); ok = accepted.some(value => normalize(typed) === normalize(value)); } else { const chosen = form.querySelector('input[name="q' + i + '"]:checked'); const correct = Number(key[String(i)]); ok = Boolean(chosen && Number(chosen.value) === correct); correctText = q.options?.[correct] || "Not set"; } if (ok) score++; if (feedback) { feedback.innerHTML = ok ? '<p class="preview-correct">✓ Correct answer</p>' : '<p class="preview-incorrect">✗ Incorrect. Correct answer: <strong>' + escapeHtml(correctText) + '</strong></p>'; } });
+      questions.forEach((q,i) => { const feedback = form.querySelector('[data-preview-feedback="' + i + '"]'); let ok = false; let correctText = ""; if (q.type === "short_answer") { const typed = form.querySelector('[name="q' + i + '"]')?.value.trim() || ""; const accepted = Array.isArray(key[String(i)]) ? key[String(i)].map(String) : [String(key[String(i)] || "")]; correctText = accepted.join(" / "); const normalize = value => value.toLowerCase().replace(/\\s+/g, " ").replace(/^(the |it was )/i, ""); ok = accepted.some(value => normalize(typed) === normalize(value)); } else { const chosen = form.querySelector('input[name="q' + i + '"]:checked'); const correct = Number(key[String(i)]); ok = Boolean(chosen && Number(chosen.value) === correct); correctText = q.options?.[correct] || "Not set"; } if (ok) score++; if (feedback) { feedback.innerHTML = ok ? '<p class="preview-correct">✓ Correct answer</p>' : '<p class="preview-incorrect">✗ Incorrect. Correct answer: <strong>' + escapeHtml(correctText) + '</strong></p>'; } });
       document.getElementById("previewResult").innerHTML = '<h3>Your score: ' + score + ' / ' + questions.length + '</h3>';
     });
   };
@@ -1828,7 +1855,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         '<section class="question-card writing-task-box"><h3>Writing task</h3><p>' + escapeHtml(task.prompt || task.text || "") + '</p>' + (guides.length ? '<ul>' + guides.map(x => '<li>' + escapeHtml(x) + '</li>').join("") + '</ul>' : '') + '<p>Minimum words: <strong>' + Number(task.min_words || 100) + '</strong></p><textarea name="writingResponse" rows="12" required placeholder="Write your answer here"></textarea><p id="writingWordCount">0 words</p></section>' :
         '<div class="listening-questions" dir="ltr">' + questions.map((q,i) => (Number(exercise.grade) === 12 && exercise.section === "Listening" && exercise.question_type === "Listening 2" && i === 4 ? '<div class="listening-part-two-title">Part Two: For each item, click on the correct option.</div>' : '') + '<section class="question-card"><h3>' + (i+1) + '. ' + escapeHtml(q.text) + '</h3>' +
           (q.type === "short_answer"
-            ? '<label class="short-answer-response">Your answer<input required type="text" name="q' + i + '" autocomplete="off" placeholder="Type your answer"></label>'
+            ? '<label class="short-answer-response">Your answer<textarea required rows="3" name="q' + i + '" autocomplete="off" placeholder="Write your answer here"></textarea></label>'
             : '<div class="answer-options">' + (q.options || []).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</div>') +
           '<div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") + '</div>') +
         '<button class="teacher-submit" type="submit">Submit answers</button><div id="studentExerciseResult" role="status"></div></form>');
@@ -1876,7 +1903,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       } else {
         for (let i=0; i<questions.length; i++) {
           if (questions[i]?.type === "short_answer") {
-            const typed = form.querySelector('input[name="q' + i + '"]')?.value.trim() || "";
+            const typed = form.querySelector('[name="q' + i + '"]')?.value.trim() || "";
             if (!typed) { resultBox.textContent = "Please answer every question before submitting."; return; }
             answers[String(i)] = typed;
           } else {
