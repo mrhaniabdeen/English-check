@@ -184,7 +184,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const isGrade12GrammarDialogue = (grade, section, type) => Number(grade) === 12 && section === "Grammar and Vocabulary" && type === "Grammar";
   const renderGrade12GrammarEditor = (turns = [], items = []) => {
     const speakers = ["A","B","A","B","A","B","A"];
-    const turnFields = speakers.map((speaker, i) => '<label>SPEAKER ' + speaker + ' · Turn ' + (i + 1) + '<textarea rows="2" data-grammar-turn="' + i + '" required placeholder="Write this turn. Insert {1} to {5} where the choices belong.">' + escapeHtml(turns[i] || "") + '</textarea></label>').join("");
+    const turnFields = speakers.map((speaker, i) => '<label>SPEAKER ' + speaker + ' · Turn ' + (i + 1) + '<textarea rows="2" data-grammar-turn="' + i + '" placeholder="Write this turn. Insert {1} to {5} where the choices belong.">' + escapeHtml(turns[i] || "") + '</textarea></label>').join("");
     const itemFields = Array.from({length:5}, (_, i) => {
       const q = items[i] || {};
       return '<section class="editor-question"><strong>Item ' + (i+1) + ' · Marker {' + (i+1) + '}</strong><div class="editor-meta-grid"><label>Option 1<input data-grammar-option="' + i + '-0" value="' + escapeHtml(q.options?.[0] || "") + '" required></label><label>Option 2<input data-grammar-option="' + i + '-1" value="' + escapeHtml(q.options?.[1] || "") + '" required></label><label>Correct answer<select data-grammar-correct="' + i + '"><option value="0" ' + (Number(q.correct || 0) === 0 ? "selected" : "") + '>Option 1</option><option value="1" ' + (Number(q.correct || 0) === 1 ? "selected" : "") + '>Option 2</option></select></label></div></section>';
