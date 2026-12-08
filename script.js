@@ -825,7 +825,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     deletedExercisesCache=data||[];status.textContent=deletedExercisesCache.length+" deleted exercises.";renderDeletedGrades();
   };
 
-  let allExercisesCache=[],allExercisesCurrentGrade=null,allExercisesCurrentSection=null,allExercisesCurrentType=null,allExercisesReturnToList=false;
+  let allExercisesCache=[],allExercisesCurrentGrade=null,allExercisesCurrentSection=null,allExercisesCurrentType=null,allExercisesReturnToList=false,allExercisesEditMode=false;
   const renderAllExercisesGrades=async()=>{
     const content=document.getElementById("allExercisesContent"),path=document.getElementById("allExercisesPath");if(!content||!path)return;
     path.innerHTML='<button class="back-link" data-all-back-panel>← Back to Teacher Panel</button> / Choose a grade';
@@ -858,9 +858,23 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const content=document.getElementById("allExercisesContent"),path=document.getElementById("allExercisesPath");if(!content||!path)return;
     const rows=allExercisesCache.filter(x=>Number(x.grade)===grade&&x.section===section&&(x.question_type||section)===type);
     path.innerHTML='<button class="back-link" data-all-back-types>← Types</button> / Grade '+grade+' / '+escapeHtml(section)+' / '+escapeHtml(type);
-    content.innerHTML=rows.map(x=>'<article class="teacher-exercise-row all-exercises-activity"><strong>'+escapeHtml(x.title||"Exercise "+x.exercise_number)+'</strong><small>Exercise '+x.exercise_number+' · Semester '+(x.semester||1)+'</small><button class="edit-exercise-button" data-all-preview="'+x.id+'">View full exercise</button></article>').join("")||"<p class='editor-empty'>No exercises in this type.</p>";
+    content.innerHTML=rows.map(x=>'<article class="teacher-exercise-row all-exercises-activity"><strong>'+escapeHtml(x.title||"Exercise "+x.exercise_number)+'</strong><small>Exercise '+x.exercise_number+' · Semester '+(x.semester||1)+'</small>'+(allExercisesEditMode?'<button class="edit-exercise-button" data-all-edit="'+x.id+'">Edit activity</button>':'<button class="edit-exercise-button" data-all-preview="'+x.id+'">View full exercise</button>')+'</article>').join("")||"<p class='editor-empty'>No exercises in this type.</p>";
     path.querySelector("[data-all-back-types]")?.addEventListener("click",()=>renderAllExercisesTypes(grade,section));
     content.querySelectorAll("[data-all-preview]").forEach(b=>b.addEventListener("click",()=>{allExercisesReturnToList=true;showAllExerciseDetail(b.dataset.allPreview);}));
+    content.querySelectorAll("[data-all-edit]").forEach(b=>b.addEventListener("click",async()=>{
+      b.disabled=true;
+      try{
+        const {data:ex,error:exError}=await supabaseClient.from("exercises")
+          .select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,is_active,retry_delay_minutes,time_limit_minutes,available_at,updated_at,audio_file_path,max_listens")
+          .eq("id",b.dataset.allEdit).eq("is_deleted",false).single();
+        if(exError)throw exError;
+        let qs=ex.content;if(typeof qs==="string"){try{qs=JSON.parse(qs);}catch(_){qs=[];}}
+        const {data:key,error:keyError}=await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id",ex.id).maybeSingle();
+        if(keyError)throw keyError;
+        allExercisesReturnToList=true;
+        showExerciseEditor({...ex,content:qs},key?.answer_key||{});
+      }catch(error){console.error("Could not open exercise for editing:",error);alert("Could not open this activity. Please try again.");b.disabled=false;}
+    }));
   };
   const showAllExerciseDetail=async id=>{
     const {data:ex,error}=await supabaseClient.from("exercises").select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_active,is_published").eq("id",id).eq("is_deleted",false).single();
@@ -1769,6 +1783,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if (list) list.hidden = true;
       if (!panel) return;
       panel.hidden = !panel.hidden;
+      allExercisesEditMode=false;
       if (!panel.hidden) renderAllExercisesGrades();
     });
     setupManualStudentEntry();
@@ -1779,9 +1794,11 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       const deleted = document.getElementById("deletedItemsPanel");
       const allPanel = document.getElementById("allExercisesPanel");
       if (deleted) deleted.hidden = true;
-      if (allPanel) allPanel.hidden = true;
-      exerciseList.hidden = !exerciseList.hidden;
-      if (!exerciseList.hidden) loadTeacherExercises();
+      if (exerciseList) exerciseList.hidden = true;
+      if (!allPanel) return;
+      allPanel.hidden = !allPanel.hidden;
+      allExercisesEditMode=true;
+      if (!allPanel.hidden) renderAllExercisesGrades();
     });
     document.getElementById("teacherLogoutButton")?.addEventListener("click", async () => {
       await supabaseClient.auth.signOut();
