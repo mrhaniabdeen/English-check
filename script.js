@@ -1382,7 +1382,8 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       .eq("grade", currentStudentProfile.grade)
       .eq("semester", currentStudentProfile.semester)
       .eq("section", "Listening")
-      .eq("is_published", true);
+      .eq("is_published", true)
+      .eq("is_active", true);
     if (!target) return;
     if (error) { target.textContent = "Unable to load activities. Please refresh and try again."; return; }
     const types = [...new Set((data || []).map(x => x.question_type).filter(Boolean))];
@@ -1533,6 +1534,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       .eq("grade", currentStudentProfile.grade)
       .eq("semester", currentStudentProfile.semester)
       .eq("is_published", true)
+      .eq("is_active", true)
       .single();
     if (error || !exercise) {
       setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="editor-error">This exercise is unavailable. It may have been unpublished.</p>');
