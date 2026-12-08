@@ -146,7 +146,7 @@ document.addEventListener("DOMContentLoaded", () => {
       </section>`;
   };
 
-  const showExerciseEditor = (exercise = null, answerKey = {}) => {
+  const showExerciseEditor = (exercise = null, answerKey = {}, restoreAfterSave = false) => {
     let savedContent = exercise?.content;
     if (typeof savedContent === "string") {
       try { savedContent = JSON.parse(savedContent); } catch (_) { savedContent = null; }
@@ -170,7 +170,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <p class="eyebrow">ENGLISH CHECK · EXERCISE EDITOR</p>
         <h2 class="view-title">${exercise ? "Edit exercise" : "Add a new exercise"}</h2>
         <p class="view-description">Enter the exercise details. Writing activities use separate instructions, chart/material and writing-task fields.</p>
-        <form id="exerciseEditorForm" class="exercise-editor-form" data-exercise-id="${exercise?.id || ""}">
+        <form id="exerciseEditorForm" class="exercise-editor-form" data-exercise-id="${exercise?.id || ""}" data-restore-after-save="${restoreAfterSave ? "true" : "false"}">
           <div class="editor-meta-grid">
             <label>Grade
               <select name="grade" required>${[1,2,3,4,5,6,7,8,9,10,11,12].map((grade) => `<option value="${grade}" ${Number(exercise?.grade || 11) === grade ? "selected" : ""}>Grade ${grade}</option>`).join("")}</select>
@@ -333,7 +333,8 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
         semester: Number(data.get("semester")),
         content: contentData,
         is_published: data.get("is_published") === "on",
-        updated_at: new Date().toISOString()
+        updated_at: new Date().toISOString(),
+        ...(form.dataset.restoreAfterSave === "true" ? { is_deleted: false } : {})
       };
       saveButton.disabled = true;
       saveButton.textContent = "Saving...";
@@ -361,6 +362,11 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
         }
         message.textContent = writing ? "Writing exercise saved successfully." : "Exercise and answer key saved successfully.";
         saveButton.textContent = "Saved";
+        if (form.dataset.restoreAfterSave === "true") {
+          window.alert("The exercise was updated and restored. All previous submissions and results remain saved.");
+          showTeacherPanel(TEACHER_EMAIL);
+          return;
+        }
         await loadTeacherExercises();
       } catch (error) {
         console.error("Exercise save failed:", error);
@@ -376,7 +382,8 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
     if (!list || !supabaseClient) return;
     list.innerHTML = "<p>Loading exercises...</p>";
     const { data, error } = await supabaseClient.from("exercises")
-      .select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,is_active,retry_delay_minutes,time_limit_minutes,available_at,updated_at")
+      .select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,is_active,is_deleted,retry_delay_minutes,time_limit_minutes,available_at,updated_at")
+      .eq("is_deleted", false)
       .order("grade", { ascending: true }).order("section", { ascending: true }).order("exercise_number", { ascending: true });
     if (error) {
       list.innerHTML = "<p class='editor-error'>Unable to load exercises. Please refresh and try again.</p>";
@@ -393,6 +400,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
         <button type="button" class="edit-exercise-button" data-preview-managed-exercise="${exercise.id}">Open / Preview</button>
         <button type="button" class="edit-exercise-button" data-edit-exercise="${exercise.id}">Edit</button>
         <button type="button" class="edit-exercise-button" data-toggle-exercise="${exercise.id}">${exercise.is_active ? "Deactivate" : "Activate"}</button>
+        <button type="button" class="edit-exercise-button" data-delete-exercise="${exercise.id}">Delete</button>
       </article>`).join("");
     list.querySelectorAll("[data-edit-exercise]").forEach((button) => button.addEventListener("click", async () => {
       button.disabled = true;
@@ -426,6 +434,15 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
     list.querySelectorAll("[data-preview-managed-exercise]").forEach((button) => button.addEventListener("click", () => {
       showTeacherPreviewExercise(button.dataset.previewManagedExercise);
     }));
+    list.querySelectorAll("[data-delete-exercise]").forEach(button => button.addEventListener("click", async () => {
+      const exercise = teacherExercises.find(item => item.id === button.dataset.deleteExercise);
+      if (!exercise) return;
+      if (!window.confirm("Move this activity to Deleted Items? All student submissions and results will be kept.")) return;
+      button.disabled = true;
+      const { error } = await supabaseClient.from("exercises").update({ is_deleted: true }).eq("id", exercise.id);
+      if (error) { window.alert("Could not move this activity to Deleted Items: " + (error.message || "Please try again.")); button.disabled = false; return; }
+      await loadTeacherExercises();
+    }));
     list.querySelectorAll("[data-toggle-exercise]").forEach((button) => button.addEventListener("click", async () => {
       const exercise = teacherExercises.find(item => item.id === button.dataset.toggleExercise);
       if (!exercise) return;
@@ -447,6 +464,104 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       }
     }));
   };
+
+
+  const loadDeletedExercises = async () => {
+    const list = document.getElementById("deletedItemsList");
+    const status = document.getElementById("deletedItemsStatus");
+    if (!list || !supabaseClient) return;
+    status.textContent = "Loading deleted activities...";
+    const { data, error } = await supabaseClient.from("exercises")
+      .select("id,grade,semester,section,question_type,exercise_number,title,is_active,is_published")
+      .eq("is_deleted", true)
+      .order("grade", { ascending: true }).order("section", { ascending: true }).order("exercise_number", { ascending: true });
+    if (error) {
+      status.textContent = "Could not load deleted activities. Please refresh and try again.";
+      console.error("Deleted exercises load failed:", error);
+      return;
+    }
+    status.textContent = data?.length ? data.length + " deleted activity/activities." : "There are no deleted activities.";
+    list.innerHTML = (data || []).map(exercise => `
+      <article class="teacher-exercise-row">
+        <div><strong>${escapeHtml(exercise.title || "Untitled exercise")}</strong><small>Grade ${exercise.grade} · Semester ${exercise.semester || 1} · ${escapeHtml(exercise.section)} · ${escapeHtml(exercise.question_type || "General")}</small></div>
+        <button type="button" class="edit-exercise-button" data-restore-exercise="${exercise.id}">Restore</button>
+        <button type="button" class="edit-exercise-button" data-edit-restore-exercise="${exercise.id}">Edit &amp; Restore</button>
+      </article>`).join("");
+    list.querySelectorAll("[data-restore-exercise]").forEach(button => button.addEventListener("click", async () => {
+      const id = button.dataset.restoreExercise;
+      if (!window.confirm("Restore this activity to the normal exercise list? All submissions and results will remain saved.")) return;
+      button.disabled = true;
+      const { error: updateError } = await supabaseClient.from("exercises").update({ is_deleted: false }).eq("id", id);
+      if (updateError) {
+        window.alert("Could not restore this activity: " + (updateError.message || "Please try again."));
+        button.disabled = false;
+        return;
+      }
+      await loadDeletedExercises();
+      await loadTeacherExercises();
+    }));
+    list.querySelectorAll("[data-edit-restore-exercise]").forEach(button => button.addEventListener("click", async () => {
+      button.disabled = true;
+      try {
+        const { data: exercise, error } = await supabaseClient.from("exercises")
+          .select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,is_active,is_deleted,retry_delay_minutes,time_limit_minutes,available_at,updated_at")
+          .eq("id", button.dataset.editRestoreExercise).eq("is_deleted", true).single();
+        if (error) throw error;
+        let content = exercise.content;
+        if (typeof content === "string") { try { content = JSON.parse(content); } catch (_) {} }
+        if (!Array.isArray(content) || !content.length) throw new Error("The saved questions could not be loaded.");
+        const { data: keyRow, error: keyError } = await supabaseClient.from("exercise_answer_keys")
+          .select("answer_key").eq("exercise_id", exercise.id).maybeSingle();
+        if (keyError) throw keyError;
+        showExerciseEditor({ ...exercise, content }, keyRow?.answer_key || {}, true);
+      } catch (error) {
+        console.error("Edit & restore failed:", error);
+        window.alert("Could not open this activity for editing: " + (error.message || "Please try again."));
+        button.disabled = false;
+      }
+    }));
+  };
+
+  let allExercisesCache = [];
+  const renderAllExercisesGrades = async () => {
+    const content = document.getElementById("allExercisesContent");
+    const path = document.getElementById("allExercisesPath");
+    if (!content || !path) return;
+    path.textContent = "Choose a grade.";
+    content.innerHTML = "<p>Loading grades...</p>";
+    const { data, error } = await supabaseClient.from("exercises")
+      .select("id,grade,semester,section,question_type,exercise_number,title,is_active,is_published")
+      .eq("is_deleted", false)
+      .order("grade", { ascending: true }).order("section", { ascending: true }).order("exercise_number", { ascending: true });
+    if (error) { content.innerHTML = "<p class='editor-error'>Unable to load exercises.</p>"; return; }
+    allExercisesCache = data || [];
+    content.innerHTML = '<div class="type-grid">' + Array.from({length:12},(_,i)=>i+1).map(g =>
+      '<button type="button" class="type-card" data-all-grade="'+g+'"><strong>Grade '+g+'</strong><span> → </span></button>'
+    ).join("") + '</div>';
+    content.querySelectorAll("[data-all-grade]").forEach(button => button.addEventListener("click", () => {
+      const grade = Number(button.dataset.allGrade);
+      const sections = ["Listening","Grammar and Vocabulary","Reading","Writing","Exams Models"];
+      path.innerHTML = '<button type="button" class="back-link" data-all-back-grades>← Grades</button> / Grade ' + grade + ' / Choose a section';
+      content.innerHTML = '<div class="type-grid">' + sections.map(section =>
+        '<button type="button" class="type-card" data-all-section="'+escapeHtml(section)+'"><strong>'+escapeHtml(section)+'</strong><span> → </span></button>'
+      ).join("") + '</div>';
+      path.querySelector("[data-all-back-grades]")?.addEventListener("click", renderAllExercisesGrades);
+      content.querySelectorAll("[data-all-section]").forEach(sectionButton => sectionButton.addEventListener("click", () => {
+        const section = sectionButton.dataset.allSection;
+        const rows = allExercisesCache.filter(x => Number(x.grade) === grade && x.section === section);
+        path.innerHTML = '<button type="button" class="back-link" data-all-back-sections>← Sections</button> / Grade ' + grade + ' / ' + escapeHtml(section);
+        content.innerHTML = rows.length ? rows.map(x => `
+          <article class="teacher-exercise-row"><div><strong>${escapeHtml(x.title || "Exercise "+x.exercise_number)}</strong><small>${escapeHtml(x.question_type || section)} · Semester ${x.semester || 1}</small></div><button type="button" class="edit-exercise-button" data-all-open="${x.id}">Open / Preview</button></article>`).join("") : "<p class='editor-empty'>No activities in this section.</p>";
+        path.querySelector("[data-all-back-sections]")?.addEventListener("click", () => {
+          const allBtn = document.getElementById("allExercisesButton");
+          if (allBtn) { const panel = document.getElementById("allExercisesPanel"); if(panel && !panel.hidden) renderAllExercisesGrades(); }
+        });
+        content.querySelectorAll("[data-all-open]").forEach(openButton => openButton.addEventListener("click", () => showTeacherPreviewExercise(openButton.dataset.allOpen)));
+      }));
+    }));
+  };
+
+  const loadTeacherExercisesOriginal = loadTeacherExercises;
 
   let previewGrade = null;
 
@@ -1267,8 +1382,8 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
         <p class="eyebrow">ENGLISH CHECK · ADMINISTRATION</p>
         <h2 class="view-title">Teacher Panel</h2>
         <p class="view-description">Signed in as <strong>${escapeHtml(email)}</strong></p>
-        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div><div class="teacher-management-actions"><button type="button" class="edit-exercise-button" id="showTeacherSubmissionsButton">Student Results &amp; Submissions</button><button type="button" class="edit-exercise-button" id="showStudentPortfoliosButton">Student Portfolios &amp; Reports</button><button type="button" class="add-exercise-button" id="addExerciseButton">+ Add Exercise</button><button type="button" class="edit-exercise-button" id="editExerciseButton">Edit Exercise</button><button type="button" class="edit-exercise-button" id="previewAsStudentButton">Preview as Student</button><button type="button" class="edit-exercise-button" id="toggleManualStudentPanelButton">Add Students</button><button type="button" class="edit-exercise-button" id="toggleStudentImportButton">Import Students from Excel</button><button type="button" class="edit-exercise-button" id="toggleStudentListButton">Student List</button></div></div><div id="manualStudentPanel" class="student-import-panel" hidden><h3>Add students manually</h3><p>Enter one student name per line, then select the grade and semester. Student codes and temporary passwords will be generated automatically.</p><form id="manualStudentForm"><div class="editor-meta-grid"><label>Grade<select name="grade" required>${[1,2,3,4,5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select name="semester" required><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label></div><label class="manual-student-names-label">Student names<textarea id="manualStudentNames" rows="7" placeholder="Enter one student name per line" required></textarea></label><label class="manual-student-names-label">Student phone numbers (optional)<textarea id="manualStudentPhones" rows="7" placeholder="Enter one phone number per line, in the same order as the names"></textarea></label><p class="view-description">If you add phone numbers, enter one line for each student. Leave a line blank if a student has no phone number.</p><p id="manualStudentPreview" role="status">0 student name(s) entered.</p><button type="submit" class="teacher-submit" id="addManualStudentsButton">Add students</button><p id="manualStudentMessage" role="status"></p></form></div><div id="teacherStudentPanel" class="student-import-panel" hidden><h3>Registered students</h3><p>Search by student name or code, or filter the list by grade and semester.</p><div class="student-list-filters"><label>Search<input id="studentListSearch" type="search" placeholder="Student name or code"></label><label>Grade<select id="studentListGrade"><option value="">All grades</option>${[1,2,3,4,5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select id="studentListSemester"><option value="">All semesters</option><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label><button type="button" class="edit-exercise-button" id="refreshStudentListButton">Refresh</button></div><p id="teacherStudentStatus" role="status"></p><div id="teacherStudentList" class="teacher-student-list"><p>Open the student list to load records.</p></div></div><div id="studentImportPanel" class="student-import-panel" hidden><h3>Import students from Excel</h3><p>Required columns: Student Name, Grade, Semester. Student Phone is optional. Maximum 200 rows per upload.</p><input id="studentExcelFile" type="file" accept=".xlsx,.xls,.csv"><div id="studentImportPreview" role="status"></div><button type="button" class="teacher-submit" id="importStudentsButton" disabled>Import students</button><p id="studentImportMessage" role="status"></p></div>
-        <div id="teacherStudentPortfoliosPanel" class="student-import-panel" hidden><h3>Student Portfolios &amp; Reports</h3><p>Each student has one portfolio containing all submitted activities. Open a student to review work or print a summary report.</p><p id="teacherStudentPortfoliosStatus" role="status"></p><div id="teacherStudentPortfoliosList"></div><button type="button" class="edit-exercise-button" id="refreshTeacherStudentPortfoliosButton">Refresh portfolios</button></div><div id="teacherSubmissionsPanel" class="student-import-panel" hidden><h3>Student Results &amp; Submissions</h3><p>Review submitted answers, automatic scores and marking status. This screen does not change saved results.</p><p id="teacherSubmissionsStatus" role="status"></p><div id="teacherSubmissionsList"></div><button type="button" class="edit-exercise-button" id="refreshTeacherSubmissionsButton">Refresh results</button></div><div id="teacherExerciseList" class="teacher-exercise-list" hidden><p>Loading exercises...</p></div>
+        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div><div class="teacher-management-actions"><button type="button" class="edit-exercise-button" id="showTeacherSubmissionsButton">Student Results &amp; Submissions</button><button type="button" class="edit-exercise-button" id="showStudentPortfoliosButton">Student Portfolios &amp; Reports</button><button type="button" class="add-exercise-button" id="addExerciseButton">+ Add Exercise</button><button type="button" class="edit-exercise-button" id="editExerciseButton">Edit Exercise</button><button type="button" class="edit-exercise-button" id="allExercisesButton">All Exercises</button><button type="button" class="edit-exercise-button" id="deletedItemsButton">Deleted Items</button><button type="button" class="edit-exercise-button" id="previewAsStudentButton">Preview as Student</button><button type="button" class="edit-exercise-button" id="toggleManualStudentPanelButton">Add Students</button><button type="button" class="edit-exercise-button" id="toggleStudentImportButton">Import Students from Excel</button><button type="button" class="edit-exercise-button" id="toggleStudentListButton">Student List</button></div></div><div id="manualStudentPanel" class="student-import-panel" hidden><h3>Add students manually</h3><p>Enter one student name per line, then select the grade and semester. Student codes and temporary passwords will be generated automatically.</p><form id="manualStudentForm"><div class="editor-meta-grid"><label>Grade<select name="grade" required>${[1,2,3,4,5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select name="semester" required><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label></div><label class="manual-student-names-label">Student names<textarea id="manualStudentNames" rows="7" placeholder="Enter one student name per line" required></textarea></label><label class="manual-student-names-label">Student phone numbers (optional)<textarea id="manualStudentPhones" rows="7" placeholder="Enter one phone number per line, in the same order as the names"></textarea></label><p class="view-description">If you add phone numbers, enter one line for each student. Leave a line blank if a student has no phone number.</p><p id="manualStudentPreview" role="status">0 student name(s) entered.</p><button type="submit" class="teacher-submit" id="addManualStudentsButton">Add students</button><p id="manualStudentMessage" role="status"></p></form></div><div id="teacherStudentPanel" class="student-import-panel" hidden><h3>Registered students</h3><p>Search by student name or code, or filter the list by grade and semester.</p><div class="student-list-filters"><label>Search<input id="studentListSearch" type="search" placeholder="Student name or code"></label><label>Grade<select id="studentListGrade"><option value="">All grades</option>${[1,2,3,4,5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select id="studentListSemester"><option value="">All semesters</option><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label><button type="button" class="edit-exercise-button" id="refreshStudentListButton">Refresh</button></div><p id="teacherStudentStatus" role="status"></p><div id="teacherStudentList" class="teacher-student-list"><p>Open the student list to load records.</p></div></div><div id="studentImportPanel" class="student-import-panel" hidden><h3>Import students from Excel</h3><p>Required columns: Student Name, Grade, Semester. Student Phone is optional. Maximum 200 rows per upload.</p><input id="studentExcelFile" type="file" accept=".xlsx,.xls,.csv"><div id="studentImportPreview" role="status"></div><button type="button" class="teacher-submit" id="importStudentsButton" disabled>Import students</button><p id="studentImportMessage" role="status"></p></div>
+        <div id="teacherStudentPortfoliosPanel" class="student-import-panel" hidden><h3>Student Portfolios &amp; Reports</h3><p>Each student has one portfolio containing all submitted activities. Open a student to review work or print a summary report.</p><p id="teacherStudentPortfoliosStatus" role="status"></p><div id="teacherStudentPortfoliosList"></div><button type="button" class="edit-exercise-button" id="refreshTeacherStudentPortfoliosButton">Refresh portfolios</button></div><div id="teacherSubmissionsPanel" class="student-import-panel" hidden><h3>Student Results &amp; Submissions</h3><p>Review submitted answers, automatic scores and marking status. This screen does not change saved results.</p><p id="teacherSubmissionsStatus" role="status"></p><div id="teacherSubmissionsList"></div><button type="button" class="edit-exercise-button" id="refreshTeacherSubmissionsButton">Refresh results</button></div><div id="teacherExerciseList" class="teacher-exercise-list" hidden><p>Loading exercises...</p></div><div id="allExercisesPanel" class="student-import-panel" hidden><h3>All Exercises</h3><p id="allExercisesPath">Choose a grade.</p><div id="allExercisesContent"></div></div><div id="deletedItemsPanel" class="student-import-panel" hidden><h3>Deleted Items</h3><p>Deleted activities are kept here. Their submissions and results are not deleted.</p><p id="deletedItemsStatus" role="status"></p><div id="deletedItemsList"></div></div>
         <button class="teacher-submit teacher-logout" id="teacherLogoutButton" type="button">Log out</button>
       </div>`);
     document.getElementById("showTeacherSubmissionsButton")?.addEventListener("click", () => {
@@ -1299,10 +1414,33 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       }
     });
     document.getElementById("refreshStudentListButton")?.addEventListener("click", loadTeacherStudents);
+    document.getElementById("deletedItemsButton")?.addEventListener("click", () => {
+      const panel = document.getElementById("deletedItemsPanel");
+      const allPanel = document.getElementById("allExercisesPanel");
+      const list = document.getElementById("teacherExerciseList");
+      if (allPanel) allPanel.hidden = true;
+      if (list) list.hidden = true;
+      if (panel) panel.hidden = !panel.hidden;
+      if (panel && !panel.hidden) loadDeletedExercises();
+    });
+    document.getElementById("allExercisesButton")?.addEventListener("click", () => {
+      const panel = document.getElementById("allExercisesPanel");
+      const deleted = document.getElementById("deletedItemsPanel");
+      const list = document.getElementById("teacherExerciseList");
+      if (deleted) deleted.hidden = true;
+      if (list) list.hidden = true;
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) renderAllExercisesGrades();
+    });
     setupManualStudentEntry();
     setupStudentImport();
     const exerciseList = document.getElementById("teacherExerciseList");
     document.getElementById("editExerciseButton")?.addEventListener("click", () => {
+      const deleted = document.getElementById("deletedItemsPanel");
+      const allPanel = document.getElementById("allExercisesPanel");
+      if (deleted) deleted.hidden = true;
+      if (allPanel) allPanel.hidden = true;
       exerciseList.hidden = !exerciseList.hidden;
       if (!exerciseList.hidden) loadTeacherExercises();
     });
