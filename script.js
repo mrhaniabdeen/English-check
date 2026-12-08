@@ -277,6 +277,8 @@ document.addEventListener("DOMContentLoaded", () => {
         : { ...existing, type: "multiple_choice", options: config.fixedOptions || (Array.isArray(existing.options) ? existing.options.slice(0, config.optionCount) : Array(config.optionCount).fill("")) };
     }) : rawContent;
     const writingTask = content[0] || {};
+    const initialGrammarTurns = Array.isArray(rawContent[0]?.dialogue_turns) ? rawContent[0].dialogue_turns : [];
+    const initialGrammarItems = content.map((item, index) => ({ options: item.options || ["",""], correct: Number(answerKey[String(index)] || 0) }));
     setView(`
       <button class="back-link" data-action="${deletedItemsReturnToList && exercise?.id ? "deleted-items-current" : allExercisesReturnToList && exercise?.id ? "all-exercises-current" : "teacher-panel"}">← ${deletedItemsReturnToList && exercise?.id ? "Back to Deleted Items" : allExercisesReturnToList && exercise?.id ? "Back to exercises" : "Back to Teacher Panel"}</button>
       <div class="teacher-panel">
@@ -533,7 +535,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
             options: [0,1].map(j => grammarDialogueSetup.querySelector('[data-grammar-option="' + i + '-' + j + '"]')?.value || ""),
             correct: Number(grammarDialogueSetup.querySelector('[data-grammar-correct="' + i + '"]')?.value || 0)
           }));
-          grammarDialogueSetup.innerHTML = renderGrade12GrammarEditor(oldTurns, oldItems);
+          grammarDialogueSetup.innerHTML = renderGrade12GrammarEditor(oldTurns.length ? oldTurns : initialGrammarTurns, oldItems.some(item => item.options.some(Boolean)) ? oldItems : initialGrammarItems);
         }
       }
       if (standardQuestionSetup) standardQuestionSetup.hidden = grammarMode;
@@ -657,13 +659,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         return;
       }
       const questions = Array.from(questionContainer.querySelectorAll("[data-question-card]"));
+      const grammarMode = isGrade12GrammarDialogue(selectedGrade, selectedSection, selectedType);
       if (!grammarMode && fixedQuestionLayout && questions.length !== fixedQuestionLayout.length) {
         message.textContent = "This Grade " + selectedGrade + " skill requires exactly " + fixedQuestionLayout.length + " questions.";
         return;
       }
       const contentData = [];
       const answerData = {};
-      const grammarMode = isGrade12GrammarDialogue(selectedGrade, selectedSection, selectedType);
       if (grammarMode) {
         const turns = Array.from(form.querySelectorAll("[data-grammar-turn]")).map(input => input.value.trim());
         if (turns.length !== 7 || turns.some(turn => !turn)) { message.textContent = "Complete all seven dialogue turns."; return; }
@@ -2326,7 +2328,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
               const inline = escapeHtml(turn).replace(/\\{([1-5])\\}/g, (_, number) => {
                 const itemIndex = Number(number) - 1, item = questions[itemIndex] || {};
                 return '<span class="grammar-inline-choices" role="group" aria-label="Item ' + number + '">' +
-                  (item.options || []).slice(0,2).map((option, optionIndex) => '<label class="grammar-inline-choice"><input required type="radio" name="q' + itemIndex + '" value="' + optionIndex + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</span>';
+                  (item.options || []).slice(0,2).map((option, optionIndex) => '<label class="grammar-inline-choice" style="display:inline-flex;vertical-align:middle;margin:0 3px;cursor:pointer"><input required type="radio" name="q' + itemIndex + '" value="' + optionIndex + '" style="position:absolute;opacity:0;width:1px;height:1px"><span style="display:inline-block;border:1px solid #8b95a5;border-radius:6px;padding:3px 9px;background:#fff;color:#243044">' + escapeHtml(option) + '</span></label>').join("") + '</span>';
               });
               return '<p class="grammar-dialogue-line"><strong>SPEAKER ' + speaker + ':</strong> ' + inline + '</p>';
             }).join("") + '</section></div>'
@@ -2337,6 +2339,19 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           '<div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") + '</div>')) +
         '<button class="teacher-submit" type="submit">Submit answers</button><div id="studentExerciseResult" role="status"></div></form>');
       const studentForm = document.getElementById("studentExerciseForm");
+      if (isGrade12GrammarDialogue(exercise.grade, exercise.section, exercise.question_type)) {
+        studentForm?.addEventListener("change", event => {
+          const radio = event.target.closest('input[type="radio"][name^="q"]');
+          if (!radio) return;
+          studentForm.querySelectorAll('input[name="' + radio.name + '"]').forEach(input => {
+            const chip = input.nextElementSibling;
+            if (!chip) return;
+            chip.style.background = input.checked ? "#dbeafe" : "#fff";
+            chip.style.borderColor = input.checked ? "#2563eb" : "#8b95a5";
+            chip.style.color = "#243044";
+          });
+        });
+      }
       if (isGrade12ListeningAudio) {
         const audio = document.getElementById("studentListeningAudio");
         const counter = document.getElementById("studentListeningCount");
@@ -2428,7 +2443,14 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         if (isWriting) {
           form.querySelectorAll("input,textarea,button").forEach(input => { input.disabled = true; });
           resultBox.innerHTML = '<div class="question-card"><h3>Your answers have been submitted.</h3><p>Your result is awaiting teacher review.</p></div>';
-          button.textContent = "Submitted";
+          if (isGrade12GrammarDialogue(exercise.grade, exercise.section, exercise.question_type)) {
+          const message = Number(result.score) === 5 ? "Excellent!" : Number(result.score) === 4 ? "Well done!" : Number(result.score) === 3 ? "Good job!" : Number(result.score) === 2 ? "Do your best!" : "Try harder!";
+          const motivation = document.createElement("p");
+          motivation.className = "result-motivation";
+          motivation.textContent = message;
+          resultBox.appendChild(motivation);
+        }
+        button.textContent = "Submitted";
           const retryTimestamp = result?.retry_available_at ? new Date(result.retry_available_at).getTime() : NaN;
           if (Number.isFinite(retryTimestamp)) {
             const retryCountdown = document.createElement("p");
