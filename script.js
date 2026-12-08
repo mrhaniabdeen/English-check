@@ -846,19 +846,19 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
   const renderDeletedGrades=()=>{
     const list=document.getElementById("deletedItemsList"),path=document.getElementById("deletedItemsPath");if(!list||!path)return;
     renderTeacherBreadcrumb("deletedItemsPath",[{label:"Deleted Items",action:renderDeletedGrades},{label:"Choose a grade"}]);
-    list.innerHTML=grades.length?'<div class="all-exercises-grid">'+grades.map(g=>'<button class="type-card all-exercises-large-card" data-deleted-grade="'+g+'"><span class="type-number">'+g+'</span><span><strong>Grade '+g+'</strong><small>'+deletedExercisesCache.filter(x=>Number(x.grade)===g).length+' deleted exercises</small></span></button>').join("")+'</div>':"<p class='editor-empty'>There are no deleted exercises.</p>";
+    list.innerHTML='<div class="all-exercises-grid">'+Array.from({length:12},(_,i)=>i+1).map(g=>'<button class="type-card all-exercises-large-card" data-deleted-grade="'+g+'"><span class="type-number">'+g+'</span><span><strong>Grade '+g+'</strong><small>'+deletedExercisesCache.filter(x=>Number(x.grade)===g).length+' deleted exercises</small></span></button>').join("")+'</div>';
     list.querySelectorAll("[data-deleted-grade]").forEach(b=>b.addEventListener("click",()=>renderDeletedSections(Number(b.dataset.deletedGrade))));
   };
   const renderDeletedSections=grade=>{
     deletedCurrentGrade=grade;const list=document.getElementById("deletedItemsList"),path=document.getElementById("deletedItemsPath");if(!list||!path)return;
-    const sections=[...new Set(deletedExercisesCache.filter(x=>Number(x.grade)===grade).map(x=>x.section))].sort();
+    const sections=teacherSections;
     renderTeacherBreadcrumb("deletedItemsPath",[{label:"Deleted Items",action:renderDeletedGrades},{label:"Grade "+grade},{label:"Choose a section"}]);
     list.innerHTML='<div class="all-exercises-grid">'+sections.map(section=>'<button class="type-card all-exercises-large-card" data-deleted-section="'+escapeHtml(section)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(section)+'</strong><small>'+deletedExercisesCache.filter(x=>Number(x.grade)===grade&&x.section===section).length+' exercises</small></span></button>').join("")+'</div>';
     list.querySelectorAll("[data-deleted-section]").forEach(b=>b.addEventListener("click",()=>renderDeletedTypes(grade,b.dataset.deletedSection)));
   };
   const renderDeletedTypes=(grade,section)=>{
     deletedCurrentGrade=grade;deletedCurrentSection=section;const list=document.getElementById("deletedItemsList"),path=document.getElementById("deletedItemsPath");if(!list||!path)return;
-    const rows=deletedExercisesCache.filter(x=>Number(x.grade)===grade&&x.section===section),types=[...new Set(rows.map(x=>x.question_type||section))].sort();
+    const rows=deletedExercisesCache.filter(x=>Number(x.grade)===grade&&x.section===section),types=getTeacherTypes(grade,section);
     renderTeacherBreadcrumb("deletedItemsPath",[{label:"Deleted Items",action:renderDeletedGrades},{label:"Grade "+grade,action:()=>renderDeletedSections(grade)},{label:section},{label:"Choose a type"}]);
     list.innerHTML='<div class="all-exercises-grid">'+types.map(type=>'<button class="type-card all-exercises-large-card" data-deleted-type="'+escapeHtml(type)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(type)+'</strong><small>'+rows.filter(x=>(x.question_type||section)===type).length+' exercises</small></span></button>').join("")+'</div>';
     list.querySelectorAll("[data-deleted-type]").forEach(b=>b.addEventListener("click",()=>renderDeletedActivities(grade,section,b.dataset.deletedType)));
