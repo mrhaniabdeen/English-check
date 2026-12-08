@@ -1124,8 +1124,8 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       ? '<div class="listening-questions grammar-dialogue-student" dir="ltr"><section class="question-card"><h3>Complete the dialogue</h3>' +
         (Array.isArray(questions[0]?.dialogue_turns) ? questions[0].dialogue_turns : []).map((turn, turnIndex) => {
           const speaker = ["A","B","A","B","A","B","A"][turnIndex];
-          const dialogueText = String(turn).replace(/^\\s*SPEAKER\\s+[AB]\\s*:\\s*/i, "");
-          const inline = escapeHtml(dialogueText).replace(/\\{([1-5])\\}/g, (_, number) => {
+          const dialogueText = String(turn).replace(/^\s*SPEAKER\s+[AB]\s*:\s*/i, "");
+          const inline = escapeHtml(dialogueText).replace(/\{([1-5])\}/g, (_, number) => {
             const itemIndex = Number(number) - 1, item = questions[itemIndex] || {};
             return '<span class="grammar-inline-choices" role="group" aria-label="Item ' + number + '">' +
               (item.options || []).slice(0,2).map((option, optionIndex) => '<label class="grammar-inline-choice" style="display:inline-flex;vertical-align:middle;margin:0 3px;cursor:pointer"><input required type="radio" name="q' + itemIndex + '" value="' + optionIndex + '" style="position:absolute;opacity:0;width:1px;height:1px"><span style="display:inline-block;border:1px solid #8b95a5;border-radius:6px;padding:3px 9px;background:#fff;color:#243044">' + escapeHtml(option) + '</span></label>').join("") +
