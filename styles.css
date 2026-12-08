@@ -562,10 +562,10 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 
 /* Teacher Panel primary dashboard cards */
 .teacher-tools-heading { display:flex; flex-direction:column; align-items:stretch; gap:18px; }
-.teacher-dashboard-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; width:100%; }
+.teacher-dashboard-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); grid-template-rows:repeat(3,minmax(148px,auto)); gap:16px; width:100%; }
 .teacher-dashboard-card {
   display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:9px;
-  min-height:158px; padding:22px; border:1px solid #dce5f3; border-radius:17px;
+  min-height:148px; min-width:0; width:100%; padding:18px; border:1px solid #dce5f3; border-radius:17px;
   background:linear-gradient(145deg,#fff,#f7f9ff); color:#26344f; text-align:left;
   font-family:"Nunito",sans-serif; cursor:pointer; box-shadow:0 6px 18px #252b4d0b;
   transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
@@ -578,6 +578,9 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
   background:#eeeaff; color:#6254cb; font-size:25px; font-weight:900;
 }
 .teacher-dashboard-add { border-color:#c9c2ff; background:linear-gradient(145deg,#fff,#f5f2ff); }
+.teacher-dashboard-future { border-style:dashed; border-color:#cbd3e2; background:#f8f9fc; color:#7b8498; cursor:default; box-shadow:none; }
+.teacher-dashboard-future .teacher-dashboard-icon { background:#edf0f5; color:#8b95a8; }
+.teacher-dashboard-future:hover { transform:none; border-color:#cbd3e2; box-shadow:none; }
 .teacher-dashboard-add .teacher-dashboard-icon { background:#7565e8; color:#fff; }
 .teacher-secondary-actions { display:flex; flex-wrap:wrap; gap:9px; width:100%; }
 .teacher-secondary-actions .edit-exercise-button { min-height:42px; padding:0 13px; }
@@ -588,8 +591,10 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .deleted-exercise-preview > p { color:#69758c; line-height:1.6; }
 .teacher-activity-group > details { margin:10px 0; }
 @media (max-width:650px) {
-  .teacher-dashboard-grid { grid-template-columns:1fr; }
-  .teacher-dashboard-card { min-height:126px; padding:18px; }
+  .teacher-dashboard-grid { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto; }
+  .teacher-dashboard-card { min-height:126px; padding:14px; }
+  .teacher-dashboard-card strong { font-size:15px; }
+  .teacher-dashboard-card small { font-size:11px; }
   .teacher-secondary-actions { display:grid; grid-template-columns:1fr 1fr; }
   .teacher-secondary-actions button { min-height:44px; }
   .all-exercises-preview-actions { flex-direction:column; }
