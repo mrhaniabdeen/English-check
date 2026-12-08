@@ -1119,9 +1119,41 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         previewAudioMarkup='<section class="question-card student-audio-player"><h3>Listening audio</h3><p class="editor-error">No audio file is attached to this activity.</p></section>';
       }
     }
-    setView('<div class="preview-notice"><strong>Teacher preview</strong> · Answers are checked here only; nothing is saved.</div><nav id="previewBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><button class="back-link" data-action="' + (allExercisesReturnToList ? "all-exercises-current" : "preview-section") + '" data-preview-section="' + escapeHtml(ex.section) + '">← Back to exercises</button><h2 class="view-title">' + escapeHtml(ex.title || "Exercise") + '</h2><p class="view-description">' + escapeHtml(ex.instructions || "Choose the correct answer.") + '</p>' + previewAudioMarkup + '<form id="teacherPreviewForm"><div class="listening-questions">' +
+    const isGrammarDialogue = isGrade12GrammarDialogue(ex.grade, ex.section, ex.question_type);
+    const grammarDialogueMarkup = isGrammarDialogue
+      ? '<div class="listening-questions grammar-dialogue-student" dir="ltr"><section class="question-card"><h3>Complete the dialogue</h3>' +
+        (Array.isArray(questions[0]?.dialogue_turns) ? questions[0].dialogue_turns : []).map((turn, turnIndex) => {
+          const speaker = ["A","B","A","B","A","B","A"][turnIndex];
+          const dialogueText = String(turn).replace(/^\\s*SPEAKER\\s+[AB]\\s*:\\s*/i, "");
+          const inline = escapeHtml(dialogueText).replace(/\\{([1-5])\\}/g, (_, number) => {
+            const itemIndex = Number(number) - 1, item = questions[itemIndex] || {};
+            return '<span class="grammar-inline-choices" role="group" aria-label="Item ' + number + '">' +
+              (item.options || []).slice(0,2).map((option, optionIndex) => '<label class="grammar-inline-choice" style="display:inline-flex;vertical-align:middle;margin:0 3px;cursor:pointer"><input required type="radio" name="q' + itemIndex + '" value="' + optionIndex + '" style="position:absolute;opacity:0;width:1px;height:1px"><span style="display:inline-block;border:1px solid #8b95a5;border-radius:6px;padding:3px 9px;background:#fff;color:#243044">' + escapeHtml(option) + '</span></label>').join("") +
+              '</span>';
+          });
+          return '<p class="grammar-dialogue-line"><strong>SPEAKER ' + speaker + ':</strong> ' + inline + '</p>';
+        }).join("") +
+        '</section>' + questions.map((q,i) => '<div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div>').join("") + '</div>'
+      : "";
+    const standardPreviewQuestions = '<div class="listening-questions">' +
       questions.map((q,i) => ([11, 12].includes(Number(ex.grade)) && ex.section === "Listening" && ["Listening 1", "Listening 2"].includes(ex.question_type) && !(Number(ex.grade) === 12 && ex.question_type === "Listening 1") && i === 4 ? '<div class="listening-part-two-title">' + (Number(ex.grade) === 12 && ex.question_type === "Listening 2" ? "Listen to Part 2 and choose the correct answer." : "Now listen to Part Two and for each item, choose the correct option.") + '</div>' : '') + '<section class="question-card"><h3>' + ([11, 12].includes(Number(ex.grade)) && ex.section === "Listening" && ["Listening 1", "Listening 2"].includes(ex.question_type) && !(Number(ex.grade) === 12 && ex.question_type === "Listening 1") ? '' : (i+1) + '. ') + escapeHtml(normalizeGrade12QuestionText(q.text, ex.grade, ex.section, ex.question_type)) + '</h3>' + (q.type === "short_answer" ? '<label class="short-answer-response">Your answer<textarea required rows="3" name="q' + i + '" autocomplete="off" placeholder="Write your answer here"></textarea></label>' : '<div class="answer-options">' + (q.options || []).map((opt,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(opt) + '</span></label>').join("") + '</div>') + '<div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") +
-      '</div><button class="teacher-submit" type="submit">Check my answers</button><div id="previewResult"></div></form>');
+      '</div>';
+    setView('<div class="preview-notice"><strong>Teacher preview</strong> · Answers are checked here only; nothing is saved.</div><nav id="previewBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><button class="back-link" data-action="' + (allExercisesReturnToList ? "all-exercises-current" : "preview-section") + '" data-preview-section="' + escapeHtml(ex.section) + '">← Back to exercises</button><h2 class="view-title">' + escapeHtml(ex.title || "Exercise") + '</h2><p class="view-description">' + escapeHtml(ex.instructions || "Choose the correct answer.") + '</p>' + previewAudioMarkup + '<form id="teacherPreviewForm">' +
+      (isGrammarDialogue ? grammarDialogueMarkup : standardPreviewQuestions) +
+      '<button class="teacher-submit" type="submit">Check my answers</button><div id="previewResult"></div></form>');
+    if (isGrammarDialogue) {
+      const previewForm = document.getElementById("teacherPreviewForm");
+      previewForm?.addEventListener("change", event => {
+        const radio = event.target.closest('input[type="radio"][name^="q"]');
+        if (!radio) return;
+        previewForm.querySelectorAll('input[name="' + radio.name + '"]').forEach(input => {
+          const chip = input.nextElementSibling;
+          if (!chip) return;
+          chip.style.background = input.checked ? "#dbeafe" : "#fff";
+          chip.style.borderColor = input.checked ? "#2563eb" : "#8b95a5";
+        });
+      });
+    }
     renderTeacherBreadcrumb("previewBreadcrumb",[{label:"Preview as a Student",action:showTeacherPreviewGrades},{label:"Grade "+ex.grade,action:()=>showTeacherPreviewHome(ex.grade)},{label:ex.section,action:()=>showTeacherPreviewTypes(ex.section)},{label:ex.question_type,action:()=>showTeacherPreviewExercises(ex.section,ex.question_type)},{label:ex.title||"Exercise"}]);
     document.getElementById("teacherPreviewForm")?.addEventListener("submit", (event) => {
       event.preventDefault(); const form = event.currentTarget; let score = 0;
