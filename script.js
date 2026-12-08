@@ -441,10 +441,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       document.getElementById("writingSetup").hidden = !writing;
       document.getElementById("mcqSetup").hidden = writing;
       refreshQuestionTypes();
+      configureGrade12Listening1();
     });
-    gradeSelect?.addEventListener("change", refreshQuestionTypes);
-    typeSelect?.addEventListener("change", renderQuestionCardsForSelection);
+    gradeSelect?.addEventListener("change", () => { refreshQuestionTypes(); configureGrade12Listening1(); });
+    typeSelect?.addEventListener("change", () => { renderQuestionCardsForSelection(); configureGrade12Listening1(); });
+    editorForm?.querySelector('[name="semester"]')?.addEventListener("change", configureGrade12Listening1);
     renderQuestionCardsForSelection();
+    configureGrade12Listening1();
     document.getElementById("addQuestionButton")?.addEventListener("click", () => {
       if (getFixedQuestionLayout(gradeSelect?.value, sectionSelect?.value, typeSelect?.value)) return;
       questionContainer.insertAdjacentHTML("beforeend", renderQuestionEditor({}, questionContainer.children.length, 0, null, ""));
