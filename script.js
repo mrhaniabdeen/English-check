@@ -564,19 +564,30 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     document.getElementById("exerciseEditorForm")?.addEventListener("click", (event) => event.stopPropagation());
 
 
-    if (exercise && !isEditing) {
+
+    if (isEditing && deletedItemsReturnToList) {
+      renderTeacherBreadcrumb("exerciseEditorBreadcrumb",[
+        {label:"Deleted Items",action:()=>{deletedCurrentGrade=null;deletedCurrentSection=null;deletedCurrentType=null;showTeacherPanel(TEACHER_EMAIL);const p=document.getElementById("deletedItemsPanel");if(p)p.hidden=false;loadDeletedExercises();}},
+        {label:"Grade "+initialGrade,action:()=>{deletedCurrentGrade=initialGrade;deletedCurrentSection=null;deletedCurrentType=null;restoreDeletedItemsView();}},
+        {label:initialSection,action:()=>{deletedCurrentGrade=initialGrade;deletedCurrentSection=initialSection;deletedCurrentType=null;restoreDeletedItemsView();}},
+        {label:initialQuestionType,action:()=>restoreDeletedItemsView()},
+        {label:"Exercise "+Number(exercise?.exercise_number||1)}
+      ]);
+    } else if (exercise && !isEditing) {
       renderTeacherBreadcrumb("exerciseEditorBreadcrumb",[
         {label:"Add Exercise",action:showAddExerciseGrades},
         {label:"Grade "+initialGrade,action:()=>showAddExerciseGradesFromGrade(initialGrade)},
         {label:initialSection,action:()=>showAddExerciseGradesFromSection(initialGrade,initialSection)},
-        {label:initialQuestionType}
+        {label:initialQuestionType,action:()=>showAddExerciseGradesFromSection(initialGrade,initialSection)},
+        {label:"Exercise "+Number(exercise?.exercise_number||1)}
       ]);
     } else if (isEditing) {
       renderTeacherBreadcrumb("exerciseEditorBreadcrumb",[
         {label:"Edit Exercise",action:()=>openEditHierarchyAt()},
         {label:"Grade "+initialGrade,action:()=>openEditHierarchyAt(initialGrade)},
         {label:initialSection,action:()=>openEditHierarchyAt(initialGrade,initialSection)},
-        {label:initialQuestionType}
+        {label:initialQuestionType,action:()=>openEditHierarchyAt(initialGrade,initialSection,initialQuestionType)},
+        {label:"Exercise "+Number(exercise?.exercise_number||1)}
       ]);
     }
     document.getElementById("exerciseEditorForm")?.addEventListener("submit", async (event) => {
