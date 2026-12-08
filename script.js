@@ -1756,7 +1756,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
             return { submission, exercise, stateLabel, score };
           });
           const activityMarkup = activities.map(({submission,exercise,stateLabel,score}) =>
-            '<details class="teacher-portfolio-activity"><summary><strong>' + escapeHtml(exercise.title || "Untitled activity") +
+            '<details class="teacher-portfolio-activity" data-portfolio-exercise="' + escapeHtml(exercise.id) + '" data-portfolio-grade="' + Number(student.grade) + '" data-portfolio-section="' + escapeHtml(exercise.section || "") + '" data-portfolio-type="' + escapeHtml(exercise.question_type || "") + '"><summary><strong>' + escapeHtml(exercise.title || "Untitled activity") +
             '</strong><span>' + score + '</span><span class="teacher-student-state">' + escapeHtml(stateLabel) +
             '</span></summary><div class="teacher-submission-details"><p>' + escapeHtml(exercise.section || "") +
             ' · ' + escapeHtml(exercise.question_type || "") + ' · ' +
@@ -1783,7 +1783,50 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           '><summary><strong>Grade ' + escapeHtml(grade) + '</strong><span>' + learners.length +
           ' student(s)</span></summary><div class="teacher-grade-activities">' + learnerMarkup + '</div></details>';
       }).join("");
-      target.innerHTML = gradeMarkup || '<p class="editor-empty">No student accounts found.</p>';
+      target.innerHTML = '<nav id="teacherPortfoliosBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><div id="teacherPortfoliosHierarchy"></div><div id="teacherPortfoliosData" hidden>' + (gradeMarkup || '<p class="editor-empty">No student accounts found.</p>') + '</div>';
+      const portfoliosNav=document.getElementById("teacherPortfoliosHierarchy"),portfoliosData=document.getElementById("teacherPortfoliosData");
+      let portfolioGrade=null,portfolioSection=null,portfolioType=null;
+      const portfolioRowsForGrade=g=>submissions.filter(row=>Number((students||[]).find(st=>st.id===row.student_id)?.grade)===Number(g));
+      const renderPortfolioGrades=()=>{
+        portfoliosData.hidden=true;
+        renderTeacherBreadcrumb("teacherPortfoliosBreadcrumb",[{label:"Students Portfolios",action:renderPortfolioGrades},{label:"Choose a grade"}]);
+        const grades=[...new Set((students||[]).map(st=>Number(st.grade)||0))].sort((a,b)=>a-b);
+        portfoliosNav.innerHTML='<div class="all-exercises-grid">'+grades.map(g=>'<button class="type-card all-exercises-large-card" data-portfolio-grade="'+g+'"><span class="type-number">'+g+'</span><span><strong>Grade '+g+'</strong><small>'+portfolioRowsForGrade(g).length+' submitted activity record(s)</small></span></button>').join("")+'</div>';
+      };
+      const renderPortfolioSections=g=>{
+        portfolioGrade=g;portfoliosData.hidden=true;
+        renderTeacherBreadcrumb("teacherPortfoliosBreadcrumb",[{label:"Students Portfolios",action:renderPortfolioGrades},{label:"Grade "+g},{label:"Choose a section"}]);
+        const rows=portfolioRowsForGrade(g),sections=[...new Set(rows.map(row=>exerciseMap.get(row.exercise_id)?.section).filter(Boolean))].sort();
+        portfoliosNav.innerHTML='<div class="all-exercises-grid">'+sections.map(section=>'<button class="type-card all-exercises-large-card" data-portfolio-section="'+escapeHtml(section)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(section)+'</strong></span></button>').join("")+'</div>';
+      };
+      const renderPortfolioTypes=section=>{
+        portfolioSection=section;portfoliosData.hidden=true;
+        renderTeacherBreadcrumb("teacherPortfoliosBreadcrumb",[{label:"Students Portfolios",action:renderPortfolioGrades},{label:"Grade "+portfolioGrade,action:()=>renderPortfolioSections(portfolioGrade)},{label:section},{label:"Choose a type"}]);
+        const rows=portfolioRowsForGrade(portfolioGrade).filter(row=>exerciseMap.get(row.exercise_id)?.section===section),types=[...new Set(rows.map(row=>exerciseMap.get(row.exercise_id)?.question_type).filter(Boolean))].sort();
+        portfoliosNav.innerHTML='<div class="all-exercises-grid">'+types.map(type=>'<button class="type-card all-exercises-large-card" data-portfolio-type="'+escapeHtml(type)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(type)+'</strong></span></button>').join("")+'</div>';
+      };
+      const renderPortfolioActivities=type=>{
+        portfolioType=type;portfoliosData.hidden=true;
+        renderTeacherBreadcrumb("teacherPortfoliosBreadcrumb",[{label:"Students Portfolios",action:renderPortfolioGrades},{label:"Grade "+portfolioGrade,action:()=>renderPortfolioSections(portfolioGrade)},{label:portfolioSection,action:()=>renderPortfolioTypes(portfolioSection)},{label:type}]);
+        const rows=portfolioRowsForGrade(portfolioGrade).filter(row=>{const ex=exerciseMap.get(row.exercise_id)||{};return ex.section===portfolioSection&&ex.question_type===type;});
+        const ids=[...new Set(rows.map(row=>row.exercise_id))];
+        portfoliosNav.innerHTML='<div class="all-exercises-activity-list">'+ids.map(id=>{const ex=exerciseMap.get(id)||{};return '<button class="exercise-row" data-portfolio-activity="'+escapeHtml(id)+'"><strong>'+escapeHtml(ex.title||"Untitled activity")+'</strong><small>'+rows.filter(row=>row.exercise_id===id).length+' student submission(s)</small></button>';}).join("")+'</div>';
+      };
+      const showPortfolioActivity=id=>{
+        portfoliosNav.innerHTML="";portfoliosData.hidden=false;
+        portfoliosData.querySelectorAll("[data-portfolio-exercise]").forEach(node=>{node.hidden=node.dataset.portfolioExercise!==id;});
+        portfoliosData.querySelectorAll(".teacher-portfolio-student").forEach(node=>{node.hidden=!node.querySelector('[data-portfolio-exercise="'+id+'"]');});
+        portfoliosData.querySelectorAll(".teacher-grade-group").forEach(node=>{node.hidden=node.querySelector('[data-portfolio-exercise="'+id+'"]')===null;});
+        const ex=exerciseMap.get(id)||{};
+        renderTeacherBreadcrumb("teacherPortfoliosBreadcrumb",[{label:"Students Portfolios",action:renderPortfolioGrades},{label:"Grade "+portfolioGrade,action:()=>renderPortfolioSections(portfolioGrade)},{label:portfolioSection,action:()=>renderPortfolioTypes(portfolioSection)},{label:portfolioType,action:()=>renderPortfolioActivities(portfolioType)},{label:ex.title||"Activity"}]);
+      };
+      portfoliosNav.onclick=event=>{
+        const g=event.target.closest("[data-portfolio-grade]");if(g){renderPortfolioSections(Number(g.dataset.portfolioGrade));return;}
+        const sec=event.target.closest("[data-portfolio-section]");if(sec){renderPortfolioTypes(sec.dataset.portfolioSection);return;}
+        const type=event.target.closest("[data-portfolio-type]");if(type){renderPortfolioActivities(type.dataset.portfolioType);return;}
+        const activity=event.target.closest("[data-portfolio-activity]");if(activity)showPortfolioActivity(activity.dataset.portfolioActivity);
+      };
+      renderPortfolioGrades();
       status.textContent = (students || []).length + " student portfolio(s) · " + submissions.length + " submitted activity record(s).";
       target.onclick = event => {
         const button = event.target.closest("[data-print-student-report]");
