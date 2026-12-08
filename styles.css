@@ -460,3 +460,26 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .writing-instructions-box h3,.writing-chart-box h3,.writing-task-box h3 { margin-top:0; }
 .writing-chart-box { border:1px solid #dce4ef; background:#f8fbff; }
 .writing-task-box textarea { width:100%; min-height:220px; resize:vertical; line-height:1.7; }
+
+
+/* Student activity status cards and My Results */
+.exercise-card {display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;padding:20px;border:1px solid #dce5f3;border-radius:18px;background:#fff;color:var(--ink);text-align:left;font-family:inherit;cursor:pointer;box-shadow:0 5px 16px #252b4d0a;transition:transform .2s,box-shadow .2s,border-color .2s}
+.exercise-card:hover,.exercise-row:hover {transform:translateY(-2px);box-shadow:0 10px 22px #30345b12}
+.exercise-card.has-submission,.exercise-row.has-submission {border-color:#cbdcf5;background:#fff;opacity:1}
+.exercise-grade {color:#315f9e;font-weight:800}
+.exercise-reopen-ready {color:#287a55;font-weight:800}
+.exercise-card small,.exercise-row small {color:#68738a;line-height:1.45}
+.student-results-list {display:grid;gap:14px;max-width:850px}
+.student-result-card {border:1px solid #dce5f3;border-radius:16px;background:#fff;overflow:hidden}
+.student-result-card summary {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;cursor:pointer;list-style:none}
+.student-result-card summary::-webkit-details-marker {display:none}
+.student-result-card summary strong,.student-result-card summary small {display:block}
+.student-result-card summary small {margin-top:5px;color:#77809a}
+.student-result-score {color:#315f9e;font-weight:900;text-align:right}
+.student-result-details {padding:0 20px 20px}
+.student-result-details>p {color:#68738a;font-size:13px}
+.result-answer,.result-feedback,.result-motivation {margin-top:12px;padding:14px 16px;border-radius:12px;background:#f6f8fc}
+.result-answer p,.result-feedback p,.result-motivation p {margin:7px 0 0;white-space:pre-wrap;line-height:1.6}
+.result-feedback {border-left:3px solid #7c9bc8}
+.result-motivation {border-left:3px solid #5caa85;background:#f3faf6}
+.result-retry {font-weight:700}
