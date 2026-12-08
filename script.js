@@ -67,8 +67,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const { data, error } = await supabaseClient.auth.signInWithPassword({ email: studentEmailFromCode(code), password });
         if (error || !data.user) throw new Error("The student code or password is incorrect.");
         if ((data.user.email || "").toLowerCase() === TEACHER_EMAIL) { await supabaseClient.auth.signOut(); throw new Error("Please use Teacher Login for this account."); }
-        const { data: profile, error: profileError } = await supabaseClient.from("student_profiles").select("id,full_name,student_code,grade,semester,must_change_password").eq("id", data.user.id).single();
-        if (profileError || !profile) throw new Error("Student profile could not be loaded. Please contact your teacher.");
+        const { data: profile, error: profileError } = await supabaseClient.from("student_profiles").select("id,full_name,student_code,grade,semester,must_change_password,is_active").eq("id", data.user.id).single();
+        if (profileError || !profile || profile.is_active === false) { await supabaseClient.auth.signOut(); throw new Error("This student account is deactivated or unavailable. Please contact your teacher."); }
         currentStudentProfile = profile; teacherSessionActive = false; setStudentHeader();
         if (profile.must_change_password) showStudentPasswordChange(); else showHome();
       } catch (error) { errorBox.textContent = error.message || "Login failed. Please try again."; button.disabled = false; button.textContent = "Login"; }
@@ -113,8 +113,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!user) return;
     if ((user.email || "").toLowerCase() === TEACHER_EMAIL) { teacherSessionActive = true; return; }
     if (!(user.email || "").toLowerCase().endsWith("@students.englishcheck.app")) { await supabaseClient.auth.signOut(); return; }
-    const { data: profile, error } = await supabaseClient.from("student_profiles").select("id,full_name,student_code,grade,semester,must_change_password").eq("id", user.id).single();
-    if (error || !profile) { await supabaseClient.auth.signOut(); return; }
+    const { data: profile, error } = await supabaseClient.from("student_profiles").select("id,full_name,student_code,grade,semester,must_change_password,is_active").eq("id", user.id).single();
+    if (error || !profile || profile.is_active === false) { await supabaseClient.auth.signOut(); return; }
     currentStudentProfile = profile; setStudentHeader();
     if (profile.must_change_password) showStudentPasswordChange(); else showHome();
   };
@@ -376,7 +376,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
     if (!list || !supabaseClient) return;
     list.innerHTML = "<p>Loading exercises...</p>";
     const { data, error } = await supabaseClient.from("exercises")
-      .select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,retry_delay_minutes,time_limit_minutes,available_at,updated_at")
+      .select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,is_active,retry_delay_minutes,time_limit_minutes,available_at,updated_at")
       .order("grade", { ascending: true }).order("section", { ascending: true }).order("exercise_number", { ascending: true });
     if (error) {
       list.innerHTML = "<p class='editor-error'>Unable to load exercises. Please refresh and try again.</p>";
@@ -389,8 +389,10 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
     }
     list.innerHTML = teacherExercises.map((exercise) => `
       <article class="teacher-exercise-row">
-        <div><strong>${escapeHtml(exercise.title)}</strong><small>Grade ${exercise.grade} · Semester ${exercise.semester || 1} · ${escapeHtml(exercise.section)} · ${escapeHtml(exercise.question_type || "General")}</small><small>${exercise.time_limit_minutes ? "Time limit: " + exercise.time_limit_minutes + " min" : "No time limit"} · ${exercise.available_at ? "Opens: " + new Date(exercise.available_at).toLocaleString() : "Available immediately"}</small><span class="exercise-status ${exercise.is_published ? "published" : ""}">${exercise.is_published ? "Published" : "Draft"}</span></div>
+        <div><strong>${escapeHtml(exercise.title)}</strong><small>Grade ${exercise.grade} · Semester ${exercise.semester || 1} · ${escapeHtml(exercise.section)} · ${escapeHtml(exercise.question_type || "General")}</small><small>${exercise.time_limit_minutes ? "Time limit: " + exercise.time_limit_minutes + " min" : "No time limit"} · ${exercise.available_at ? "Opens: " + new Date(exercise.available_at).toLocaleString() : "Available immediately"}</small><span class="exercise-status ${exercise.is_active ? "published" : ""}">${exercise.is_active ? "Active" : "Deactivated"}</span><span class="exercise-status ${exercise.is_published ? "published" : ""}">${exercise.is_published ? "Published" : "Draft"}</span></div>
+        <button type="button" class="edit-exercise-button" data-preview-managed-exercise="${exercise.id}">Open / Preview</button>
         <button type="button" class="edit-exercise-button" data-edit-exercise="${exercise.id}">Edit</button>
+        <button type="button" class="edit-exercise-button" data-toggle-exercise="${exercise.id}">${exercise.is_active ? "Deactivate" : "Activate"}</button>
       </article>`).join("");
     list.querySelectorAll("[data-edit-exercise]").forEach((button) => button.addEventListener("click", async () => {
       button.disabled = true;
@@ -398,7 +400,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       try {
         // Fetch the selected exercise again so the editor always receives the complete JSONB content.
         const { data: exercise, error: exerciseError } = await supabaseClient.from("exercises")
-          .select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,retry_delay_minutes,time_limit_minutes,available_at,updated_at")
+          .select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,is_active,retry_delay_minutes,time_limit_minutes,available_at,updated_at")
           .eq("id", exerciseId).single();
         if (exerciseError) throw exerciseError;
         let exerciseContent = exercise?.content;
@@ -419,6 +421,29 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
         window.alert("Could not load this exercise. Please try again. Your saved data has not been changed.");
       } finally {
         button.disabled = false;
+      }
+    }));
+    list.querySelectorAll("[data-preview-managed-exercise]").forEach((button) => button.addEventListener("click", () => {
+      showTeacherPreviewExercise(button.dataset.previewManagedExercise);
+    }));
+    list.querySelectorAll("[data-toggle-exercise]").forEach((button) => button.addEventListener("click", async () => {
+      const exercise = teacherExercises.find(item => item.id === button.dataset.toggleExercise);
+      if (!exercise) return;
+      const nextActive = !exercise.is_active;
+      const action = nextActive ? "activate" : "deactivate";
+      if (!window.confirm("Are you sure you want to " + action + " this activity? All student submissions and results will be kept.")) return;
+      button.disabled = true;
+      button.textContent = nextActive ? "Activating..." : "Deactivating...";
+      try {
+        const { error: updateError } = await supabaseClient.from("exercises")
+          .update({ is_active: nextActive }).eq("id", exercise.id);
+        if (updateError) throw updateError;
+        await loadTeacherExercises();
+      } catch (updateError) {
+        console.error("Exercise activation update failed:", updateError);
+        window.alert("Could not update this activity: " + (updateError.message || "Please try again."));
+        button.disabled = false;
+        button.textContent = nextActive ? "Activate" : "Deactivate";
       }
     }));
   };
@@ -630,7 +655,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
     list.innerHTML = "<p>Loading students...</p>";
     if (status) status.textContent = "";
     const { data, error } = await supabaseClient.from("student_profiles")
-      .select("full_name,student_code,grade,semester,phone,must_change_password")
+      .select("id,full_name,student_code,grade,semester,phone,must_change_password,is_active")
       .order("grade", { ascending: true })
       .order("semester", { ascending: true })
       .order("full_name", { ascending: true });
@@ -645,6 +670,30 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
     const gradeFilter = document.getElementById("studentListGrade");
     const semesterFilter = document.getElementById("studentListSemester");
     list.onclick = async (event) => {
+      const toggleStudentButton = event.target.closest("[data-toggle-student]");
+      if (toggleStudentButton && !toggleStudentButton.disabled) {
+        const student = students.find(item => item.id === toggleStudentButton.dataset.toggleStudent);
+        if (!student) return;
+        const nextActive = !student.is_active;
+        const action = nextActive ? "activate" : "deactivate";
+        if (!window.confirm("Are you sure you want to " + action + " " + student.full_name + "? Their results and submissions will be kept.")) return;
+        toggleStudentButton.disabled = true;
+        toggleStudentButton.textContent = nextActive ? "Activating..." : "Deactivating...";
+        try {
+          const { error: updateError } = await supabaseClient.from("student_profiles")
+            .update({ is_active: nextActive }).eq("id", student.id);
+          if (updateError) throw updateError;
+          student.is_active = nextActive;
+          if (status) status.textContent = student.full_name + " was " + (nextActive ? "activated." : "deactivated. Existing results were preserved.");
+          render();
+        } catch (updateError) {
+          console.error("Student activation update failed:", updateError);
+          if (status) status.textContent = "Could not update this student: " + (updateError.message || "Please try again.");
+          toggleStudentButton.disabled = false;
+          toggleStudentButton.textContent = nextActive ? "Activate" : "Deactivate";
+        }
+        return;
+      }
       const resetButton = event.target.closest("[data-reset-student-code]");
       if (resetButton && !resetButton.disabled) {
         const code = resetButton.dataset.resetStudentCode;
@@ -715,7 +764,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       }
       list.innerHTML = `
         <div class="student-table-wrap"><table class="student-table">
-          <thead><tr><th>Student name</th><th>Student code</th><th>Grade</th><th>Semester</th><th>Phone</th><th>Default Password</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Student name</th><th>Student code</th><th>Grade</th><th>Semester</th><th>Phone</th><th>Status</th><th>Default Password</th><th>Actions</th></tr></thead>
           <tbody>${filtered.map(student => {
             const password = temporaryStudentPasswords.get(student.student_code) || "";
             const available = Boolean(password);
@@ -726,10 +775,12 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
                 <td>Grade ${escapeHtml(student.grade)}</td>
                 <td>Semester ${escapeHtml(student.semester)}</td>
                 <td>${escapeHtml(student.phone || "—")}</td>
+                <td><span class="exercise-status ${student.is_active ? "published" : ""}">${student.is_active ? "Active" : "Deactivated"}</span></td>
                 <td><code>${password ? escapeHtml(password) : "—"}</code></td>
                 <td class="student-password-actions">
                   <button type="button" class="edit-exercise-button" data-copy-student-code="${escapeHtml(student.student_code)}" ${available ? "" : "disabled"}>${available ? "Copy" : "Copy"}</button>
                   <button type="button" class="edit-exercise-button" data-reset-student-code="${escapeHtml(student.student_code)}">Reset</button>
+                  <button type="button" class="edit-exercise-button" data-toggle-student="${escapeHtml(student.id)}">${student.is_active ? "Deactivate" : "Activate"}</button>
                 </td>
               </tr>`;
           }).join("")}</tbody>
@@ -1355,7 +1406,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
     const target = document.getElementById("sectionExerciseList");
     const { data, error } = await supabaseClient.from("exercises").select("id,title,exercise_number,question_type,available_at,time_limit_minutes")
       .eq("grade", currentStudentProfile.grade).eq("semester", currentStudentProfile.semester).eq("section", section)
-      .eq("is_published", true).order("exercise_number", { ascending: true });
+      .eq("is_published", true).eq("is_active", true).order("exercise_number", { ascending: true });
     if (!target) return;
     if (error) { target.textContent = "Unable to load activities. Please refresh and try again."; return; }
     if (!data?.length) { target.innerHTML = '<p class="editor-empty">No published activities are available here yet.</p>'; return; }
@@ -1396,7 +1447,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
     const target=document.getElementById("studentExerciseList");
     const {data,error}=await supabaseClient.from("exercises").select("id,title,exercise_number,available_at,time_limit_minutes")
       .eq("grade",currentStudentProfile.grade).eq("semester",currentStudentProfile.semester).eq("section",section).eq("question_type",type)
-      .eq("is_published",true).order("exercise_number",{ascending:true});
+      .eq("is_published",true).eq("is_active",true).order("exercise_number",{ascending:true});
     if(!target)return;if(error){target.textContent="Unable to load exercises. Please refresh and try again.";return;}
     if(!data?.length){target.innerHTML='<p class="editor-empty">No published exercises are available in this section yet.</p>';return;}
     const {data:submissions,error:submissionError}=await supabaseClient.from("exercise_submissions")
