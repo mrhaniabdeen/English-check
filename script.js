@@ -300,8 +300,8 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           <label class="publish-toggle" id="standardPublishToggle"><input name="is_published" type="checkbox" ${exercise?.is_published ? "checked" : ""}> Publish this exercise for students</label>
           <div class="editor-actions">
             <button class="teacher-submit" id="standardSaveExerciseButton" type="submit">Save exercise</button>
-            <button class="grade12-save-draft-button" id="grade12SaveDraftButton" type="submit" data-publish-now="false" hidden>حفظ النشاط</button>
-            <button class="grade12-publish-now-button" id="grade12PublishNowButton" type="submit" data-publish-now="true" hidden>نشر الآن</button>
+            <button class="grade12-save-draft-button" id="grade12SaveDraftButton" type="submit" data-publish-now="false" hidden>Save Activity</button>
+            <button class="grade12-publish-now-button" id="grade12PublishNowButton" type="submit" data-publish-now="true" hidden>Publish Now</button>
             <p id="exerciseSaveMessage" role="status"></p>
           </div>
         </form>
@@ -592,7 +592,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         console.error("Exercise save failed:", error);
         message.textContent = "Could not save. Please check your connection and database permissions, then try again.";
         saveButton.disabled = false;
-        saveButton.textContent = customListening1 ? (publishNow ? "نشر الآن" : "حفظ النشاط") : "Save exercise";
+        saveButton.textContent = customListening1 ? (publishNow ? "Publish Now" : "Save Activity") : "Save exercise";
       }
     });
   };
