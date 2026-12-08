@@ -165,7 +165,7 @@ document.addEventListener("DOMContentLoaded", () => {
       : (isWriting ? [{ type: "writing", prompt: "", min_words: 100, max_score: 10, guiding_questions: [] }] : [{ text: "", options: ["", "", ""] }]);
     const writingTask = content[0] || {};
     setView(`
-      <button class="back-link" data-action="teacher-panel">← Back to Teacher Panel</button>
+      <button class="back-link" data-action="${allExercisesReturnToList && exercise?.id ? "all-exercises-current" : "teacher-panel"}">← ${allExercisesReturnToList && exercise?.id ? "Back to exercises" : "Back to Teacher Panel"}</button>
       <div class="teacher-panel">
         <p class="eyebrow">ENGLISH CHECK · EXERCISE EDITOR</p>
         <h2 class="view-title">${exercise ? "Edit exercise" : "Add a new exercise"}</h2>
@@ -523,7 +523,13 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
   };
 
   let allExercisesCache = [];
+  let allExercisesCurrentGrade = null;
+  let allExercisesCurrentSection = null;
+  let allExercisesReturnToList = false;
   const renderAllExercisesSection = (grade, section) => {
+    allExercisesCurrentGrade = grade;
+    allExercisesCurrentSection = section;
+    allExercisesReturnToList = false;
     const content = document.getElementById("allExercisesContent");
     const path = document.getElementById("allExercisesPath");
     if (!content || !path) return;
@@ -531,7 +537,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
     path.innerHTML = '<button type="button" class="back-link" data-all-back-sections>← Sections</button> / Grade ' + grade + ' / ' + escapeHtml(section);
     content.innerHTML = rows.length ? '<div class="all-exercises-activity-list">' + rows.map(x => `
       <article class="teacher-exercise-row all-exercises-activity">
-        <div class="all-exercises-activity-info"><strong>${escapeHtml(x.title || "Exercise " + x.exercise_number)}</strong><small>${escapeHtml(x.question_type || section)} · Semester ${x.semester || 1}</small><span class="exercise-status ${x.is_active ? "published" : ""}">${x.is_active ? "Active" : "Deactivated"}</span><span class="exercise-status ${x.is_published ? "published" : ""}">${x.is_published ? "Published" : "Draft"}</span></div>
+        <div class="all-exercises-activity-info"><strong>${escapeHtml(x.title || "Exercise " + x.exercise_number)}</strong><small>${escapeHtml(x.question_type || section)} · Semester ${x.semester || 1}</small><div class="all-exercises-statuses"><span class="exercise-status ${x.is_active ? "published" : ""}">${x.is_active ? "Active" : "Deactivated"}</span><span class="exercise-status ${x.is_published ? "published" : ""}">${x.is_published ? "Published" : "Draft"}</span></div></div>
         <div class="all-exercises-actions">
           <button type="button" class="edit-exercise-button" data-all-open="${x.id}">Open / Preview</button>
           <button type="button" class="edit-exercise-button" data-all-edit="${x.id}">Edit</button>
@@ -540,8 +546,12 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
         </div>
       </article>`).join("") + '</div>' : "<p class='editor-empty'>No activities in this section.</p>";
     path.querySelector("[data-all-back-sections]")?.addEventListener("click", () => renderAllExercisesSections(grade));
-    content.querySelectorAll("[data-all-open]").forEach(button => button.addEventListener("click", () => showTeacherPreviewExercise(button.dataset.allOpen)));
+    content.querySelectorAll("[data-all-open]").forEach(button => button.addEventListener("click", () => {
+      allExercisesReturnToList = true;
+      showTeacherPreviewExercise(button.dataset.allOpen);
+    }));
     content.querySelectorAll("[data-all-edit]").forEach(button => button.addEventListener("click", async () => {
+      allExercisesReturnToList = true;
       button.disabled = true;
       try {
         const { data: exercise, error } = await supabaseClient.from("exercises")
@@ -600,7 +610,8 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
     const content = document.getElementById("allExercisesContent");
     const path = document.getElementById("allExercisesPath");
     if (!content || !path) return;
-    path.textContent = "Choose a grade.";
+    path.innerHTML = '<button type="button" class="back-link" data-all-back-panel>← Back to Teacher Panel</button> / Choose a grade';
+    path.querySelector("[data-all-back-panel]")?.addEventListener("click", () => showTeacherPanel(TEACHER_EMAIL));
     content.innerHTML = "<p>Loading grades...</p>";
     const { data, error } = await supabaseClient.from("exercises")
       .select("id,grade,semester,section,question_type,exercise_number,title,is_active,is_published")
@@ -659,7 +670,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
     const { data: keyRow, error: keyError } = await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id", id).maybeSingle();
     if (keyError) { window.alert("Could not load the answer key."); return; }
     const key = keyRow?.answer_key || {};
-    setView('<div class="preview-notice"><strong>Teacher preview</strong> · Answers are checked here only; nothing is saved.</div><button class="back-link" data-action="preview-section" data-preview-section="' + escapeHtml(ex.section) + '">← Back to exercises</button><h2 class="view-title">' + escapeHtml(ex.title || "Exercise") + '</h2><p class="view-description">' + escapeHtml(ex.instructions || "Choose the correct answer.") + '</p><form id="teacherPreviewForm"><div class="listening-questions">' +
+    setView('<div class="preview-notice"><strong>Teacher preview</strong> · Answers are checked here only; nothing is saved.</div><button class="back-link" data-action="' + (allExercisesReturnToList ? "all-exercises-current" : "preview-section") + '" data-preview-section="' + escapeHtml(ex.section) + '">← Back to exercises</button><h2 class="view-title">' + escapeHtml(ex.title || "Exercise") + '</h2><p class="view-description">' + escapeHtml(ex.instructions || "Choose the correct answer.") + '</p><form id="teacherPreviewForm"><div class="listening-questions">' +
       questions.map((q,i) => '<section class="question-card"><h3>' + (i+1) + '. ' + escapeHtml(q.text) + '</h3><div class="answer-options">' + (q.options || []).map((opt,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(opt) + '</span></label>').join("") + '</div><div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") +
       '</div><button class="teacher-submit" type="submit">Check my answers</button><div id="previewResult"></div></form>');
     document.getElementById("teacherPreviewForm")?.addEventListener("submit", (event) => {
@@ -1944,6 +1955,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
     if (action) {
       if (action.dataset.action === "home") showHome();
       if (action.dataset.action === "teacher-panel") showTeacherPanel(TEACHER_EMAIL);
+      if (action.dataset.action === "all-exercises-current" && allExercisesCurrentGrade !== null && allExercisesCurrentSection) renderAllExercisesSection(allExercisesCurrentGrade, allExercisesCurrentSection);
       if (action.dataset.action === "preview-grades") showTeacherPreviewGrades();
       if (action.dataset.action === "preview-home") showTeacherPreviewHome(previewGrade);
       if (action.dataset.action === "preview-section") showTeacherPreviewExercises(action.dataset.previewSection);
