@@ -370,6 +370,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if (specialSettings) specialSettings.hidden = !active;
       if (audioUploadSection) audioUploadSection.hidden = !active;
       if (maxListensSelect) maxListensSelect.value = String(exercise?.max_listens ?? 2);
+      if (active && exercise?.audio_file_path && audioPreview && !audioPreview.dataset.loaded) {
+        audioPreview.dataset.loaded = "loading";
+        supabaseClient.storage.from("listening-audio").createSignedUrl(exercise.audio_file_path, 300).then(({ data, error }) => {
+          if (error || !data?.signedUrl) { audioPreview.dataset.loaded = ""; return; }
+          audioPreview.src = data.signedUrl; audioPreview.hidden = false; audioPreview.dataset.loaded = "true";
+        }).catch(() => { audioPreview.dataset.loaded = ""; });
+      }
       if (standardInstructionsLabel) standardInstructionsLabel.hidden = listening2;
       if (listening2PartOneInstruction) listening2PartOneInstruction.hidden = !listening2;
       if (specialRetryUnit) {
