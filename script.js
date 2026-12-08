@@ -1463,7 +1463,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
                 '</div></details>';
             }).join("");
           return '<details class="teacher-activity-group"><summary><strong>Class ' + escapeHtml(group.rows[0]?.student.class_section || "Unassigned") + '</strong></summary>' +
-            '<details class="teacher-submission-card teacher-activity-group"><summary><strong>' + escapeHtml(exercise.title || "Untitled activity") + '</strong><span>' + group.rows.length + ' submission(s)</span></summary>' +
+            '<details class="teacher-submission-card teacher-activity-group" data-results-exercise="' + escapeHtml(exerciseId) + '" data-results-grade="' + grade + '" data-results-section="' + escapeHtml(exercise.section || "") + '" data-results-type="' + escapeHtml(exercise.question_type || "") + '"><summary><strong>' + escapeHtml(exercise.title || "Untitled activity") + '</strong><span>' + group.rows.length + ' submission(s)</span></summary>' +
             '<div class="teacher-submission-details">' + studentMarkup + '</div></details></details>';
         }).join("");
         const count = activities.reduce((sum, [,group]) => sum + group.rows.length, 0);
@@ -1471,7 +1471,50 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           '</strong><span>' + activities.length + ' activit(y/ies) · ' + count + ' submission(s)</span></summary>' +
           '<div class="teacher-grade-activities">' + activityMarkup + '</div></details>';
       }).join("");
-      target.innerHTML = '<div class="teacher-submission-list">' + gradeMarkup + '</div>';
+      target.innerHTML = '<nav id="teacherResultsBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><div id="teacherResultsHierarchy"></div><div id="teacherResultsData" hidden><div class="teacher-submission-list">' + gradeMarkup + '</div></div>';
+      const resultsNav=document.getElementById("teacherResultsHierarchy"), resultsData=document.getElementById("teacherResultsData");
+      let resultNavGrade=null,resultNavSection=null,resultNavType=null;
+      const resultRowsForGrade=g=>submissions.filter(row=>Number(studentMap.get(row.student_id)?.grade)===Number(g));
+      const renderResultGrades=()=>{
+        resultsData.hidden=true;
+        renderTeacherBreadcrumb("teacherResultsBreadcrumb",[{label:"Students Results",action:renderResultGrades},{label:"Choose a grade"}]);
+        const grades=[...new Set(submissions.map(row=>Number(studentMap.get(row.student_id)?.grade)||0))].sort((a,b)=>a-b);
+        resultsNav.innerHTML='<div class="all-exercises-grid">'+grades.map(g=>'<button class="type-card all-exercises-large-card" data-result-grade="'+g+'"><span class="type-number">'+g+'</span><span><strong>Grade '+g+'</strong><small>'+resultRowsForGrade(g).length+' submission(s)</small></span></button>').join("")+'</div>';
+      };
+      const renderResultSections=g=>{
+        resultNavGrade=g;resultsData.hidden=true;
+        renderTeacherBreadcrumb("teacherResultsBreadcrumb",[{label:"Students Results",action:renderResultGrades},{label:"Grade "+g},{label:"Choose a section"}]);
+        const rows=resultRowsForGrade(g),sections=[...new Set(rows.map(row=>exerciseMap.get(row.exercise_id)?.section).filter(Boolean))].sort();
+        resultsNav.innerHTML='<div class="all-exercises-grid">'+sections.map(section=>'<button class="type-card all-exercises-large-card" data-result-section="'+escapeHtml(section)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(section)+'</strong></span></button>').join("")+'</div>';
+      };
+      const renderResultTypes=(section)=>{
+        resultNavSection=section;resultsData.hidden=true;
+        renderTeacherBreadcrumb("teacherResultsBreadcrumb",[{label:"Students Results",action:renderResultGrades},{label:"Grade "+resultNavGrade,action:()=>renderResultSections(resultNavGrade)},{label:section},{label:"Choose a type"}]);
+        const rows=resultRowsForGrade(resultNavGrade).filter(row=>exerciseMap.get(row.exercise_id)?.section===section),types=[...new Set(rows.map(row=>exerciseMap.get(row.exercise_id)?.question_type).filter(Boolean))].sort();
+        resultsNav.innerHTML='<div class="all-exercises-grid">'+types.map(type=>'<button class="type-card all-exercises-large-card" data-result-type="'+escapeHtml(type)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(type)+'</strong></span></button>').join("")+'</div>';
+      };
+      const renderResultActivities=(type)=>{
+        resultNavType=type;resultsData.hidden=true;
+        renderTeacherBreadcrumb("teacherResultsBreadcrumb",[{label:"Students Results",action:renderResultGrades},{label:"Grade "+resultNavGrade,action:()=>renderResultSections(resultNavGrade)},{label:resultNavSection,action:()=>renderResultTypes(resultNavSection)},{label:type}]);
+        const rows=resultRowsForGrade(resultNavGrade).filter(row=>{const ex=exerciseMap.get(row.exercise_id)||{};return ex.section===resultNavSection&&ex.question_type===type;});
+        const ids=[...new Set(rows.map(row=>row.exercise_id))];
+        resultsNav.innerHTML='<div class="all-exercises-activity-list">'+ids.map(id=>{const ex=exerciseMap.get(id)||{};return '<button class="exercise-row" data-result-activity="'+escapeHtml(id)+'"><strong>'+escapeHtml(ex.title||"Untitled activity")+'</strong><small>'+rows.filter(row=>row.exercise_id===id).length+' submission(s)</small></button>';}).join("")+'</div>';
+      };
+      const showResultActivity=id=>{
+        resultsNav.innerHTML="";resultsData.hidden=false;
+        resultsData.querySelectorAll("[data-results-exercise]").forEach(node=>{node.hidden=node.dataset.resultsExercise!==id;});
+        resultsData.querySelectorAll(".teacher-activity-group:not([data-results-exercise])").forEach(node=>{node.hidden=!node.querySelector('[data-results-exercise="'+id+'"]');});
+        resultsData.querySelectorAll(".teacher-grade-group").forEach(node=>{node.hidden=node.querySelector('[data-results-exercise="'+id+'"]')===null;});
+        const ex=exerciseMap.get(id)||{};
+        renderTeacherBreadcrumb("teacherResultsBreadcrumb",[{label:"Students Results",action:renderResultGrades},{label:"Grade "+resultNavGrade,action:()=>renderResultSections(resultNavGrade)},{label:resultNavSection,action:()=>renderResultTypes(resultNavSection)},{label:resultNavType,action:()=>renderResultActivities(resultNavType)},{label:ex.title||"Activity"}]);
+      };
+      resultsNav.onclick=event=>{
+        const g=event.target.closest("[data-result-grade]");if(g){renderResultSections(Number(g.dataset.resultGrade));return;}
+        const sec=event.target.closest("[data-result-section]");if(sec){renderResultTypes(sec.dataset.resultSection);return;}
+        const type=event.target.closest("[data-result-type]");if(type){renderResultActivities(type.dataset.resultType);return;}
+        const activity=event.target.closest("[data-result-activity]");if(activity)showResultActivity(activity.dataset.resultActivity);
+      };
+      renderResultGrades();
       status.textContent = submissions.length + " submission(s), grouped by grade.";
 
       const commentOptions = [
