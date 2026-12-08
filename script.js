@@ -186,7 +186,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const content = Array.isArray(savedContent) && savedContent.length
       ? savedContent
       : (isWriting ? [{ type: "writing", prompt: "", min_words: 100, max_score: 10, guiding_questions: [] }] : [{ text: "", options: ["", "", ""] }]);
-    const isMixedReading3 = Number(exercise?.grade || 11) === 12 && (exercise?.section || "Listening") === "Reading" && exercise?.question_type === "Reading 3";
+    const supportsShortAnswer = Number(exercise?.grade || 11) === 12 && (((exercise?.section || "") === "Reading" && exercise?.question_type === "Reading 3") || ((exercise?.section || "") === "Listening" && exercise?.question_type === "Listening 2"));
     const writingTask = content[0] || {};
     setView(`
       <button class="back-link" data-action="${deletedItemsReturnToList && exercise?.id ? "deleted-items-current" : allExercisesReturnToList && exercise?.id ? "all-exercises-current" : "teacher-panel"}">← ${deletedItemsReturnToList && exercise?.id ? "Back to Deleted Items" : allExercisesReturnToList && exercise?.id ? "Back to exercises" : "Back to Teacher Panel"}</button>
@@ -248,7 +248,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           <div id="mcqSetup" ${isWriting ? "hidden" : ""}>
             <div class="editor-questions-heading"><h3>Questions</h3><button type="button" class="add-question-button" id="addQuestionButton">+ Add question</button></div>
             <p id="questionLoadStatus" class="editor-load-status" role="status">Loaded ${content.length} question(s) from the saved exercise.</p>
-            <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, answerKey[String(index)] ?? 0, isMixedReading3, answerKey[String(index)] ?? "")).join("")}</div>
+            <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, answerKey[String(index)] ?? 0, supportsShortAnswer, answerKey[String(index)] ?? "")).join("")}</div>
           </div>
           <label class="publish-toggle"><input name="is_published" type="checkbox" ${exercise?.is_published ? "checked" : ""}> Publish this exercise for students</label>
           <div class="editor-actions"><button class="teacher-submit" type="submit">Save exercise</button><p id="exerciseSaveMessage" role="status"></p></div>
@@ -289,9 +289,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       questionLoadStatus.textContent = "Display error: saved questions were received but could not all be rendered. Do not save this form.";
       questionLoadStatus.classList.add("editor-error");
     }
-    const isCurrentMixedReading3 = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Reading" && typeSelect?.value === "Reading 3";
+    const supportsCurrentShortAnswer = () => Number(gradeSelect?.value) === 12 && ((sectionSelect?.value === "Reading" && typeSelect?.value === "Reading 3") || (sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 2"));
     const syncQuestionCardMode = (card) => {
-      const mixed = isCurrentMixedReading3();
+      const mixed = supportsCurrentShortAnswer();
       const modeWrap = card.querySelector("[data-question-mode-wrap]");
       if (modeWrap) modeWrap.hidden = !mixed;
       const kind = mixed ? (card.querySelector("[data-question-kind]")?.value || "multiple_choice") : "multiple_choice";
@@ -305,7 +305,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     };
     const syncAllQuestionCardModes = () => questionContainer?.querySelectorAll("[data-question-card]").forEach(syncQuestionCardMode);
     document.getElementById("addQuestionButton")?.addEventListener("click", () => {
-      questionContainer.insertAdjacentHTML("beforeend", renderQuestionEditor({}, questionContainer.children.length, 0, isCurrentMixedReading3()));
+      questionContainer.insertAdjacentHTML("beforeend", renderQuestionEditor({}, questionContainer.children.length, 0, supportsCurrentShortAnswer()));
       if (questionContainer.lastElementChild) syncQuestionCardMode(questionContainer.lastElementChild);
     });
     questionContainer?.addEventListener("change", (event) => {
@@ -357,7 +357,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       for (let index = 0; !writing && index < questions.length; index++) {
         const card = questions[index];
         const text = card.querySelector("[data-question-text]").value.trim();
-        const kind = isCurrentMixedReading3() ? (card.querySelector("[data-question-kind]")?.value || "multiple_choice") : "multiple_choice";
+        const kind = supportsCurrentShortAnswer() ? (card.querySelector("[data-question-kind]")?.value || "multiple_choice") : "multiple_choice";
         if (!text) { message.textContent = "Please enter the question text."; return; }
         if (kind === "short_answer") {
           const expected = card.querySelector("[data-short-answer]")?.value.trim() || "";
@@ -367,7 +367,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         } else {
           const options = [0,1,2].map((optionIndex) => card.querySelector(`[data-option-index="${optionIndex}"]`).value.trim());
           if (options.some((option) => !option)) { message.textContent = "Please complete all three multiple-choice options."; return; }
-          contentData.push(isCurrentMixedReading3() ? { type: "multiple_choice", text, options } : { text, options });
+          contentData.push(supportsCurrentShortAnswer() ? { type: "multiple_choice", text, options } : { text, options });
           answerData[String(index)] = Number(card.querySelector("[data-correct-answer]").value);
         }
       }
@@ -684,11 +684,11 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     if (keyError) { window.alert("Could not load the answer key."); return; }
     const key = keyRow?.answer_key || {};
     setView('<div class="preview-notice"><strong>Teacher preview</strong> · Answers are checked here only; nothing is saved.</div><button class="back-link" data-action="' + (allExercisesReturnToList ? "all-exercises-current" : "preview-section") + '" data-preview-section="' + escapeHtml(ex.section) + '">← Back to exercises</button><h2 class="view-title">' + escapeHtml(ex.title || "Exercise") + '</h2><p class="view-description">' + escapeHtml(ex.instructions || "Choose the correct answer.") + '</p><form id="teacherPreviewForm"><div class="listening-questions">' +
-      questions.map((q,i) => '<section class="question-card"><h3>' + (i+1) + '. ' + escapeHtml(q.text) + '</h3><div class="answer-options">' + (q.options || []).map((opt,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(opt) + '</span></label>').join("") + '</div><div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") +
+      questions.map((q,i) => '<section class="question-card"><h3>' + (i+1) + '. ' + escapeHtml(q.text) + '</h3>' + (q.type === "short_answer" ? '<label class="short-answer-response">Your answer<input required type="text" name="q' + i + '" autocomplete="off"></label>' : '<div class="answer-options">' + (q.options || []).map((opt,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(opt) + '</span></label>').join("") + '</div>') + '<div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") +
       '</div><button class="teacher-submit" type="submit">Check my answers</button><div id="previewResult"></div></form>');
     document.getElementById("teacherPreviewForm")?.addEventListener("submit", (event) => {
       event.preventDefault(); const form = event.currentTarget; let score = 0;
-      questions.forEach((q,i) => { const chosen = form.querySelector('input[name="q' + i + '"]:checked'); const correct = Number(key[String(i)]); const ok = chosen && Number(chosen.value) === correct; if (ok) score++; const feedback = form.querySelector('[data-preview-feedback="' + i + '"]'); if (feedback) { feedback.innerHTML = ok ? '<p class="preview-correct">✓ Correct answer</p>' : '<p class="preview-incorrect">✗ Incorrect. Correct answer: <strong>' + escapeHtml(q.options?.[correct] || "Not set") + '</strong></p>'; } });
+      questions.forEach((q,i) => { const feedback = form.querySelector('[data-preview-feedback="' + i + '"]'); let ok = false; let correctText = ""; if (q.type === "short_answer") { const typed = form.querySelector('input[name="q' + i + '"]')?.value.trim() || ""; correctText = String(key[String(i)] || ""); ok = typed.toLowerCase().replace(/\\s+/g, " ") === correctText.toLowerCase().replace(/\\s+/g, " "); } else { const chosen = form.querySelector('input[name="q' + i + '"]:checked'); const correct = Number(key[String(i)]); ok = Boolean(chosen && Number(chosen.value) === correct); correctText = q.options?.[correct] || "Not set"; } if (ok) score++; if (feedback) { feedback.innerHTML = ok ? '<p class="preview-correct">✓ Correct answer</p>' : '<p class="preview-incorrect">✗ Incorrect. Correct answer: <strong>' + escapeHtml(correctText) + '</strong></p>'; } });
       document.getElementById("previewResult").innerHTML = '<h3>Your score: ' + score + ' / ' + questions.length + '</h3>';
     });
   };
