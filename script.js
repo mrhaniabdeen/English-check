@@ -153,7 +153,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="editor-options" data-mcq-fields ${kind === "short_answer" ? "hidden" : ""}>
           ${[0, 1, 2].map((optionIndex) => `
             <label>Option ${optionIndex + 1}
-              <input data-option-index="${optionIndex}" type="text" value="${escapeHtml(options[optionIndex] || "")}" placeholder="Enter option ${optionIndex + 1}" ${kind === "multiple_choice" ? "required" : ""}>
+              <input data-option-index="${optionIndex}" type="text" value="${escapeHtml(options[optionIndex] || "")}" placeholder="Enter option ${optionIndex + 1}" ${kind === "multiple_choice" && optionIndex < 2 ? "required" : ""}>
             </label>`).join("")}
           <label>Correct answer</label>
           <select data-correct-answer>
@@ -299,7 +299,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       const shortFields = card.querySelector("[data-short-answer-fields]");
       if (mcqFields) mcqFields.hidden = kind !== "multiple_choice";
       if (shortFields) shortFields.hidden = kind !== "short_answer";
-      card.querySelectorAll("[data-option-index]").forEach(input => { input.required = kind === "multiple_choice"; });
+      card.querySelectorAll("[data-option-index]").forEach(input => { input.required = kind === "multiple_choice" && Number(input.dataset.optionIndex) < 2; });
       const shortInput = card.querySelector("[data-short-answer]");
       if (shortInput) shortInput.required = kind === "short_answer";
     };
@@ -366,8 +366,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           answerData[String(index)] = expected;
         } else {
           const options = [0,1,2].map((optionIndex) => card.querySelector(`[data-option-index="${optionIndex}"]`).value.trim());
-          if (options.some((option) => !option)) { message.textContent = "Please complete all three multiple-choice options."; return; }
-          contentData.push(supportsCurrentShortAnswer() ? { type: "multiple_choice", text, options } : { text, options });
+          if (options[0] === "" || options[1] === "") { message.textContent = "Please complete at least two multiple-choice options."; return; }
+          const availableOptions = options.filter(Boolean);
+          contentData.push(supportsCurrentShortAnswer() ? { type: "multiple_choice", text, options: availableOptions } : { text, options: availableOptions });
           answerData[String(index)] = Number(card.querySelector("[data-correct-answer]").value);
         }
       }
