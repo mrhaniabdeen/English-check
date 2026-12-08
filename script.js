@@ -126,6 +126,13 @@ document.addEventListener("DOMContentLoaded", () => {
     return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
   };
 
+  const getQuestionTypes = (grade, section) => {
+    const g = Number(grade);
+    if (section === "Reading") return g === 10 ? ["Reading 1", "Reading 2"] : ["Reading 1", "Reading 2", "Reading 3"];
+    if (section === "Listening") return ["Listening 1", "Listening 2"];
+    if (section === "Exams Models" && g === 10) return ["Listening 1", "Listening 2", "Grammar", "Vocabulary", "Reading 1", "Reading 2", "Writing 1", "Writing 2"];
+    return ["Grammar", "Vocabulary"];
+  };
   const renderQuestionEditor = (question = {}, index = 0, correctIndex = 0) => {
     const options = Array.isArray(question.options) ? question.options : ["", "", ""];
     return `
@@ -183,7 +190,7 @@ document.addEventListener("DOMContentLoaded", () => {
             </label>
             <label>Question type
               <select name="question_type" required>
-${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Reading" ? ["Reading 1", "Reading 2", "Reading 3"] : (exercise?.section || "Listening") === "Listening" ? ["Listening 1", "Listening 2"] : ["Grammar", "Vocabulary"]).map((type) => `<option value="${type}" ${(isWriting ? initialWritingType : (exercise?.question_type || ((exercise?.section || "Listening") === "Reading" ? "Reading 1" : "Listening 1"))) === type ? "selected" : ""}>${type}</option>`).join("")}
+${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.section || "Listening")).map((type) => `<option value="${type}" ${(isWriting ? initialWritingType : (exercise?.question_type || ((exercise?.section || "Listening") === "Reading" ? "Reading 1" : "Listening 1"))) === type ? "selected" : ""}>${type}</option>`).join("")}
               </select>
             </label>
             <label>Exercise number
@@ -243,7 +250,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
     const typeSelect = document.querySelector('#exerciseEditorForm [name="question_type"]');
     const refreshQuestionTypes = () => {
       const writing = sectionSelect?.value === "Writing";
-      const types = writing ? writingTypesForGrade(gradeSelect?.value) : sectionSelect?.value === "Reading" ? ["Reading 1", "Reading 2", "Reading 3"] : sectionSelect?.value === "Listening" ? ["Listening 1", "Listening 2"] : ["Grammar", "Vocabulary"];
+      const types = writing ? writingTypesForGrade(gradeSelect?.value) : getQuestionTypes(gradeSelect?.value, sectionSelect?.value);
       const current = typeSelect?.value;
       if (typeSelect) {
         typeSelect.innerHTML = types.map(type => '<option value="' + type + '">' + type + '</option>').join("");
@@ -367,7 +374,12 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
           showTeacherPanel(TEACHER_EMAIL);
           return;
         }
-        await loadTeacherExercises();
+        if (allExercisesReturnToList && allExercisesCurrentGrade !== null && allExercisesCurrentSection) {
+          await restoreAllExercisesView();
+          allExercisesReturnToList = false;
+        } else {
+          await loadTeacherExercises();
+        }
       } catch (error) {
         console.error("Exercise save failed:", error);
         message.textContent = "Could not save. Please check your connection and database permissions, then try again.";
@@ -466,164 +478,110 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
   };
 
 
-  const loadDeletedExercises = async () => {
-    const list = document.getElementById("deletedItemsList");
-    const status = document.getElementById("deletedItemsStatus");
-    if (!list || !supabaseClient) return;
-    status.textContent = "Loading deleted activities...";
-    const { data, error } = await supabaseClient.from("exercises")
-      .select("id,grade,semester,section,question_type,exercise_number,title,is_active,is_published")
-      .eq("is_deleted", true)
-      .order("grade", { ascending: true }).order("section", { ascending: true }).order("exercise_number", { ascending: true });
-    if (error) {
-      status.textContent = "Could not load deleted activities. Please refresh and try again.";
-      console.error("Deleted exercises load failed:", error);
-      return;
-    }
-    status.textContent = data?.length ? data.length + " deleted activity/activities." : "There are no deleted activities.";
-    list.innerHTML = (data || []).map(exercise => `
-      <article class="teacher-exercise-row">
-        <div><strong>${escapeHtml(exercise.title || "Untitled exercise")}</strong><small>Grade ${exercise.grade} · Semester ${exercise.semester || 1} · ${escapeHtml(exercise.section)} · ${escapeHtml(exercise.question_type || "General")}</small></div>
-        <button type="button" class="edit-exercise-button" data-restore-exercise="${exercise.id}">Restore</button>
-        <button type="button" class="edit-exercise-button" data-edit-restore-exercise="${exercise.id}">Edit &amp; Restore</button>
-      </article>`).join("");
-    list.querySelectorAll("[data-restore-exercise]").forEach(button => button.addEventListener("click", async () => {
-      const id = button.dataset.restoreExercise;
-      if (!window.confirm("Restore this activity to the normal exercise list? All submissions and results will remain saved.")) return;
-      button.disabled = true;
-      const { error: updateError } = await supabaseClient.from("exercises").update({ is_deleted: false }).eq("id", id);
-      if (updateError) {
-        window.alert("Could not restore this activity: " + (updateError.message || "Please try again."));
-        button.disabled = false;
-        return;
-      }
-      await loadDeletedExercises();
-      await loadTeacherExercises();
-    }));
-    list.querySelectorAll("[data-edit-restore-exercise]").forEach(button => button.addEventListener("click", async () => {
-      button.disabled = true;
-      try {
-        const { data: exercise, error } = await supabaseClient.from("exercises")
-          .select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,is_active,is_deleted,retry_delay_minutes,time_limit_minutes,available_at,updated_at")
-          .eq("id", button.dataset.editRestoreExercise).eq("is_deleted", true).single();
-        if (error) throw error;
-        let content = exercise.content;
-        if (typeof content === "string") { try { content = JSON.parse(content); } catch (_) {} }
-        if (!Array.isArray(content) || !content.length) throw new Error("The saved questions could not be loaded.");
-        const { data: keyRow, error: keyError } = await supabaseClient.from("exercise_answer_keys")
-          .select("answer_key").eq("exercise_id", exercise.id).maybeSingle();
-        if (keyError) throw keyError;
-        showExerciseEditor({ ...exercise, content }, keyRow?.answer_key || {}, true);
-      } catch (error) {
-        console.error("Edit & restore failed:", error);
-        window.alert("Could not open this activity for editing: " + (error.message || "Please try again."));
-        button.disabled = false;
-      }
-    }));
+  let deletedExercisesCache=[],deletedCurrentGrade=null,deletedCurrentSection=null,deletedCurrentType=null;
+  const renderDeletedGrades=()=>{
+    const list=document.getElementById("deletedItemsList"),path=document.getElementById("deletedItemsPath");if(!list||!path)return;
+    path.innerHTML="Choose a grade";const grades=[...new Set(deletedExercisesCache.map(x=>Number(x.grade)))].sort((a,b)=>a-b);
+    list.innerHTML=grades.length?'<div class="all-exercises-grid">'+grades.map(g=>'<button class="type-card all-exercises-large-card" data-deleted-grade="'+g+'"><span class="type-number">'+g+'</span><span><strong>Grade '+g+'</strong><small>'+deletedExercisesCache.filter(x=>Number(x.grade)===g).length+' deleted exercises</small></span></button>').join("")+'</div>':"<p class='editor-empty'>There are no deleted exercises.</p>";
+    list.querySelectorAll("[data-deleted-grade]").forEach(b=>b.addEventListener("click",()=>renderDeletedSections(Number(b.dataset.deletedGrade))));
+  };
+  const renderDeletedSections=grade=>{
+    deletedCurrentGrade=grade;const list=document.getElementById("deletedItemsList"),path=document.getElementById("deletedItemsPath");if(!list||!path)return;
+    const sections=[...new Set(deletedExercisesCache.filter(x=>Number(x.grade)===grade).map(x=>x.section))].sort();
+    path.innerHTML='<button class="back-link" data-deleted-grades>← Grades</button> / Grade '+grade+' / Choose a section';
+    list.innerHTML='<div class="all-exercises-grid">'+sections.map(section=>'<button class="type-card all-exercises-large-card" data-deleted-section="'+escapeHtml(section)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(section)+'</strong><small>'+deletedExercisesCache.filter(x=>Number(x.grade)===grade&&x.section===section).length+' exercises</small></span></button>').join("")+'</div>';
+    path.querySelector("[data-deleted-grades]")?.addEventListener("click",renderDeletedGrades);
+    list.querySelectorAll("[data-deleted-section]").forEach(b=>b.addEventListener("click",()=>renderDeletedTypes(grade,b.dataset.deletedSection)));
+  };
+  const renderDeletedTypes=(grade,section)=>{
+    deletedCurrentGrade=grade;deletedCurrentSection=section;const list=document.getElementById("deletedItemsList"),path=document.getElementById("deletedItemsPath");if(!list||!path)return;
+    const rows=deletedExercisesCache.filter(x=>Number(x.grade)===grade&&x.section===section),types=[...new Set(rows.map(x=>x.question_type||section))].sort();
+    path.innerHTML='<button class="back-link" data-deleted-sections>← Sections</button> / Grade '+grade+' / '+escapeHtml(section)+' / Choose a type';
+    list.innerHTML='<div class="all-exercises-grid">'+types.map(type=>'<button class="type-card all-exercises-large-card" data-deleted-type="'+escapeHtml(type)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(type)+'</strong><small>'+rows.filter(x=>(x.question_type||section)===type).length+' exercises</small></span></button>').join("")+'</div>';
+    path.querySelector("[data-deleted-sections]")?.addEventListener("click",()=>renderDeletedSections(grade));
+    list.querySelectorAll("[data-deleted-type]").forEach(b=>b.addEventListener("click",()=>renderDeletedActivities(grade,section,b.dataset.deletedType)));
+  };
+  const renderDeletedActivities=(grade,section,type)=>{
+    deletedCurrentGrade=grade;deletedCurrentSection=section;deletedCurrentType=type;const list=document.getElementById("deletedItemsList"),path=document.getElementById("deletedItemsPath");if(!list||!path)return;
+    const rows=deletedExercisesCache.filter(x=>Number(x.grade)===grade&&x.section===section&&(x.question_type||section)===type);
+    path.innerHTML='<button class="back-link" data-deleted-types>← Types</button> / Grade '+grade+' / '+escapeHtml(section)+' / '+escapeHtml(type);
+    list.innerHTML=rows.length?'<div class="all-exercises-activity-list">'+rows.map(x=>'<article class="teacher-exercise-row all-exercises-activity"><strong>'+escapeHtml(x.title||"Exercise "+x.exercise_number)+'</strong><small>Exercise '+x.exercise_number+' · Semester '+(x.semester||1)+'</small><button class="edit-exercise-button" data-deleted-preview="'+x.id+'">View exercise</button></article>').join("")+'</div>':"<p class='editor-empty'>No exercises in this type.</p>";
+    path.querySelector("[data-deleted-types]")?.addEventListener("click",()=>renderDeletedTypes(grade,section));
+    list.querySelectorAll("[data-deleted-preview]").forEach(b=>b.addEventListener("click",()=>showDeletedExercise(b.dataset.deletedPreview)));
+  };
+  const showDeletedExercise=async id=>{
+    const ex=deletedExercisesCache.find(x=>x.id===id),list=document.getElementById("deletedItemsList"),path=document.getElementById("deletedItemsPath");if(!ex||!list||!path)return;
+    let qs=ex.content;if(typeof qs==="string"){try{qs=JSON.parse(qs);}catch(_){qs=[];}}
+    path.innerHTML='<button class="back-link" data-deleted-back>← Exercises</button> / '+escapeHtml(ex.title||"Exercise");
+    let body="";if(Array.isArray(qs))qs.forEach((q,i)=>{body+='<section class="question-card"><h3>'+(i+1)+'. '+escapeHtml(q.prompt||q.text||"Task")+'</h3>'+(Array.isArray(q.options)?'<div class="answer-options">'+q.options.map(o=>'<div class="answer-option"><span>'+escapeHtml(o)+'</span></div>').join("")+'</div>':'')+'</section>';});
+    list.innerHTML='<div class="deleted-exercise-preview"><p><strong>Grade '+ex.grade+'</strong> · '+escapeHtml(ex.section)+' · '+escapeHtml(ex.question_type||"")+'</p><h3>'+escapeHtml(ex.title||"Exercise")+'</h3><p>'+escapeHtml(ex.instructions||"")+'</p>'+body+'<div class="all-exercises-preview-actions"><button class="edit-exercise-button" id="deletedRestore">Restore</button><button class="edit-exercise-button" id="deletedEditRestore">Edit &amp; Restore</button></div></div>';
+    path.querySelector("[data-deleted-back]")?.addEventListener("click",()=>renderDeletedActivities(deletedCurrentGrade,deletedCurrentSection,deletedCurrentType));
+    document.getElementById("deletedRestore")?.addEventListener("click",async()=>{if(!confirm("Restore this exercise? All submissions and results will remain saved."))return;const {error}=await supabaseClient.from("exercises").update({is_deleted:false}).eq("id",id);if(error){alert(error.message);return;}deletedExercisesCache=deletedExercisesCache.filter(x=>x.id!==id);renderDeletedActivities(deletedCurrentGrade,deletedCurrentSection,deletedCurrentType);});
+    document.getElementById("deletedEditRestore")?.addEventListener("click",async()=>{const {data:key,error}=await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id",id).maybeSingle();if(error){alert(error.message);return;}showExerciseEditor({...ex,content:qs},key?.answer_key||{},true);});
+  };
+  const loadDeletedExercises=async()=>{
+    const list=document.getElementById("deletedItemsList"),status=document.getElementById("deletedItemsStatus");if(!list||!supabaseClient)return;
+    status.textContent="Loading deleted exercises...";
+    const {data,error}=await supabaseClient.from("exercises").select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_active,is_published").eq("is_deleted",true).order("grade",{ascending:true}).order("section",{ascending:true}).order("exercise_number",{ascending:true});
+    if(error){status.textContent="Could not load deleted exercises. Please refresh and try again.";return;}
+    deletedExercisesCache=data||[];status.textContent=deletedExercisesCache.length+" deleted exercises.";renderDeletedGrades();
   };
 
-  let allExercisesCache = [];
-  let allExercisesCurrentGrade = null;
-  let allExercisesCurrentSection = null;
-  let allExercisesReturnToList = false;
-  const renderAllExercisesSection = (grade, section) => {
-    allExercisesCurrentGrade = grade;
-    allExercisesCurrentSection = section;
-    allExercisesReturnToList = false;
-    const content = document.getElementById("allExercisesContent");
-    const path = document.getElementById("allExercisesPath");
-    if (!content || !path) return;
-    const rows = allExercisesCache.filter(x => Number(x.grade) === grade && x.section === section);
-    path.innerHTML = '<button type="button" class="back-link" data-all-back-sections>← Sections</button> / Grade ' + grade + ' / ' + escapeHtml(section);
-    content.innerHTML = rows.length ? '<div class="all-exercises-activity-list">' + rows.map(x => `
-      <article class="teacher-exercise-row all-exercises-activity">
-        <div class="all-exercises-activity-info"><strong>${escapeHtml(x.title || "Exercise " + x.exercise_number)}</strong><small>${escapeHtml(x.question_type || section)} · Semester ${x.semester || 1}</small><div class="all-exercises-statuses"><span class="exercise-status ${x.is_active ? "published" : ""}">${x.is_active ? "Active" : "Deactivated"}</span><span class="exercise-status ${x.is_published ? "published" : ""}">${x.is_published ? "Published" : "Draft"}</span></div></div>
-        <div class="all-exercises-actions">
-          <button type="button" class="edit-exercise-button" data-all-open="${x.id}">Open / Preview</button>
-          <button type="button" class="edit-exercise-button" data-all-edit="${x.id}">Edit</button>
-          <button type="button" class="edit-exercise-button" data-all-toggle="${x.id}">${x.is_active ? "Deactivate" : "Activate"}</button>
-          <button type="button" class="edit-exercise-button" data-all-delete="${x.id}">Delete</button>
-        </div>
-      </article>`).join("") + '</div>' : "<p class='editor-empty'>No activities in this section.</p>";
-    path.querySelector("[data-all-back-sections]")?.addEventListener("click", () => renderAllExercisesSections(grade));
-    content.querySelectorAll("[data-all-open]").forEach(button => button.addEventListener("click", () => {
-      allExercisesReturnToList = true;
-      showTeacherPreviewExercise(button.dataset.allOpen);
-    }));
-    content.querySelectorAll("[data-all-edit]").forEach(button => button.addEventListener("click", async () => {
-      allExercisesReturnToList = true;
-      button.disabled = true;
-      try {
-        const { data: exercise, error } = await supabaseClient.from("exercises")
-          .select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,is_active,is_deleted,retry_delay_minutes,time_limit_minutes,available_at,updated_at")
-          .eq("id", button.dataset.allEdit).eq("is_deleted", false).single();
-        if (error) throw error;
-        let savedContent = exercise.content;
-        if (typeof savedContent === "string") { try { savedContent = JSON.parse(savedContent); } catch (_) {} }
-        if (!Array.isArray(savedContent) || !savedContent.length) throw new Error("Saved questions could not be loaded.");
-        const { data: keyRow, error: keyError } = await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id", exercise.id).maybeSingle();
-        if (keyError) throw keyError;
-        showExerciseEditor({ ...exercise, content: savedContent }, keyRow?.answer_key || {});
-      } catch (error) {
-        window.alert("Could not open this activity for editing: " + (error.message || "Please try again."));
-        button.disabled = false;
-      }
-    }));
-    content.querySelectorAll("[data-all-toggle]").forEach(button => button.addEventListener("click", async () => {
-      const exercise = allExercisesCache.find(x => x.id === button.dataset.allToggle);
-      if (!exercise) return;
-      const nextActive = !exercise.is_active;
-      if (!window.confirm("Are you sure you want to " + (nextActive ? "activate" : "deactivate") + " this activity? All submissions and results will be kept.")) return;
-      button.disabled = true;
-      const { error } = await supabaseClient.from("exercises").update({ is_active: nextActive }).eq("id", exercise.id);
-      if (error) { window.alert("Could not update this activity: " + (error.message || "Please try again.")); button.disabled = false; return; }
-      exercise.is_active = nextActive;
-      renderAllExercisesSection(grade, section);
-    }));
-    content.querySelectorAll("[data-all-delete]").forEach(button => button.addEventListener("click", async () => {
-      const exercise = allExercisesCache.find(x => x.id === button.dataset.allDelete);
-      if (!exercise) return;
-      if (!window.confirm("Move this activity to Deleted Items? All submissions and results will be kept.")) return;
-      button.disabled = true;
-      const { error } = await supabaseClient.from("exercises").update({ is_deleted: true }).eq("id", exercise.id);
-      if (error) { window.alert("Could not move this activity to Deleted Items: " + (error.message || "Please try again.")); button.disabled = false; return; }
-      allExercisesCache = allExercisesCache.filter(x => x.id !== exercise.id);
-      renderAllExercisesSection(grade, section);
-    }));
+  let allExercisesCache=[],allExercisesCurrentGrade=null,allExercisesCurrentSection=null,allExercisesCurrentType=null,allExercisesReturnToList=false;
+  const renderAllExercisesGrades=async()=>{
+    const content=document.getElementById("allExercisesContent"),path=document.getElementById("allExercisesPath");if(!content||!path)return;
+    path.innerHTML='<button class="back-link" data-all-back-panel>← Back to Teacher Panel</button> / Choose a grade';
+    path.querySelector("[data-all-back-panel]")?.addEventListener("click",()=>showTeacherPanel(TEACHER_EMAIL));
+    content.innerHTML="<p>Loading grades...</p>";
+    const {data,error}=await supabaseClient.from("exercises").select("id,grade,semester,section,question_type,exercise_number,title,is_active,is_published").eq("is_deleted",false).order("grade",{ascending:true}).order("section",{ascending:true}).order("exercise_number",{ascending:true});
+    if(error){content.innerHTML="<p class='editor-error'>Unable to load exercises.</p>";return;}allExercisesCache=data||[];
+    content.innerHTML='<div class="all-exercises-grid">'+Array.from({length:12},(_,i)=>i+1).map(g=>'<button class="type-card all-exercises-large-card" data-all-grade="'+g+'"><span class="type-number">'+g+'</span><span><strong>Grade '+g+'</strong><small>'+allExercisesCache.filter(x=>Number(x.grade)===g).length+' activities</small></span></button>').join("")+'</div>';
+    content.querySelectorAll("[data-all-grade]").forEach(b=>b.addEventListener("click",()=>renderAllExercisesSections(Number(b.dataset.allGrade))));
+  };
+  const renderAllExercisesSections=grade=>{
+    const content=document.getElementById("allExercisesContent"),path=document.getElementById("allExercisesPath");if(!content||!path)return;
+    const sections=["Listening","Grammar and Vocabulary","Reading","Writing","Exams Models"];
+    path.innerHTML='<button class="back-link" data-all-back-grades>← Grades</button> / Grade '+grade+' / Choose a section';
+    content.innerHTML='<div class="all-exercises-grid">'+sections.map(section=>'<button class="type-card all-exercises-large-card" data-all-section="'+escapeHtml(section)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(section)+'</strong><small>'+allExercisesCache.filter(x=>Number(x.grade)===grade&&x.section===section).length+' activities</small></span></button>').join("")+'</div>';
+    path.querySelector("[data-all-back-grades]")?.addEventListener("click",renderAllExercisesGrades);
+    content.querySelectorAll("[data-all-section]").forEach(b=>b.addEventListener("click",()=>renderAllExercisesTypes(grade,b.dataset.allSection)));
+  };
+  const renderAllExercisesTypes=(grade,section)=>{
+    allExercisesCurrentGrade=grade;allExercisesCurrentSection=section;allExercisesCurrentType=null;
+    const content=document.getElementById("allExercisesContent"),path=document.getElementById("allExercisesPath");if(!content||!path)return;
+    const rows=allExercisesCache.filter(x=>Number(x.grade)===grade&&x.section===section),types=[...new Set(rows.map(x=>x.question_type||section))].sort();
+    path.innerHTML='<button class="back-link" data-all-back-sections>← Sections</button> / Grade '+grade+' / '+escapeHtml(section)+' / Choose a type';
+    content.innerHTML='<div class="all-exercises-grid">'+types.map(type=>'<button class="type-card all-exercises-large-card" data-all-type="'+escapeHtml(type)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(type)+'</strong><small>'+rows.filter(x=>(x.question_type||section)===type).length+' exercises</small></span></button>').join("")+'</div>';
+    path.querySelector("[data-all-back-sections]")?.addEventListener("click",()=>renderAllExercisesSections(grade));
+    content.querySelectorAll("[data-all-type]").forEach(b=>b.addEventListener("click",()=>renderAllExercisesActivities(grade,section,b.dataset.allType)));
+  };
+  const renderAllExercisesActivities=(grade,section,type)=>{
+    allExercisesCurrentGrade=grade;allExercisesCurrentSection=section;allExercisesCurrentType=type;
+    const content=document.getElementById("allExercisesContent"),path=document.getElementById("allExercisesPath");if(!content||!path)return;
+    const rows=allExercisesCache.filter(x=>Number(x.grade)===grade&&x.section===section&&(x.question_type||section)===type);
+    path.innerHTML='<button class="back-link" data-all-back-types>← Types</button> / Grade '+grade+' / '+escapeHtml(section)+' / '+escapeHtml(type);
+    content.innerHTML=rows.map(x=>'<article class="teacher-exercise-row all-exercises-activity"><strong>'+escapeHtml(x.title||"Exercise "+x.exercise_number)+'</strong><small>Exercise '+x.exercise_number+' · Semester '+(x.semester||1)+'</small><button class="edit-exercise-button" data-all-preview="'+x.id+'">View full exercise</button></article>').join("")||"<p class='editor-empty'>No exercises in this type.</p>";
+    path.querySelector("[data-all-back-types]")?.addEventListener("click",()=>renderAllExercisesTypes(grade,section));
+    content.querySelectorAll("[data-all-preview]").forEach(b=>b.addEventListener("click",()=>{allExercisesReturnToList=true;showAllExerciseDetail(b.dataset.allPreview);}));
+  };
+  const showAllExerciseDetail=async id=>{
+    const {data:ex,error}=await supabaseClient.from("exercises").select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_active,is_published").eq("id",id).eq("is_deleted",false).single();
+    if(error||!ex){alert("Could not load this exercise.");return;}
+    let qs=ex.content;if(typeof qs==="string"){try{qs=JSON.parse(qs);}catch(_){qs=[];}}
+    const questions=Array.isArray(qs)?qs.map((q,i)=>'<section class="question-card"><h3>'+(i+1)+'. '+escapeHtml(q.prompt||q.text||"Writing task")+'</h3>'+(Array.isArray(q.options)?'<div class="answer-options">'+q.options.map(o=>'<div class="answer-option"><span>'+escapeHtml(o)+'</span></div>').join("")+'</div>':'')+'</section>').join(""):"";
+    setView('<button class="back-link" data-action="all-exercises-current">← Back to exercises</button><h2 class="view-title">'+escapeHtml(ex.title||"Exercise")+'</h2><p class="view-description">'+escapeHtml(ex.instructions||"")+'</p>'+questions+'<div class="all-exercises-preview-actions"><button class="edit-exercise-button" id="allItemEdit">Edit</button><button class="edit-exercise-button" id="allItemDelete">Delete</button><button class="edit-exercise-button" id="allItemDeactivate">'+(ex.is_active?"Deactivate":"Activate")+'</button></div>');
+    document.getElementById("allItemEdit")?.addEventListener("click",async()=>{const {data:key,error}=await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id",id).maybeSingle();if(error){alert(error.message);return;}showExerciseEditor({...ex,content:qs},key?.answer_key||{});});
+    document.getElementById("allItemDelete")?.addEventListener("click",async()=>{if(!confirm("Move this exercise to Deleted Items? All submissions and results will be kept."))return;const {error}=await supabaseClient.from("exercises").update({is_deleted:true}).eq("id",id);if(error){alert(error.message);return;}allExercisesCache=allExercisesCache.filter(x=>x.id!==id);renderAllExercisesActivities(allExercisesCurrentGrade,allExercisesCurrentSection,allExercisesCurrentType);});
+    document.getElementById("allItemDeactivate")?.addEventListener("click",async()=>{const active=!ex.is_active;if(!confirm("Are you sure you want to "+(active?"activate":"deactivate")+" this exercise?"))return;const {error}=await supabaseClient.from("exercises").update({is_active:active}).eq("id",id);if(error){alert(error.message);return;}const row=allExercisesCache.find(x=>x.id===id);if(row)row.is_active=active;renderAllExercisesActivities(allExercisesCurrentGrade,allExercisesCurrentSection,allExercisesCurrentType);});
   };
 
-  const renderAllExercisesSections = (grade) => {
-    const content = document.getElementById("allExercisesContent");
-    const path = document.getElementById("allExercisesPath");
-    if (!content || !path) return;
-    const sections = ["Listening","Grammar and Vocabulary","Reading","Writing","Exams Models"];
-    path.innerHTML = '<button type="button" class="back-link" data-all-back-grades>← Grades</button> / Grade ' + grade + ' / Choose a section';
-    content.innerHTML = '<div class="all-exercises-grid">' + sections.map(section => {
-      const count = allExercisesCache.filter(x => Number(x.grade) === grade && x.section === section).length;
-      return '<button type="button" class="type-card all-exercises-large-card" data-all-section="' + escapeHtml(section) + '"><span class="type-number">›</span><span><strong>' + escapeHtml(section) + '</strong><small>' + count + ' activities</small></span></button>';
-    }).join("") + '</div>';
-    path.querySelector("[data-all-back-grades]")?.addEventListener("click", renderAllExercisesGrades);
-    content.querySelectorAll("[data-all-section]").forEach(button => button.addEventListener("click", () => renderAllExercisesSection(grade, button.dataset.allSection)));
-  };
-
-  const renderAllExercisesGrades = async () => {
-    const content = document.getElementById("allExercisesContent");
-    const path = document.getElementById("allExercisesPath");
-    if (!content || !path) return;
-    path.innerHTML = '<button type="button" class="back-link" data-all-back-panel>← Back to Teacher Panel</button> / Choose a grade';
-    path.querySelector("[data-all-back-panel]")?.addEventListener("click", () => showTeacherPanel(TEACHER_EMAIL));
-    content.innerHTML = "<p>Loading grades...</p>";
-    const { data, error } = await supabaseClient.from("exercises")
-      .select("id,grade,semester,section,question_type,exercise_number,title,is_active,is_published")
-      .eq("is_deleted", false)
-      .order("grade", { ascending: true }).order("section", { ascending: true }).order("exercise_number", { ascending: true });
-    if (error) { content.innerHTML = "<p class='editor-error'>Unable to load exercises.</p>"; return; }
-    allExercisesCache = data || [];
-    content.innerHTML = '<div class="all-exercises-grid">' + Array.from({length:12},(_,i)=>i+1).map(g => {
-      const count = allExercisesCache.filter(x => Number(x.grade) === g).length;
-      return '<button type="button" class="type-card all-exercises-large-card" data-all-grade="' + g + '"><span class="type-number">' + g + '</span><span><strong>Grade ' + g + '</strong><small>' + count + ' activities</small></span></button>';
-    }).join("") + '</div>';
-    content.querySelectorAll("[data-all-grade]").forEach(button => button.addEventListener("click", () => renderAllExercisesSections(Number(button.dataset.allGrade))));
+  const restoreAllExercisesView = async () => {
+    const grade=allExercisesCurrentGrade,section=allExercisesCurrentSection,type=allExercisesCurrentType;
+    showTeacherPanel(TEACHER_EMAIL);
+    const panel=document.getElementById("allExercisesPanel"),list=document.getElementById("teacherExerciseList");
+    if(panel)panel.hidden=false;if(list)list.hidden=true;
+    await renderAllExercisesGrades();
+    if(grade!==null&&section){renderAllExercisesSections(grade);renderAllExercisesTypes(grade,section);if(type)renderAllExercisesActivities(grade,section,type);}
   };
 
   const loadTeacherExercisesOriginal = loadTeacherExercises;
@@ -1063,7 +1021,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       const studentIds = [...new Set(submissions.map(row => row.student_id))];
       const exerciseIds = [...new Set(submissions.map(row => row.exercise_id))];
       const [{ data: students, error: studentsError }, { data: exercises, error: exercisesError }] = await Promise.all([
-        supabaseClient.from("student_profiles").select("id,full_name,student_code,grade,semester").in("id", studentIds),
+        supabaseClient.from("student_profiles").select("id,full_name,student_code,grade,semester,class_section").in("id", studentIds),
         supabaseClient.from("exercises").select("id,title,section,question_type,content").in("id", exerciseIds)
       ]);
       if (studentsError) throw studentsError;
@@ -1077,7 +1035,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
         const grade = Number(student.grade) || 0;
         if (!byGrade.has(grade)) byGrade.set(grade, new Map());
         const activityMap = byGrade.get(grade);
-        const activityKey = submission.exercise_id;
+        const activityKey = String(student.class_section || "Unassigned") + "::" + submission.exercise_id;
         if (!activityMap.has(activityKey)) activityMap.set(activityKey, { exercise, rows: [] });
         activityMap.get(activityKey).rows.push({ submission, student });
       });
@@ -1117,9 +1075,9 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
                 (submission.motivational_message ? '<div class="teacher-motivation-note"><strong>Motivational message</strong><p>' + escapeHtml(submission.motivational_message) + '</p></div>' : '') +
                 '</div></details>';
             }).join("");
-          return '<details class="teacher-submission-card teacher-activity-group"><summary><strong>' +
-            escapeHtml(exercise.title || "Untitled activity") + '</strong><span>' + group.rows.length + ' submission(s)</span></summary>' +
-            '<div class="teacher-submission-details">' + studentMarkup + '</div></details>';
+          return '<details class="teacher-activity-group"><summary><strong>Class ' + escapeHtml(group.rows[0]?.student.class_section || "Unassigned") + '</strong></summary>' +
+            '<details class="teacher-submission-card teacher-activity-group"><summary><strong>' + escapeHtml(exercise.title || "Untitled activity") + '</strong><span>' + group.rows.length + ' submission(s)</span></summary>' +
+            '<div class="teacher-submission-details">' + studentMarkup + '</div></details></details>';
         }).join("");
         const count = activities.reduce((sum, [,group]) => sum + group.rows.length, 0);
         return '<details class="teacher-grade-group" ' + (gradeIndex === 0 ? 'open' : '') + '><summary><strong>Grade ' + escapeHtml(grade) +
@@ -1447,8 +1405,22 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
         <p class="eyebrow">ENGLISH CHECK · ADMINISTRATION</p>
         <h2 class="view-title">Teacher Panel</h2>
         <p class="view-description">Signed in as <strong>${escapeHtml(email)}</strong></p>
-        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div><div class="teacher-management-actions"><button type="button" class="edit-exercise-button" id="showTeacherSubmissionsButton">Student Results &amp; Submissions</button><button type="button" class="edit-exercise-button" id="showStudentPortfoliosButton">Student Portfolios &amp; Reports</button><button type="button" class="add-exercise-button" id="addExerciseButton">+ Add Exercise</button><button type="button" class="edit-exercise-button" id="editExerciseButton">Edit Exercise</button><button type="button" class="edit-exercise-button" id="allExercisesButton">All Exercises</button><button type="button" class="edit-exercise-button" id="deletedItemsButton">Deleted Items</button><button type="button" class="edit-exercise-button" id="previewAsStudentButton">Preview as Student</button><button type="button" class="edit-exercise-button" id="toggleManualStudentPanelButton">Add Students</button><button type="button" class="edit-exercise-button" id="toggleStudentImportButton">Import Students from Excel</button><button type="button" class="edit-exercise-button" id="toggleStudentListButton">Student List</button></div></div><div id="manualStudentPanel" class="student-import-panel" hidden><h3>Add students manually</h3><p>Enter one student name per line, then select the grade and semester. Student codes and temporary passwords will be generated automatically.</p><form id="manualStudentForm"><div class="editor-meta-grid"><label>Grade<select name="grade" required>${[1,2,3,4,5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select name="semester" required><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label></div><label class="manual-student-names-label">Student names<textarea id="manualStudentNames" rows="7" placeholder="Enter one student name per line" required></textarea></label><label class="manual-student-names-label">Student phone numbers (optional)<textarea id="manualStudentPhones" rows="7" placeholder="Enter one phone number per line, in the same order as the names"></textarea></label><p class="view-description">If you add phone numbers, enter one line for each student. Leave a line blank if a student has no phone number.</p><p id="manualStudentPreview" role="status">0 student name(s) entered.</p><button type="submit" class="teacher-submit" id="addManualStudentsButton">Add students</button><p id="manualStudentMessage" role="status"></p></form></div><div id="teacherStudentPanel" class="student-import-panel" hidden><h3>Registered students</h3><p>Search by student name or code, or filter the list by grade and semester.</p><div class="student-list-filters"><label>Search<input id="studentListSearch" type="search" placeholder="Student name or code"></label><label>Grade<select id="studentListGrade"><option value="">All grades</option>${[1,2,3,4,5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select id="studentListSemester"><option value="">All semesters</option><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label><button type="button" class="edit-exercise-button" id="refreshStudentListButton">Refresh</button></div><p id="teacherStudentStatus" role="status"></p><div id="teacherStudentList" class="teacher-student-list"><p>Open the student list to load records.</p></div></div><div id="studentImportPanel" class="student-import-panel" hidden><h3>Import students from Excel</h3><p>Required columns: Student Name, Grade, Semester. Student Phone is optional. Maximum 200 rows per upload.</p><input id="studentExcelFile" type="file" accept=".xlsx,.xls,.csv"><div id="studentImportPreview" role="status"></div><button type="button" class="teacher-submit" id="importStudentsButton" disabled>Import students</button><p id="studentImportMessage" role="status"></p></div>
-        <div id="teacherStudentPortfoliosPanel" class="student-import-panel" hidden><h3>Student Portfolios &amp; Reports</h3><p>Each student has one portfolio containing all submitted activities. Open a student to review work or print a summary report.</p><p id="teacherStudentPortfoliosStatus" role="status"></p><div id="teacherStudentPortfoliosList"></div><button type="button" class="edit-exercise-button" id="refreshTeacherStudentPortfoliosButton">Refresh portfolios</button></div><div id="teacherSubmissionsPanel" class="student-import-panel" hidden><h3>Student Results &amp; Submissions</h3><p>Review submitted answers, automatic scores and marking status. This screen does not change saved results.</p><p id="teacherSubmissionsStatus" role="status"></p><div id="teacherSubmissionsList"></div><button type="button" class="edit-exercise-button" id="refreshTeacherSubmissionsButton">Refresh results</button></div><div id="teacherExerciseList" class="teacher-exercise-list" hidden><p>Loading exercises...</p></div><div id="allExercisesPanel" class="student-import-panel" hidden><h3>All Exercises</h3><p id="allExercisesPath">Choose a grade.</p><div id="allExercisesContent"></div></div><div id="deletedItemsPanel" class="student-import-panel" hidden><h3>Deleted Items</h3><p>Deleted activities are kept here. Their submissions and results are not deleted.</p><p id="deletedItemsStatus" role="status"></p><div id="deletedItemsList"></div></div>
+        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div>
+        <div class="teacher-dashboard-grid">
+          <button type="button" class="teacher-dashboard-card teacher-dashboard-add" id="addExerciseButton"><span class="teacher-dashboard-icon">＋</span><strong>Add Exercise</strong><small>Create a new exercise</small></button>
+          <button type="button" class="teacher-dashboard-card" id="editExerciseButton"><span class="teacher-dashboard-icon">✎</span><strong>Edit Exercise</strong><small>Manage existing exercises</small></button>
+          <button type="button" class="teacher-dashboard-card" id="allExercisesButton"><span class="teacher-dashboard-icon">▦</span><strong>All Items</strong><small>Browse every grade and exercise</small></button>
+          <button type="button" class="teacher-dashboard-card" id="deletedItemsButton"><span class="teacher-dashboard-icon">▤</span><strong>Deleted Items</strong><small>Review and restore exercises</small></button>
+        </div>
+        <div class="teacher-secondary-actions">
+          <button type="button" class="edit-exercise-button" id="showTeacherSubmissionsButton">Student Results &amp; Submissions</button>
+          <button type="button" class="edit-exercise-button" id="showStudentPortfoliosButton">Student Portfolios &amp; Reports</button>
+          <button type="button" class="edit-exercise-button" id="previewAsStudentButton">Preview as Student</button>
+          <button type="button" class="edit-exercise-button" id="toggleManualStudentPanelButton">Add Students</button>
+          <button type="button" class="edit-exercise-button" id="toggleStudentImportButton">Import Students from Excel</button>
+          <button type="button" class="edit-exercise-button" id="toggleStudentListButton">Student List</button>
+        </div></div></div><div id="manualStudentPanel" class="student-import-panel" hidden><h3>Add students manually</h3><p>Enter one student name per line, then select the grade and semester. Student codes and temporary passwords will be generated automatically.</p><form id="manualStudentForm"><div class="editor-meta-grid"><label>Grade<select name="grade" required>${[1,2,3,4,5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select name="semester" required><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label></div><label class="manual-student-names-label">Student names<textarea id="manualStudentNames" rows="7" placeholder="Enter one student name per line" required></textarea></label><label class="manual-student-names-label">Student phone numbers (optional)<textarea id="manualStudentPhones" rows="7" placeholder="Enter one phone number per line, in the same order as the names"></textarea></label><p class="view-description">If you add phone numbers, enter one line for each student. Leave a line blank if a student has no phone number.</p><p id="manualStudentPreview" role="status">0 student name(s) entered.</p><button type="submit" class="teacher-submit" id="addManualStudentsButton">Add students</button><p id="manualStudentMessage" role="status"></p></form></div><div id="teacherStudentPanel" class="student-import-panel" hidden><h3>Registered students</h3><p>Search by student name or code, or filter the list by grade and semester.</p><div class="student-list-filters"><label>Search<input id="studentListSearch" type="search" placeholder="Student name or code"></label><label>Grade<select id="studentListGrade"><option value="">All grades</option>${[1,2,3,4,5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select id="studentListSemester"><option value="">All semesters</option><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label><button type="button" class="edit-exercise-button" id="refreshStudentListButton">Refresh</button></div><p id="teacherStudentStatus" role="status"></p><div id="teacherStudentList" class="teacher-student-list"><p>Open the student list to load records.</p></div></div><div id="studentImportPanel" class="student-import-panel" hidden><h3>Import students from Excel</h3><p>Required columns: Student Name, Grade, Semester. Student Phone is optional. Maximum 200 rows per upload.</p><input id="studentExcelFile" type="file" accept=".xlsx,.xls,.csv"><div id="studentImportPreview" role="status"></div><button type="button" class="teacher-submit" id="importStudentsButton" disabled>Import students</button><p id="studentImportMessage" role="status"></p></div>
+        <div id="teacherStudentPortfoliosPanel" class="student-import-panel" hidden><h3>Student Portfolios &amp; Reports</h3><p>Each student has one portfolio containing all submitted activities. Open a student to review work or print a summary report.</p><p id="teacherStudentPortfoliosStatus" role="status"></p><div id="teacherStudentPortfoliosList"></div><button type="button" class="edit-exercise-button" id="refreshTeacherStudentPortfoliosButton">Refresh portfolios</button></div><div id="teacherSubmissionsPanel" class="student-import-panel" hidden><h3>Student Results &amp; Submissions</h3><p>Review submitted answers, automatic scores and marking status. This screen does not change saved results.</p><p id="teacherSubmissionsStatus" role="status"></p><div id="teacherSubmissionsList"></div><button type="button" class="edit-exercise-button" id="refreshTeacherSubmissionsButton">Refresh results</button></div><div id="teacherExerciseList" class="teacher-exercise-list" hidden><p>Loading exercises...</p></div><div id="allExercisesPanel" class="student-import-panel" hidden><h3>All Exercises</h3><p id="allExercisesPath">Choose a grade.</p><div id="allExercisesContent"></div></div><div id="deletedItemsPanel" class="student-import-panel" hidden><h3>Deleted Items</h3><p>Deleted activities are kept here. Their submissions and results are not deleted.</p><p id="deletedItemsStatus" role="status"></p><p id="deletedItemsPath"></p><div id="deletedItemsList"></div></div>
         <button class="teacher-submit teacher-logout" id="teacherLogoutButton" type="button">Log out</button>
       </div>`);
     document.getElementById("showTeacherSubmissionsButton")?.addEventListener("click", () => {
@@ -1599,9 +1571,21 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
   const showReadingTypes = () => {
     if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
     setView('<button class="back-link" data-action="home">← Back to home</button><p class="eyebrow">ENGLISH CHECK · STUDENT AREA</p><h2 class="view-title">Reading practice</h2><p class="view-description">Choose a reading activity.</p><div class="type-grid">' +
-      ["Reading 1", "Reading 2", "Reading 3"].map(type =>
+      (Number(currentStudentProfile.grade) === 10 ? ["Reading 1", "Reading 2"] : ["Reading 1", "Reading 2", "Reading 3"]).map(type =>
         '<button type="button" class="type-card" data-section-type="' + type + '" data-parent-section="Reading"><strong>' + type + '</strong><span>Open exercises →</span></button>'
       ).join("") + '</div>');
+  };
+
+  const showModelExamTypes=async()=>{
+    if(!currentStudentProfile){showStudentLogin("Please log in to continue.");return;}
+    const grade=Number(currentStudentProfile.grade);
+    let types=grade===10?["Listening 1","Listening 2","Grammar","Vocabulary","Reading 1","Reading 2","Writing 1","Writing 2"]:[];
+    if(!types.length){
+      const {data,error}=await supabaseClient.from("exercises").select("question_type").eq("grade",grade).eq("semester",currentStudentProfile.semester).eq("section","Exams Models").eq("is_published",true).eq("is_active",true);
+      if(error){setView('<button class="back-link" data-action="home">← Back to home</button><p class="editor-error">Unable to load model exam sections.</p>');return;}
+      types=[...new Set((data||[]).map(x=>x.question_type).filter(Boolean))].sort();
+    }
+    setView('<button class="back-link" data-action="home">← Back to home</button><p class="eyebrow">ENGLISH CHECK · MODEL EXAMS</p><h2 class="view-title">Grade '+grade+' · Model Exams</h2><p class="view-description">Choose a section.</p><div class="type-grid">'+types.map(type=>'<button class="type-card" data-type="'+escapeHtml(type)+'" data-parent-section="Exams Models"><strong>'+escapeHtml(type)+'</strong><span>Open exercises →</span></button>').join("")+'</div>');
   };
 
   const showSectionExercises = async (section) => {
@@ -1647,7 +1631,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
 
   const showExercises = async (type, section = "Listening") => {
     if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
-    setView('<button class="back-link" data-action="' + (section === "Reading" ? "reading-types" : "types") + '">← Back to ' + escapeHtml(section) + '</button><p class="eyebrow">' + escapeHtml(section.toUpperCase()) + ' PRACTICE</p><h2 class="view-title">' + escapeHtml(type) + '</h2><p class="view-description">Loading published exercises...</p><div id="studentExerciseList"></div>');
+    setView('<button class="back-link" data-action="' + (section === "Reading" ? "reading-types" : section === "Exams Models" ? "model-types" : "types") + '">← Back to ' + escapeHtml(section) + '</button><p class="eyebrow">' + escapeHtml(section.toUpperCase()) + ' PRACTICE</p><h2 class="view-title">' + escapeHtml(type) + '</h2><p class="view-description">Loading published exercises...</p><div id="studentExerciseList"></div>');
     const target=document.getElementById("studentExerciseList");
     const {data,error}=await supabaseClient.from("exercises").select("id,title,exercise_number,available_at,time_limit_minutes")
       .eq("grade",currentStudentProfile.grade).eq("semester",currentStudentProfile.semester).eq("section",section).eq("question_type",type)
@@ -1948,6 +1932,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       if (card.dataset.section === "My Results") showStudentResults();
       else if (card.dataset.section === "Listening") showListeningTypes();
       else if (card.dataset.section === "Reading") showReadingTypes();
+      else if (card.dataset.section === "Exams Models") showModelExamTypes();
       else showSectionExercises(card.dataset.section);
       return;
     }
@@ -1955,12 +1940,13 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
     if (action) {
       if (action.dataset.action === "home") showHome();
       if (action.dataset.action === "teacher-panel") showTeacherPanel(TEACHER_EMAIL);
-      if (action.dataset.action === "all-exercises-current" && allExercisesCurrentGrade !== null && allExercisesCurrentSection) renderAllExercisesSection(allExercisesCurrentGrade, allExercisesCurrentSection);
+      if (action.dataset.action === "all-exercises-current" && allExercisesCurrentGrade !== null && allExercisesCurrentSection) restoreAllExercisesView();
       if (action.dataset.action === "preview-grades") showTeacherPreviewGrades();
       if (action.dataset.action === "preview-home") showTeacherPreviewHome(previewGrade);
       if (action.dataset.action === "preview-section") showTeacherPreviewExercises(action.dataset.previewSection);
       if (action.dataset.action === "types") showListeningTypes();
       if (action.dataset.action === "reading-types") showReadingTypes();
+      if (action.dataset.action === "model-types") showModelExamTypes();
       if (action.dataset.action === "exercises") showExercises(action.dataset.type);
       return;
     }
@@ -1969,6 +1955,6 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
     const readingType = event.target.closest("[data-section-type]");
     if (readingType) { showExercises(readingType.dataset.sectionType, readingType.dataset.parentSection); return; }
     const type = event.target.closest("[data-type]:not([data-action])");
-    if (type) showExercises(type.dataset.type);
+    if (type) showExercises(type.dataset.type, type.dataset.parentSection || "Listening");
   });
 });
