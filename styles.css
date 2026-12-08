@@ -186,6 +186,9 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .listening-questions {
   display: grid;
   gap: 15px;
+}
+.listening-questions .part-two-start {
+  margin-top: 24px;
   max-width: 820px;
   text-align: left;
   direction: ltr;
