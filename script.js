@@ -138,7 +138,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const mcq = (count, optionCount = 3) => Array.from({ length: count }, () => ({ type: "multiple_choice", optionCount }));
     const shortAnswers = (count) => Array.from({ length: count }, () => ({ type: "short_answer" }));
     if (section === "Listening" && questionType === "Listening 1") return mcq(7);
-    if (section === "Listening" && questionType === "Listening 2") return [...shortAnswers(4), ...mcq(3), ...mcq(1, 2)];
+    if (section === "Listening" && questionType === "Listening 2") return [...shortAnswers(4), ...mcq(4, 3)];
     if (section === "Grammar and Vocabulary" && questionType === "Grammar") return mcq(5, 2);
     if (section === "Grammar and Vocabulary" && questionType === "Vocabulary") return mcq(5, 3);
     if (section === "Reading" && questionType === "Reading 1") return Array.from({ length: 7 }, () => ({ type: "multiple_choice", optionCount: 2, fixedOptions: ["True", "False"] }));
