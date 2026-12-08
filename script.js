@@ -881,7 +881,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
                 '</span><span class="teacher-student-score">' + score + '</span><span class="teacher-student-state">' + escapeHtml(stateLabel) +
                 '</span></summary><div class="teacher-submission-details"><p><strong>Submitted:</strong> ' +
                 escapeHtml(submission.submitted_at ? new Date(submission.submitted_at).toLocaleString() : "—") + '</p>' +
-                answerRows + (submission.teacher_feedback ? '<div class="question-card"><strong>Teacher feedback</strong><p>' + escapeHtml(submission.teacher_feedback) + '</p></div>' : '') +
+                answerRows + ((submission.teacher_feedback || (Array.isArray(submission.correction_items) && submission.correction_items.length)) ? '<div class="question-card"><strong>Teacher comments</strong>' + (Array.isArray(submission.correction_items) && submission.correction_items.length ? '<ul class="result-comment-list">' + submission.correction_items.map(item => '<li>' + escapeHtml(item) + '</li>').join('') + '</ul>' : '') + (submission.teacher_feedback ? '<p>' + escapeHtml(submission.teacher_feedback) + '</p>' : '') + '</div>' : '') +
                 (state === "pending" ? '<button type="button" class="edit-exercise-button teacher-open-grading" data-open-grading="' + escapeHtml(submission.id) + '">Open marking form</button><div data-grading-host="' + escapeHtml(submission.id) + '"></div>' : '') +
                 (submission.motivational_message ? '<div class="teacher-motivation-note"><strong>Motivational message</strong><p>' + escapeHtml(submission.motivational_message) + '</p></div>' : '') +
                 '</div></details>';
@@ -898,13 +898,13 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       target.innerHTML = '<div class="teacher-submission-list">' + gradeMarkup + '</div>';
       status.textContent = submissions.length + " submission(s), grouped by grade.";
 
-      const checklistItems = [
-        { id: "content", en: "Content and task achievement", ar: "المحتوى وتحقيق المطلوب" },
-        { id: "organization", en: "Organization and paragraphing", ar: "التنظيم وتقسيم الفقرات" },
-        { id: "grammar", en: "Grammar", ar: "القواعد" },
-        { id: "vocabulary", en: "Vocabulary", ar: "المفردات" },
-        { id: "spelling", en: "Spelling", ar: "الإملاء" },
-        { id: "punctuation", en: "Punctuation and capitalization", ar: "علامات الترقيم والحروف الكبيرة" }
+      const commentOptions = [
+        { category: "Content", phrases: ["You need to develop your ideas.","Add more relevant details.","Try to answer the question more clearly.","Your ideas need more supporting details."] },
+        { category: "Vocabulary", phrases: ["Try to use a wider range of vocabulary.","Avoid repeating the same words.","Choose more suitable words.","Try to use more precise expressions."] },
+        { category: "Spelling", phrases: ["You need to focus on spelling.","Check your spelling carefully.","Practise writing difficult words."] },
+        { category: "Sentence structure and grammar", phrases: ["Pay attention to sentence structure.","Try to write complete sentences.","Revise your use of tenses.","Check your grammar carefully."] },
+        { category: "Organisation", phrases: ["Work more on organisation.","Organise your ideas more clearly.","Use linking words to connect your ideas.","Make sure your paragraphs follow a clear order."] },
+        { category: "Punctuation", phrases: ["Pay attention to punctuation.","Remember to use capital letters and full stops."] }
       ];
       const motivationOptions = [
         "Excellent effort! Keep it up. — مجهود ممتاز، استمر.",
@@ -934,18 +934,18 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
                 <input type="number" min="0" max="1000" step="0.5" data-grade-manual value="${submission.manual_score === null || submission.manual_score === undefined ? "" : escapeHtml(submission.manual_score)}" required>
               </label>
             </div>
-            <label class="grading-field-label">Teacher feedback / ملاحظات المعلم
-              <textarea data-grade-feedback rows="3" placeholder="Write feedback for the student">${escapeHtml(submission.teacher_feedback || "")}</textarea>
-            </label>
-            <fieldset class="grading-checklist">
-              <legend>Correction checklist / قائمة التصحيح</legend>
-              ${checklistItems.map(item => '<label><input type="checkbox" data-grade-check value="' + item.id + '" ' + (selectedItems.includes(item.id) ? "checked" : "") + '><span><strong>' + item.en + '</strong><small>' + item.ar + '</small></span></label>').join("")}
-            </fieldset>
             <label class="grading-field-label">Motivational message / رسالة تشجيعية
               <select data-grade-motivation>
                 <option value="">Choose a message / اختر رسالة</option>
                 ${motivationOptions.map(message => '<option value="' + escapeHtml(message) + '" ' + (submission.motivational_message === message ? "selected" : "") + '>' + escapeHtml(message) + '</option>').join("")}
               </select>
+            </label>
+            <fieldset class="grading-checklist">
+              <legend>Teacher comments / تعليقات المعلم (choose one or more)</legend>
+              ${commentOptions.map(group => '<div class="grading-comment-group"><strong>' + escapeHtml(group.category) + '</strong>' + group.phrases.map(phrase => '<label><input type="checkbox" data-grade-comment value="' + escapeHtml(phrase) + '" ' + (selectedItems.includes(phrase) ? "checked" : "") + '><span>' + escapeHtml(phrase) + '</span></label>').join("") + '</div>').join("")}
+            </fieldset>
+            <label class="grading-field-label">Additional comment (optional) / تعليق إضافي
+              <textarea data-grade-feedback rows="2" placeholder="Add a personal comment if needed">${escapeHtml(submission.teacher_feedback || "")}</textarea>
             </label>
             <div class="grading-actions">
               <button type="submit" class="edit-exercise-button" data-grade-action="draft">Save draft</button>
@@ -968,7 +968,7 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
         const maxScore = Number(form.querySelector("[data-grade-max]")?.value);
         const feedbackText = form.querySelector("[data-grade-feedback]")?.value.trim() || "";
         const motivation = form.querySelector("[data-grade-motivation]")?.value || "";
-        const correctionItems = [...form.querySelectorAll("[data-grade-check]:checked")].map(input => input.value);
+        const correctionItems = [...form.querySelectorAll("[data-grade-comment]:checked")].map(input => input.value);
         const submission = submissions.find(row => row.id === submissionId);
         if (!submission) { statusBox.textContent = "Submission not found. Refresh the results list."; return; }
         const autoScore = Number(submission.auto_score || 0);
@@ -1447,15 +1447,15 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
           return '<div class="result-answer"><strong>Q'+(i+1)+'. '+escapeHtml(q.prompt||q.text||"")+'</strong><p>Your answer: '+escapeHtml(answerText??"No answer")+'</p>'+
             (correct!==null?'<p>Correct answer: '+escapeHtml(correct)+'</p><p>'+(fb.is_correct?'✓ Correct':'✗ Incorrect')+'</p>':'')+'</div>';
         }).join(""):'<p>Answer details are not available.</p>');
-      const corrections=Array.isArray(submission.correction_items)&&submission.correction_items.length?'<p><strong>Areas to improve:</strong> '+escapeHtml(submission.correction_items.join(", "))+'</p>':'';
-      const teacher=submission.teacher_feedback?'<div class="result-feedback"><strong>Teacher comments</strong><p>'+escapeHtml(submission.teacher_feedback)+'</p>'+corrections+'</div>':corrections?'<div class="result-feedback">'+corrections+'</div>':'';
+      const corrections=Array.isArray(submission.correction_items)&&submission.correction_items.length?'<ul class="result-comment-list">'+submission.correction_items.map(item=>'<li>'+escapeHtml(item)+'</li>').join("")+'</ul>':'';
+      const teacher=submission.teacher_feedback||corrections?'<div class="result-feedback"><strong>Teacher comments</strong>'+corrections+(submission.teacher_feedback?'<p>'+escapeHtml(submission.teacher_feedback)+'</p>':'')+'</div>':'';
       const motivation=submission.motivational_message?'<div class="result-motivation"><strong>A message for you</strong><p>'+escapeHtml(submission.motivational_message)+'</p></div>':'';
       const retry=submission.retry_available_at?new Date(submission.retry_available_at).getTime():0;
       const retryInfo=retry>Date.now()?'<p class="result-retry">Next attempt: '+new Date(retry).toLocaleString()+'</p>':'<p class="result-retry">Available to try again now</p>';
       return '<details class="student-result-card" '+(index===0?'open':'')+'><summary><span><strong>'+escapeHtml(exercise.title||"Activity")+'</strong><small>'+
         escapeHtml(exercise.section||"")+' · '+escapeHtml(exercise.question_type||"")+'</small></span><span class="student-result-score">'+escapeHtml(score)+'</span></summary>'+
         '<div class="student-result-details"><p>Submitted: '+escapeHtml(submission.submitted_at?new Date(submission.submitted_at).toLocaleString():"—")+
-        '</p>'+answer+teacher+motivation+retryInfo+'</div></details>';
+        '</p>'+answer+motivation+teacher+retryInfo+'</div></details>';
     }).join("");
     target.innerHTML='<div class="student-results-list">'+cards+'</div>';
   };
@@ -1636,10 +1636,10 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
           return '<div class="result-answer"><strong>Q'+(i+1)+'. '+escapeHtml(q.prompt||q.text||"")+'</strong><p>Your answer: '+escapeHtml(selectedText??"No answer")+'</p>'+
             (correctText!==null?'<p>Correct answer: '+escapeHtml(correctText)+'</p><p>'+(fb.is_correct?'✓ Correct':'✗ Incorrect')+'</p>':'')+'</div>';
         }).join(""):'<p>Answer details are not available.</p>');
-      const corrections=Array.isArray(previous.correction_items)&&previous.correction_items.length?'<p><strong>Areas to improve:</strong> '+escapeHtml(previous.correction_items.join(", "))+'</p>':'';
-      const feedback=previous.teacher_feedback?'<div class="result-feedback"><strong>Teacher comments</strong><p>'+escapeHtml(previous.teacher_feedback)+'</p>'+corrections+'</div>':corrections?'<div class="result-feedback">'+corrections+'</div>':'';
+      const corrections=Array.isArray(previous.correction_items)&&previous.correction_items.length?'<ul class="result-comment-list">'+previous.correction_items.map(item=>'<li>'+escapeHtml(item)+'</li>').join("")+'</ul>':'';
+      const feedback=previous.teacher_feedback||corrections?'<div class="result-feedback"><strong>Teacher comments</strong>'+corrections+(previous.teacher_feedback?'<p>'+escapeHtml(previous.teacher_feedback)+'</p>':'')+'</div>':'';
       const motivation=previous.motivational_message?'<div class="result-motivation"><strong>A message for you</strong><p>'+escapeHtml(previous.motivational_message)+'</p></div>':'';
-      const review='<div class="question-card"><h3>'+escapeHtml(scoreText)+'</h3><p>Submitted: '+escapeHtml(previous.submitted_at?new Date(previous.submitted_at).toLocaleString():"—")+'</p>'+answersMarkup+feedback+motivation+'</div>';
+      const review='<div class="question-card"><h3>'+escapeHtml(scoreText)+'</h3><p>Submitted: '+escapeHtml(previous.submitted_at?new Date(previous.submitted_at).toLocaleString():"—")+'</p>'+answersMarkup+motivation+feedback+'</div>';
       const timing=retryLocked?'<p>You can try this activity again in:</p><h2 id="retryCountdown">'+formatRemainingTime(retryAt.getTime()-Date.now())+'</h2><p>Next attempt available: '+retryAt.toLocaleString()+'</p>'
         :'<p class="exercise-reopen-ready">You can start another attempt now.</p><button type="button" class="teacher-submit" id="startExerciseButton">Start another attempt</button>';
       setView('<button class="back-link" data-action="types">← Back to activities</button><p class="eyebrow">ENGLISH CHECK · ACTIVITY REVIEW</p><h2 class="view-title">'+escapeHtml(exercise.title)+'</h2>'+review+'<div class="question-card">'+timing+'</div>');
