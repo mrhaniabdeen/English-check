@@ -397,7 +397,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         const { data: usedRows, error: usedError } = await supabaseClient.from("exercises")
           .select("exercise_number")
           .eq("grade", 12).eq("semester", semester).eq("section", "Listening").eq("question_type", typeSelect.value).eq("is_deleted", false);
-        if (requestId !== specialNumberRequest || !isGrade12Listening1()) return;
+        if (requestId !== specialNumberRequest || !isGrade12ListeningSpecial()) return;
         if (usedError) {
           if (questionLoadStatus) questionLoadStatus.textContent = "Could not determine the next available activity number. Please try again.";
           return;
