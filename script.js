@@ -573,9 +573,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       ]);
     } else if (isEditing) {
       renderTeacherBreadcrumb("exerciseEditorBreadcrumb",[
-        {label:"Edit Exercise",action:()=>{allExercisesEditMode=true;showTeacherPanel(TEACHER_EMAIL);renderAllExercisesGrades();}},
-        {label:"Grade "+initialGrade,action:()=>{showTeacherPanel(TEACHER_EMAIL);allExercisesEditMode=true;renderAllExercisesSections(initialGrade);}},
-        {label:initialSection,action:()=>{showTeacherPanel(TEACHER_EMAIL);allExercisesEditMode=true;renderAllExercisesTypes(initialGrade,initialSection);}},
+        {label:"Edit Exercise",action:()=>openEditHierarchyAt()},
+        {label:"Grade "+initialGrade,action:()=>openEditHierarchyAt(initialGrade)},
+        {label:initialSection,action:()=>openEditHierarchyAt(initialGrade,initialSection)},
         {label:initialQuestionType}
       ]);
     }
@@ -933,6 +933,19 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       }catch(error){console.error("Could not open exercise for editing:",error);alert("Could not open this activity. Please try again.");b.disabled=false;}
     }));
   };
+
+  const openEditHierarchyAt = async (grade=null,section=null,type=null) => {
+    allExercisesEditMode=true;
+    showTeacherPanel(TEACHER_EMAIL);
+    const panel=document.getElementById("allExercisesPanel"),list=document.getElementById("teacherExerciseList");
+    if(panel)panel.hidden=false;
+    if(list)list.hidden=true;
+    await renderAllExercisesGrades();
+    if(grade!==null)renderAllExercisesSections(grade);
+    if(grade!==null&&section)renderAllExercisesTypes(grade,section);
+    if(grade!==null&&section&&type)renderAllExercisesActivities(grade,section,type);
+  };
+
   const showAllExerciseDetail=async id=>{
     const {data:ex,error}=await supabaseClient.from("exercises").select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_active,is_published").eq("id",id).eq("is_deleted",false).single();
     if(error||!ex){alert("Could not load this exercise.");return;}
