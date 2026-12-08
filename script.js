@@ -556,7 +556,14 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           grammarDialogueSetup.innerHTML = renderGrade12GrammarEditor(oldTurns.length ? oldTurns : initialGrammarTurns, oldItems.some(item => item.options.some(Boolean)) ? oldItems : initialGrammarItems);
         }
       }
-      if (standardQuestionSetup) standardQuestionSetup.hidden = grammarMode;
+      if (standardQuestionSetup) {
+        standardQuestionSetup.hidden = grammarMode;
+        // Hidden standard MCQ fields contain required inputs. Disable them in Grammar mode
+        // so the browser does not block the form submit before the Grammar save handler runs.
+        standardQuestionSetup.querySelectorAll("input, textarea, select, button").forEach(control => {
+          control.disabled = grammarMode;
+        });
+      }
       if (grammarMode) {
         if (questionLoadStatus) questionLoadStatus.textContent = "Grade 12 Grammar: seven dialogue turns and five inline two-option items.";
         return;
