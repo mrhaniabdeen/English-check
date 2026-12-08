@@ -2052,9 +2052,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       const isGrade12ListeningAudio = Number(exercise.grade) === 12 && exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type) && Boolean(exercise.audio_file_path);
       let audioMarkup = "";
       if (isGrade12ListeningAudio) {
-        const { data: signedAudio, error: audioError } = await supabaseClient.storage.from("listening-audio").createSignedUrl(exercise.audio_file_path, 300);
-        if (audioError || !signedAudio?.signedUrl) { window.alert("The listening audio could not be loaded. Please contact your teacher."); return; }
-        audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><audio id="studentListeningAudio" controls preload="none" src="' + escapeHtml(signedAudio.signedUrl) + '" ></audio><p id="studentListeningCount" role="status">You can listen up to ' + Number(exercise.max_listens || 2) + ' times.</p></section>';
+        audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><audio id="studentListeningAudio" controls preload="none"></audio><p id="studentListeningCount" role="status">You can listen up to ' + Number(exercise.max_listens || 2) + ' times.</p></section>';
       }
       const isWriting = exercise.section === "Writing" || questions[0]?.type === "writing";
       const task = questions[0] || {};
@@ -2081,11 +2079,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           if (sessionStarted || playbackBusy) return;
           playbackBusy = true; audio.pause();
           try {
-            const { data: listenResult, error: listenError } = await supabaseClient.rpc("record_listening_audio_play", { p_exercise_id: exerciseId });
+            const { data: listenResult, error: listenError } = await supabaseClient.functions.invoke("play-listening-audio", { body: { exercise_id: exerciseId } });
             if (listenError) throw listenError;
+            if (listenResult?.error) throw new Error(listenResult.error);
             used = Number(listenResult?.listens_used || used);
-            if (!listenResult?.allowed) { audio.pause(); audio.currentTime = 0; audio.controls = false; if (counter) counter.textContent = "You have used all " + max + " listening attempts."; return; }
+            if (!listenResult?.allowed || !listenResult?.signed_url) { audio.pause(); audio.currentTime = 0; audio.controls = false; if (counter) counter.textContent = "You have used all " + max + " listening attempts."; return; }
             sessionStarted = true;
+            audio.src = listenResult.signed_url;
             if (counter) counter.textContent = "Listening " + used + " of " + max + ". Remaining: " + Number(listenResult.remaining || 0) + ".";
             await audio.play();
           } catch (error) { audio.pause(); if (counter) counter.textContent = error.message || "Audio playback is unavailable. Please try again."; }
