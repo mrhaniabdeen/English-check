@@ -1625,12 +1625,21 @@ ${(isWriting ? allowedWritingTypes : (exercise?.section || "Listening") === "Rea
       const status=String(previous.grading_status||"").toLowerCase(),pending=!["graded","marked","completed","not_required"].includes(status);
       const scoreText=pending?"Your result is awaiting teacher review.":previous.score!==null&&previous.score!==undefined
         ?"Your grade: "+previous.score+" / "+(previous.max_score??previous.total_questions??"—"):"Your answers have been submitted.";
+      let reviewQuestions=exercise.content||[];
+      if(typeof reviewQuestions==="string"){try{reviewQuestions=JSON.parse(reviewQuestions);}catch(_){reviewQuestions=[];}}
       const answerText=previous.answers?.response||"";
+      const answersMarkup=answerText?'<div class="result-answer"><strong>Your answer</strong><p>'+escapeHtml(answerText)+'</p></div>':
+        (Array.isArray(reviewQuestions)?reviewQuestions.map((q,i)=>{
+          const selected=previous.answers?.[String(i)],fb=Array.isArray(previous.feedback)?previous.feedback.find(x=>Number(x.index)===i):null;
+          const selectedText=Number.isInteger(Number(selected))?q.options?.[Number(selected)]:(selected??"No answer");
+          const correctText=fb&&Number.isInteger(Number(fb.correct))?q.options?.[Number(fb.correct)]:null;
+          return '<div class="result-answer"><strong>Q'+(i+1)+'. '+escapeHtml(q.prompt||q.text||"")+'</strong><p>Your answer: '+escapeHtml(selectedText??"No answer")+'</p>'+
+            (correctText!==null?'<p>Correct answer: '+escapeHtml(correctText)+'</p><p>'+(fb.is_correct?'✓ Correct':'✗ Incorrect')+'</p>':'')+'</div>';
+        }).join(""):'<p>Answer details are not available.</p>');
       const corrections=Array.isArray(previous.correction_items)&&previous.correction_items.length?'<p><strong>Areas to improve:</strong> '+escapeHtml(previous.correction_items.join(", "))+'</p>':'';
       const feedback=previous.teacher_feedback?'<div class="result-feedback"><strong>Teacher comments</strong><p>'+escapeHtml(previous.teacher_feedback)+'</p>'+corrections+'</div>':corrections?'<div class="result-feedback">'+corrections+'</div>':'';
       const motivation=previous.motivational_message?'<div class="result-motivation"><strong>A message for you</strong><p>'+escapeHtml(previous.motivational_message)+'</p></div>':'';
-      const review='<div class="question-card"><h3>'+escapeHtml(scoreText)+'</h3><p>Submitted: '+escapeHtml(previous.submitted_at?new Date(previous.submitted_at).toLocaleString():"—")+'</p>'+
-        (answerText?'<div class="result-answer"><strong>Your answer</strong><p>'+escapeHtml(answerText)+'</p></div>':'')+feedback+motivation+'</div>';
+      const review='<div class="question-card"><h3>'+escapeHtml(scoreText)+'</h3><p>Submitted: '+escapeHtml(previous.submitted_at?new Date(previous.submitted_at).toLocaleString():"—")+'</p>'+answersMarkup+feedback+motivation+'</div>';
       const timing=retryLocked?'<p>You can try this activity again in:</p><h2 id="retryCountdown">'+formatRemainingTime(retryAt.getTime()-Date.now())+'</h2><p>Next attempt available: '+retryAt.toLocaleString()+'</p>'
         :'<p class="exercise-reopen-ready">You can start another attempt now.</p><button type="button" class="teacher-submit" id="startExerciseButton">Start another attempt</button>';
       setView('<button class="back-link" data-action="types">← Back to activities</button><p class="eyebrow">ENGLISH CHECK · ACTIVITY REVIEW</p><h2 class="view-title">'+escapeHtml(exercise.title)+'</h2>'+review+'<div class="question-card">'+timing+'</div>');
