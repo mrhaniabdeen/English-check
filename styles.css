@@ -518,18 +518,33 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
   margin-top: 16px;
 }
 .all-exercises-activity {
-  flex-wrap: wrap;
-  align-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 15px;
+  width: 100%;
 }
 .all-exercises-activity-info {
-  flex: 1 1 220px;
-  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+}
+.all-exercises-statuses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
 }
 .all-exercises-actions {
   display: flex;
-  flex: 0 1 auto;
+  width: 100%;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #edf0f6;
 }
 .all-exercises-actions .edit-exercise-button {
   padding: 0 12px;
@@ -541,5 +556,5 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
   .all-exercises-grid { grid-template-columns: 1fr; }
   .all-exercises-large-card { min-height: 104px; }
   .all-exercises-actions { width: 100%; }
-  .all-exercises-actions .edit-exercise-button { flex: 1 1 42%; }
+  .all-exercises-actions .edit-exercise-button { flex: 1 1 42%; min-height: 42px; }
 }
