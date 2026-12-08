@@ -648,3 +648,5 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .grade12-save-draft-button:hover,.grade12-publish-now-button:hover { transform:translateY(-1px); filter:brightness(1.04); box-shadow:0 8px 17px #26344f24; }
 .grade12-save-draft-button:disabled,.grade12-publish-now-button:disabled { opacity:.65; cursor:wait; transform:none; }
 @media (max-width:650px) { .grade12-listening1-settings { padding:14px; } .grade12-save-draft-button,.grade12-publish-now-button { width:100%; } }
+
+.exercise-editor-form > label[hidden],.editor-meta-grid label[hidden],.publish-toggle[hidden] { display:none !important; }
