@@ -161,7 +161,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if ((g === 11 || g === 12) && section === "Grammar and Vocabulary" && questionType === "Grammar") return mcq(5, 2);
     if ((g === 11 || g === 12) && section === "Grammar and Vocabulary" && questionType === "Vocabulary") return mcq(5, 3);
     if (g === 10 && section === "Listening" && questionType === "Listening 1") return mcq(7, 3);
-    if (g === 12 && section === "Reading" && questionType === "Reading 1") return Array.from({ length: 7 }, () => ({ type: "multiple_choice", optionCount: 2, fixedOptions: ["True", "False"] }));
+    if (g === 12 && section === "Reading" && questionType === "Reading 1") return Array.from({ length: 7 }, () => ({ type: "multiple_choice", optionCount: 2, fixedOptions: ["True", "False"], reading1: true }));
     if (g === 12 && section === "Reading" && questionType === "Reading 2") return mcq(8);
     if (g === 12 && section === "Reading" && questionType === "Reading 3") return [...shortAnswers(6), ...mcq(4)];
     return null;
@@ -182,6 +182,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const isGrade12GrammarDialogue = (grade, section, type) => Number(grade) === 12 && section === "Grammar and Vocabulary" && type === "Grammar";
+  const isGrade12Reading1 = (grade, section, type) => Number(grade) === 12 && section === "Reading" && type === "Reading 1";
   const renderGrade12GrammarEditor = (turns = [], items = []) => {
     const speakers = ["A","B","A","B","A","B","A"];
     const turnFields = speakers.map((speaker, i) => '<label>SPEAKER ' + speaker + ' · Turn ' + (i + 1) + '<textarea rows="2" data-grammar-turn="' + i + '" placeholder="Write this turn. Insert {1} to {5} where the choices belong.">' + escapeHtml(turns[i] || "") + '</textarea></label>').join("");
@@ -210,6 +211,13 @@ document.addEventListener("DOMContentLoaded", () => {
     return '<section class="question-card grammar-dialogue-editor"><h3>Dialogue · 7 turns</h3><p>Enter the seven turns in order. Use each marker {1}, {2}, {3}, {4} and {5} exactly once.</p>' + turnFields + '<h3>Inline choices · 5 items</h3><p>For each marker, enter two words and select the correct answer.</p>' + itemFields + '</section>';
   };
   const renderQuestionEditor = (question = {}, index = 0, correctIndex = 0, questionConfig = null, answerValue = "") => {
+    if (questionConfig?.reading1) return `
+      <section class="editor-question reading1-editor-item" data-question-card data-fixed-kind="multiple_choice" data-option-count="2">
+        <div class="editor-question-heading"><strong>Text ${index + 1}</strong></div>
+        <label>Reading text<textarea data-reading-passage rows="4" placeholder="Enter the short reading text" required>${escapeHtml(question.passage_text || "")}</textarea></label>
+        <label>Statement<textarea data-question-text rows="2" placeholder="Enter one statement about the text" required>${escapeHtml(question.text || "")}</textarea></label>
+        <label>Correct answer<select data-correct-answer><option value="0" ${Number(correctIndex)===0?"selected":""}>True</option><option value="1" ${Number(correctIndex)===1?"selected":""}>False</option></select></label>
+      </section>`;
     const kind = questionConfig?.type || (question.type === "short_answer" ? "short_answer" : "multiple_choice");
     const optionCount = questionConfig?.optionCount || 3;
     const options = questionConfig?.fixedOptions || (Array.isArray(question.options) ? question.options : Array(optionCount).fill(""));
@@ -325,6 +333,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
               </select>
             </label>
           </div>
+          <section id="grade12Reading1NumberSettings" class="grade12-listening1-settings" hidden><label>Exercise number (automatic)<input id="grade12Reading1NumberDisplay" type="text" readonly></label></section>
           <section id="grade12VocabularyNumberSettings" class="grade12-listening1-settings" hidden>
             <label>Exercise number (automatic)
               <input id="grade12VocabularyNumberDisplay" type="text" value="" readonly>
@@ -359,6 +368,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
             <textarea name="instructions" rows="2" placeholder="Write the instructions shown to students">${escapeHtml(exercise?.instructions || "")}</textarea>
           </label>
           <div id="grade12VocabularyInstruction" class="grade12-listening2-part-instruction" hidden>Read the following text. For each item, choose the correct answer.</div>
+          <div id="grade12Reading1Instruction" class="grade12-listening2-part-instruction" hidden>Read the following texts. For each statement, choose True or False.</div>
           <div id="grade12Listening2PartOneInstruction" class="grade12-listening2-part-instruction" hidden>Listen to Part 1 and write a short answer.</div>
           <div class="editor-meta-grid">
             <label>Time limit (minutes) · Leave blank for no limit
@@ -455,7 +465,10 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     let specialNumberRequest = 0;
     let vocabularyExerciseNumberInput = null;
     let vocabularyNumberRequest = 0;
+    let reading1ExerciseNumberInput = null;
+    let reading1NumberRequest = 0;
     const isGrade12VocabularyPassage = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Grammar and Vocabulary" && typeSelect?.value === "Vocabulary";
+    const isGrade12Reading1Selected = () => isGrade12Reading1(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
     const isGrade12Listening1 = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 1";
     const isGrade12Listening2 = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 2";
     const isGrade12ListeningSpecial = () => isGrade12Listening1() || isGrade12Listening2();
@@ -591,6 +604,36 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if (numberDisplay) numberDisplay.value = vocabularyExerciseNumberInput.value ? "Exercise " + vocabularyExerciseNumberInput.value : "Loading...";
       if (exerciseTitleInput) exerciseTitleInput.value = "Exercise " + vocabularyExerciseNumberInput.value;
     };
+    const configureGrade12Reading1 = async () => {
+      const active = isGrade12Reading1Selected();
+      const settings = document.getElementById("grade12Reading1NumberSettings");
+      const display = document.getElementById("grade12Reading1NumberDisplay");
+      const fixedInstruction = document.getElementById("grade12Reading1Instruction");
+      if (settings) settings.hidden = !active;
+      if (fixedInstruction) fixedInstruction.hidden = !active;
+      if (standardInstructionsLabel) standardInstructionsLabel.hidden = active || isGrade12VocabularyPassage() || isGrade12Listening2();
+      if (exerciseNumberLabel) exerciseNumberLabel.hidden = active || isGrade12VocabularyPassage() || isGrade12ListeningSpecial();
+      if (exerciseNumberSelect) exerciseNumberSelect.disabled = active || isGrade12VocabularyPassage() || isGrade12ListeningSpecial();
+      if (!active) { if (reading1ExerciseNumberInput) { reading1ExerciseNumberInput.remove(); reading1ExerciseNumberInput = null; } return; }
+      if (!reading1ExerciseNumberInput) {
+        reading1ExerciseNumberInput = document.createElement("input");
+        reading1ExerciseNumberInput.type = "hidden"; reading1ExerciseNumberInput.name = "exercise_number";
+        reading1ExerciseNumberInput.id = "grade12Reading1ExerciseNumber"; editorForm.appendChild(reading1ExerciseNumberInput);
+      }
+      const requestId = ++reading1NumberRequest;
+      const semester = Number(editorForm.querySelector('[name="semester"]')?.value || 1);
+      const editing = exercise && Number(exercise.grade)===12 && Number(exercise.semester||1)===semester && exercise.section==="Reading" && exercise.question_type==="Reading 1";
+      if (editing) reading1ExerciseNumberInput.value = String(exercise.exercise_number);
+      else {
+        const {data:usedRows,error:usedError}=await supabaseClient.from("exercises").select("exercise_number").eq("grade",12).eq("semester",semester).eq("section","Reading").eq("question_type","Reading 1").eq("is_deleted",false);
+        if(requestId!==reading1NumberRequest||!isGrade12Reading1Selected())return;
+        if(usedError){if(questionLoadStatus)questionLoadStatus.textContent="Could not determine the next available Reading 1 activity number. Please try again.";reading1ExerciseNumberInput.value="";return;}
+        const used=new Set((usedRows||[]).map(row=>Number(row.exercise_number)));let next=1;while(used.has(next))next++;reading1ExerciseNumberInput.value=String(next);
+      }
+      if(requestId!==reading1NumberRequest||!isGrade12Reading1Selected())return;
+      if(display)display.value=reading1ExerciseNumberInput.value?"Exercise "+reading1ExerciseNumberInput.value:"Loading...";
+      if(exerciseTitleInput)exerciseTitleInput.value="Exercise "+reading1ExerciseNumberInput.value;
+    };
     audioFileInput?.addEventListener("change", () => {
       selectedAudioFile = audioFileInput.files?.[0] || null;
       if (audioFileName) audioFileName.textContent = selectedAudioFile?.name || (exercise?.audio_file_path ? exercise.audio_file_path.split("/").pop() : "No audio file selected.");
@@ -611,6 +654,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       type: card.dataset.fixedKind || "multiple_choice",
       options: Array.from(card.querySelectorAll("[data-option-index]")).map(input => input.value),
       answer: card.querySelector("[data-short-answer]")?.value || "",
+      passage_text: card.querySelector("[data-reading-passage]")?.value || "",
       correct: Number(card.querySelector("[data-correct-answer]")?.value || 0)
     }));
     const renderQuestionCardsForSelection = () => {
@@ -648,7 +692,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       questionContainer.innerHTML = layout.map((config, index) => {
         const draft = drafts[index] || {};
         const sameKind = draft.type === config.type;
-        const question = { text: draft.text || "", options: config.fixedOptions || (sameKind && Array.isArray(draft.options) ? draft.options : Array(config.optionCount || 3).fill("")) };
+        const question = { text: draft.text || "", passage_text: draft.passage_text || "", options: config.fixedOptions || (sameKind && Array.isArray(draft.options) ? draft.options : Array(config.optionCount || 3).fill("")) };
         const answer = config.type === "short_answer" && sameKind ? draft.answer : "";
         const partTwoHeading = isGrade12Listening2() && index === 4 ? '<div class="grade12-listening2-part-instruction">Listen to Part 2 and choose the correct answer.</div>' : "";
         return partTwoHeading + renderQuestionEditor(question, index, sameKind ? draft.correct : 0, fixedLayout ? { ...config, fixed: true, normalizePrompt: sectionSelect.value === "Listening", questionType: typeSelect.value, grade: Number(gradeSelect.value) } : config, answer);
@@ -675,14 +719,12 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       document.getElementById("mcqSetup").hidden = writing;
       refreshQuestionTypes();
       configureGrade12Listening1();
-      configureGrade12Vocabulary();
+      configureGrade12Vocabulary(); configureGrade12Reading1();
     });
-    gradeSelect?.addEventListener("change", () => { refreshQuestionTypes(); configureGrade12Listening1(); configureGrade12Vocabulary(); });
-    typeSelect?.addEventListener("change", () => { renderQuestionCardsForSelection(); configureGrade12Listening1(); configureGrade12Vocabulary(); });
-    editorForm?.querySelector('[name="semester"]')?.addEventListener("change", () => { configureGrade12Listening1(); configureGrade12Vocabulary(); });
-    renderQuestionCardsForSelection();
-    configureGrade12Listening1();
-    configureGrade12Vocabulary();
+    gradeSelect?.addEventListener("change", () => { refreshQuestionTypes(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); });
+    typeSelect?.addEventListener("change", () => { renderQuestionCardsForSelection(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); });
+    editorForm?.querySelector('[name="semester"]')?.addEventListener("change", () => { configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); });
+    renderQuestionCardsForSelection(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1();
     document.getElementById("addQuestionButton")?.addEventListener("click", () => {
       if (getFixedQuestionLayout(gradeSelect?.value, sectionSelect?.value, typeSelect?.value)) return;
       questionContainer.insertAdjacentHTML("beforeend", renderQuestionEditor({}, questionContainer.children.length, 0, null, ""));
@@ -796,11 +838,19 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         contentData.push({ type: "writing", prompt, chart, min_words: minWords, max_score: maxScore, guiding_questions: guides });
       }
       const vocabularyPassageMode = selectedGrade === 12 && selectedSection === "Grammar and Vocabulary" && selectedType === "Vocabulary";
+      const reading1Mode = isGrade12Reading1(selectedGrade, selectedSection, selectedType);
       for (let index = 0; !writing && !grammarMode && index < questions.length; index++) {
         const card = questions[index];
         const text = card.querySelector("[data-question-text]").value.trim();
         const questionConfig = fixedQuestionLayout?.[index];
         const kind = questionConfig?.type || "multiple_choice";
+        if (reading1Mode) {
+          const passage = card.querySelector("[data-reading-passage]")?.value.trim() || "";
+          if (!passage || !text) { message.textContent = "Enter both the reading text and its statement for item " + (index + 1) + "."; return; }
+          contentData.push({ type: "multiple_choice", text, passage_text: passage, options: ["True", "False"] });
+          answerData[String(index)] = Number(card.querySelector("[data-correct-answer]")?.value || 0);
+          continue;
+        }
         if (!text) { message.textContent = "Please enter the question text."; return; }
         if (kind === "short_answer") {
           const expected = card.querySelector("[data-short-answer]")?.value.trim() || "";
@@ -839,8 +889,8 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         ? Number(form.querySelector("#grade12Listening1ExerciseNumber")?.value)
         : vocabularyPassageMode
           ? Number(form.querySelector("#grade12VocabularyExerciseNumber")?.value)
-          : Number(data.get("exercise_number"));
-      if ((customListening || vocabularyPassageMode) && (!Number.isInteger(selectedExerciseNumber) || selectedExerciseNumber < 1)) {
+          : reading1Mode ? Number(form.querySelector("#grade12Reading1ExerciseNumber")?.value) : Number(data.get("exercise_number"));
+      if ((customListening || vocabularyPassageMode || reading1Mode) && (!Number.isInteger(selectedExerciseNumber) || selectedExerciseNumber < 1)) {
         message.textContent = "The next available activity number could not be determined. Please try again.";
         return;
       }
@@ -855,6 +905,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           ? "Listen to Part 1 and write a short answer."
           : vocabularyPassageMode
             ? "Read the following text. For each item, choose the correct answer."
+            : reading1Mode ? "Read the following texts. For each statement, choose True or False."
             : (data.get("instructions").trim() || null),
         retry_delay_minutes: retryAmount * (customListening ? retryFactors[retryUnit] : retryDelayFactors[retryUnit]),
         time_limit_minutes: data.get("time_limit_minutes") ? Number(data.get("time_limit_minutes")) : null,
