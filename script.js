@@ -163,7 +163,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (g === 10 && section === "Listening" && questionType === "Listening 1") return mcq(7, 3);
     if (g === 12 && section === "Reading" && questionType === "Reading 1") return Array.from({ length: 7 }, () => ({ type: "multiple_choice", optionCount: 2, fixedOptions: ["True", "False"], reading1: true }));
     if (g === 12 && section === "Reading" && questionType === "Reading 2") return mcq(8);
-    if (g === 12 && section === "Reading" && questionType === "Reading 3") return [...shortAnswers(6), ...mcq(4)];
+    if (g === 12 && section === "Reading" && questionType === "Reading 3") return [...shortAnswers(6).map(item => ({ ...item, reading3: true })), ...mcq(4).map(item => ({ ...item, reading3: true }))];
     return null;
   };
   const getEditorCorrectIndex = (answerKey, index, grade, section, questionType) => {
@@ -229,11 +229,11 @@ document.addEventListener("DOMContentLoaded", () => {
       <section class="editor-question" data-question-card data-fixed-kind="${kind}" data-option-count="${optionCount}">
         <div class="editor-question-heading"><strong>Question <span data-question-number>${index + 1}</span></strong><button type="button" class="remove-question" data-remove-question ${questionConfig?.fixed ? "hidden" : ""}>Remove</button></div>
         <label>Question text</label>
-        <textarea data-question-text rows="2" placeholder="Type the question here" required>${escapeHtml(prompt)}</textarea>
+        <textarea data-question-text rows="2" placeholder="Type the question here" ${reading3Editor ? "" : "required"}>${escapeHtml(prompt)}</textarea>
         <div class="editor-options" data-mcq-fields ${kind === "short_answer" ? "hidden" : ""}>
           ${Array.from({ length: optionCount }, (_, optionIndex) => `
             <label>Option ${optionIndex + 1}
-              <input data-option-index="${optionIndex}" type="text" value="${escapeHtml(options[optionIndex] || "")}" placeholder="Enter option ${optionIndex + 1}" ${questionConfig?.fixedOptions ? "readonly" : ""} ${kind === "multiple_choice" ? "required" : ""}>
+              <input data-option-index="${optionIndex}" type="text" value="${escapeHtml(options[optionIndex] || "")}" placeholder="Enter option ${optionIndex + 1}" ${questionConfig?.fixedOptions ? "readonly" : ""} ${kind === "multiple_choice" && !reading3Editor ? "required" : ""}>
             </label>`).join("")}
           <label>Correct answer</label>
           <select data-correct-answer>
@@ -242,7 +242,7 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
         <div data-short-answer-fields ${kind === "short_answer" ? "" : "hidden"}>
           <label>Correct short answer
-            <input data-short-answer type="text" value="${escapeHtml(shortAnswer)}" placeholder="Enter the expected answer" ${kind === "short_answer" ? "required" : ""}>
+            <input data-short-answer type="text" value="${escapeHtml(shortAnswer)}" placeholder="Enter the expected answer" ${kind === "short_answer" && !reading3Editor ? "required" : ""}>
           </label>
           <p class="editor-load-status">Matching ignores capital letters and extra spaces.</p>
         </div>
@@ -939,6 +939,17 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         const text = card.querySelector("[data-question-text]").value.trim();
         const questionConfig = fixedQuestionLayout?.[index];
         const kind = questionConfig?.type || "multiple_choice";
+        if (reading3Mode) {
+          if (kind === "short_answer") {
+            contentData.push({ type: "short_answer", text });
+            answerData[String(index)] = card.querySelector("[data-short-answer]")?.value.trim() || "";
+          } else {
+            const options = Array.from({ length: questionConfig?.optionCount || 3 }, (_, optionIndex) => card.querySelector(`[data-option-index="${optionIndex}"]`)?.value.trim() || "");
+            contentData.push({ type: "multiple_choice", text, options });
+            answerData[String(index)] = Number(card.querySelector("[data-correct-answer]")?.value || 0);
+          }
+          continue;
+        }
         if (reading1Mode) {
           const passage = card.querySelector("[data-reading-passage]")?.value.trim() || "";
           if (!passage || !text) { message.textContent = "Enter both the reading text and its statement for item " + (index + 1) + "."; return; }
@@ -968,10 +979,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       }
       if (reading3Mode) {
         const passage = form.querySelector("[data-reading3-passage]")?.value.trim() || "";
-        const wordCount = passage.split(/\s+/).filter(Boolean).length;
-        if (!passage || wordCount < 400 || wordCount > 450) { message.textContent = "Reading 3 must contain a complete text of 400–450 words. Current count: " + wordCount + "."; return; }
-        if (contentData.length !== 10 || contentData.slice(0,6).some(item => item.type !== "short_answer" || !/^(what|when|where|who|why|how|which|whose)\\b/i.test(item.text)) || contentData.slice(6).some(item => item.type !== "multiple_choice" || item.options.length !== 3)) { message.textContent = "Grade 12 Reading 3 requires six WH short-answer questions followed by four three-option multiple-choice questions."; return; }
-        contentData[0].passage_text = passage;
+        if (contentData[0]) contentData[0].passage_text = passage;
       }
       if (vocabularyPassageMode) {
         const passage = form.querySelector("[data-vocabulary-passage]")?.value.trim() || "";
