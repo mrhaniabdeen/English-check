@@ -379,6 +379,12 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           </section>
           <div id="grammarDialogueSetup" hidden></div>
           <div id="mcqSetup" ${isWriting ? "hidden" : ""}>
+            <section id="vocabularyPassageSetup" class="question-card" hidden>
+              <h3>Vocabulary passage</h3>
+              <label>Text with gaps {1} to {5}
+                <textarea data-vocabulary-passage rows="7" placeholder="Write the complete passage and insert {1}, {2}, {3}, {4} and {5} where students choose the answers.">${escapeHtml(rawContent[0]?.passage_text || "")}</textarea>
+              </label>
+            </section>
             <div class="editor-questions-heading"><h3>Questions</h3><button type="button" class="add-question-button" id="addQuestionButton">+ Add question</button></div>
             <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, getEditorCorrectIndex(answerKey, index, initialGrade, initialSection, initialQuestionType), initialFixedLayout ? { ...initialFixedLayout[index], fixed: true, normalizePrompt: initialSection === "Listening", questionType: initialQuestionType, grade: initialGrade } : null, answerKey[String(index)] ?? "")).join("")}</div>
           </div>
@@ -545,6 +551,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const renderQuestionCardsForSelection = () => {
       if (!questionContainer) return;
       const grammarMode = isGrammarDialogueSelected();
+      const vocabularyPassageMode = Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Grammar and Vocabulary" && typeSelect?.value === "Vocabulary";
+      const vocabularyPassageSetup = document.getElementById("vocabularyPassageSetup");
+      if (vocabularyPassageSetup) vocabularyPassageSetup.hidden = !vocabularyPassageMode;
       if (grammarDialogueSetup) {
         grammarDialogueSetup.hidden = !grammarMode;
         if (grammarMode) {
@@ -719,6 +728,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         }
         contentData.push({ type: "writing", prompt, chart, min_words: minWords, max_score: maxScore, guiding_questions: guides });
       }
+      const vocabularyPassageMode = selectedGrade === 12 && selectedSection === "Grammar and Vocabulary" && selectedType === "Vocabulary";
       for (let index = 0; !writing && !grammarMode && index < questions.length; index++) {
         const card = questions[index];
         const text = card.querySelector("[data-question-text]").value.trim();
@@ -737,6 +747,19 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           contentData.push(questionConfig?.fixedOptions ? { type: "multiple_choice", text, options: questionConfig.fixedOptions } : (fixedQuestionLayout ? { type: "multiple_choice", text, options } : { text, options }));
           answerData[String(index)] = Number(card.querySelector("[data-correct-answer]").value);
         }
+      }
+      if (vocabularyPassageMode) {
+        const passage = form.querySelector("[data-vocabulary-passage]")?.value.trim() || "";
+        const markers = passage.match(/\\{[1-5]\\}/g) || [];
+        if (!passage || [1,2,3,4,5].some(number => markers.filter(marker => marker === "{" + number + "}").length !== 1) || markers.length !== 5) {
+          message.textContent = "Enter the passage and use each gap marker {1}, {2}, {3}, {4} and {5} exactly once.";
+          return;
+        }
+        if (!contentData.length || contentData.length !== 5) {
+          message.textContent = "Grade 12 Vocabulary requires exactly five questions.";
+          return;
+        }
+        contentData[0].passage_text = passage;
       }
       const data = new FormData(form);
       const retryAmount = customListening ? Number(document.getElementById("grade12RetryDelayValue")?.value || 0) : 0;
