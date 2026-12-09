@@ -1137,7 +1137,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         '</section>' + questions.map((q,i) => '<div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div>').join("") + '</div>'
       : "";
     const vocabularyPassageMarkup = isGrade12VocabularyPassage
-      ? '<div class="vocabulary-activity" dir="ltr"><section class="vocabulary-passage-box"><p>' + escapeHtml(questions[0].passage_text).replace(/\\{([1-5])\\}/g, '($1) ____') + '</p></section><div class="vocabulary-choice-list">' +
+      ? '<div class="vocabulary-activity" dir="ltr"><section class="vocabulary-passage-box"><p>' + escapeHtml(questions[0].passage_text).replace(/\{([1-5])\}/g, '($1) ____') + '</p></section><div class="vocabulary-choice-list">' +
         questions.map((q,i) => '<div class="vocabulary-choice-row"><strong class="vocabulary-item-number">(' + (i+1) + ')</strong><div class="vocabulary-choice-options">' +
           (q.options || []).slice(0,3).map((option,j) => '<label class="vocabulary-choice"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") +
           '</div><div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></div>').join("") + '</div></div>'
@@ -2387,7 +2387,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       }
       const isWriting = exercise.section === "Writing" || questions[0]?.type === "writing";
       const vocabularyStudentMarkup = isGrade12VocabularyPassage
-        ? '<div class="vocabulary-activity" dir="ltr"><section class="vocabulary-passage-box"><p>' + escapeHtml(questions[0].passage_text).replace(/\\{([1-5])\\}/g, '($1) ____') + '</p></section><div class="vocabulary-choice-list">' +
+        ? '<div class="vocabulary-activity" dir="ltr"><section class="vocabulary-passage-box"><p>' + escapeHtml(questions[0].passage_text).replace(/\{([1-5])\}/g, '($1) ____') + '</p></section><div class="vocabulary-choice-list">' +
           questions.map((q,i) => '<div class="vocabulary-choice-row"><strong class="vocabulary-item-number">(' + (i+1) + ')</strong><div class="vocabulary-choice-options">' +
             (q.options || []).slice(0,3).map((option,j) => '<label class="vocabulary-choice"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") +
             '</div><div class="preview-question-feedback" data-student-feedback="' + i + '"></div></div>').join("") + '</div></div>'
