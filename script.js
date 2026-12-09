@@ -708,7 +708,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         if (prompt) {
           prompt.placeholder = typeSelect?.value === "Story"
             ? "Write a story on a time when ________________."
-            : "Enter the evaluative topic.";
+            : "Do you agree or not? Give reasons.";
           if (typeSelect?.value === "Story" && !prompt.value.trim()) prompt.value = "Write a story on a time when ________________.";
         }
       }
@@ -803,6 +803,19 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     }));
     const renderQuestionCardsForSelection = () => {
       if (!questionContainer) return;
+      const writingMode = sectionSelect?.value === "Writing";
+      if (writingMode) {
+        if (standardQuestionSetup) standardQuestionSetup.hidden = true;
+        questionContainer.innerHTML = "";
+        const heading = questionContainer.previousElementSibling;
+        if (heading?.classList.contains("editor-questions-heading")) heading.hidden = true;
+        const addButton = document.getElementById("addQuestionButton");
+        if (addButton) addButton.hidden = true;
+        if (questionLoadStatus) questionLoadStatus.textContent = "Writing activity: instructions, topic and optional ideas only. Students write one complete response.";
+        return;
+      }
+      const heading = questionContainer.previousElementSibling;
+      if (heading?.classList.contains("editor-questions-heading")) heading.hidden = false;
       const grammarMode = isGrammarDialogueSelected();
       const vocabularyPassageMode = Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Grammar and Vocabulary" && typeSelect?.value === "Vocabulary";
       const vocabularyPassageSetup = document.getElementById("vocabularyPassageSetup");
@@ -2794,9 +2807,8 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
       const task = questions[0] || {};
       const guides = Array.isArray(task.guiding_questions) ? task.guiding_questions : [];
       setView('<button class="back-link" data-action="types">← Back to activities</button><p class="eyebrow">' + escapeHtml(exercise.question_type || exercise.section) + '</p><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2>' + (!isWriting ? '<p class="view-description">' + escapeHtml(exercise.instructions || "Choose the correct answer.") + '</p>' : '') + '<form id="studentExerciseForm">' +
-        audioMarkup + (isWriting ? '<section class="question-card writing-instructions-box"><h3>Instructions</h3><p>' + escapeHtml(exercise.instructions || "Read the information and complete the writing task.") + '</p></section>' +
-        (task.chart ? '<section class="question-card writing-chart-box"><h3>Chart / Information</h3><pre class="writing-chart-content">' + escapeHtml(task.chart) + '</pre></section>' : '') +
-        '<section class="question-card writing-task-box"><h3>Writing task</h3><p>' + escapeHtml(task.prompt || task.text || "") + '</p>' + (guides.length ? '<ul>' + guides.map(x => '<li>' + escapeHtml(x) + '</li>').join("") + '</ul>' : '') + '<p>Minimum words: <strong>' + Number(task.min_words || 100) + '</strong></p><textarea name="writingResponse" rows="12" required placeholder="Write your answer here"></textarea><p id="writingWordCount">0 words</p></section>' :
+        audioMarkup + (isWriting ? '<section class="question-card writing-instructions-box"><h3>Instructions</h3><p>' + escapeHtml(exercise.instructions || "Write your response on the topic below.") + '</p><p class="writing-topic-text">' + escapeHtml(task.prompt || task.text || "") + '</p>' + (guides.length ? '<div class="writing-ideas"><strong>Ideas</strong><ul>' + guides.map(x => '<li>' + escapeHtml(x) + '</li>').join("") + '</ul></div>' : '') + '</section>' +
+        '<textarea class="writing-answer-area" name="writingResponse" rows="24" required aria-label="Write your answer here" placeholder="Write your answer here">' :
         (isGrade12Reading1Student ? reading1StudentMarkup : isGrade12Reading2Student ? reading2StudentMarkup : isGrade12Reading3Student ? reading3StudentMarkup : isGrade12VocabularyPassage ? vocabularyStudentMarkup : isGrade12GrammarDialogue(exercise.grade, exercise.section, exercise.question_type)
           ? '<div class="listening-questions grammar-dialogue-student" dir="ltr"><section class="question-card"><h3>Complete the dialogue</h3>' +
             (Array.isArray(questions[0]?.dialogue_turns) ? questions[0].dialogue_turns : []).map((turn, turnIndex) => {
@@ -2855,14 +2867,6 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
           sessionStarted = false;
           if (used >= max) { audio.controls = false; if (counter) counter.textContent = "You have used all " + max + " listening attempts."; }
           else if (counter) counter.textContent = "Listening completed. " + (max - used) + " attempt(s) remaining.";
-        });
-      }
-      if (isWriting) {
-        const writingInput = studentForm?.querySelector('[name="writingResponse"]');
-        writingInput?.addEventListener("input", () => {
-          const words = writingInput.value.trim().split(/\s+/).filter(Boolean).length;
-          const counter = document.getElementById("writingWordCount");
-          if (counter) counter.textContent = words + " words";
         });
       }
       if (studentForm && Number(exercise.time_limit_minutes) > 0) {
