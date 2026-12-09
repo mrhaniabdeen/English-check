@@ -2709,8 +2709,11 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         resultBox.innerHTML = '<div class="question-card"><h3>Your result: ' + result.score + ' / ' + result.total_questions + '</h3><p>Score: ' + result.percentage + '%</p><p>' +
           (Number(result.retry_delay_minutes) > 0 ? 'You can try again after ' + escapeHtml(formatRemainingTime(Number(result.retry_delay_minutes) * 60000)) + '.' : 'You can start another attempt now.') +
           '</p><p>Next attempt: ' + retryDate.toLocaleString() + '</p></div>';
-        if (Number(exercise.grade) === 12 && exercise.section === "Grammar and Vocabulary" && ["Grammar", "Vocabulary"].includes(exercise.question_type)) {
-          const message = Number(result.score) === 5 ? "Excellent!" : Number(result.score) === 4 ? "Well done!" : Number(result.score) === 3 ? "Good job!" : Number(result.score) === 2 ? "Do your best!" : "Try harder!";
+        if (Number(exercise.grade) === 12 && ((exercise.section === "Grammar and Vocabulary" && ["Grammar", "Vocabulary"].includes(exercise.question_type)) || isGrade12Reading1(exercise.grade, exercise.section, exercise.question_type))) {
+          const score = Number(result.score);
+          const message = isGrade12Reading1(exercise.grade, exercise.section, exercise.question_type)
+            ? (score === 7 ? "Excellent!" : score === 6 ? "Well done!" : score === 5 ? "Good job!" : score === 4 ? "Do your best!" : "Try harder!")
+            : (score === 5 ? "Excellent!" : score === 4 ? "Well done!" : score === 3 ? "Good job!" : score === 2 ? "Do your best!" : "Try harder!");
           const motivation = document.createElement("p");
           motivation.className = "result-motivation";
           motivation.textContent = message;
