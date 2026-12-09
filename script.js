@@ -370,6 +370,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           </label>
           <div id="grade12VocabularyInstruction" class="grade12-listening2-part-instruction" hidden>Read the following text. For each item, choose the correct answer.</div>
           <div id="grade12Reading1Instruction" class="grade12-listening2-part-instruction" hidden>Read the following texts. For each statement, choose True or False.</div>
+          <div id="grade12Reading2Instruction" class="grade12-listening2-part-instruction" hidden>Read the following text, then choose the correct answer.</div>
           <div id="grade12Listening2PartOneInstruction" class="grade12-listening2-part-instruction" hidden>Listen to Part 1 and write a short answer.</div>
           <div class="editor-meta-grid">
             <label>Time limit (minutes) · Leave blank for no limit
@@ -570,7 +571,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       const fixedInstruction = document.getElementById("grade12VocabularyInstruction");
       if (numberSettings) numberSettings.hidden = !active;
       if (fixedInstruction) fixedInstruction.hidden = !active;
-      if (standardInstructionsLabel) standardInstructionsLabel.hidden = active || isGrade12Listening2();
+      if (standardInstructionsLabel) standardInstructionsLabel.hidden = active || isGrade12Listening2() || isGrade12Reading2Selected();
       if (exerciseNumberLabel) exerciseNumberLabel.hidden = active || isGrade12ListeningSpecial();
       if (exerciseNumberSelect) exerciseNumberSelect.disabled = active || isGrade12ListeningSpecial();
       if (!active) {
@@ -674,6 +675,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       const reading2PassageSetup = document.getElementById("grade12Reading2PassageSetup");
       const reading2Mode = isGrade12Reading2Selected();
       if (reading2PassageSetup) reading2PassageSetup.hidden = !reading2Mode;
+      const reading2Instruction = document.getElementById("grade12Reading2Instruction");
+      if (reading2Instruction) reading2Instruction.hidden = !reading2Mode;
+      if (standardInstructionsLabel) standardInstructionsLabel.hidden = vocabularyPassageMode || isGrade12Listening2() || reading2Mode;
       if (grammarDialogueSetup) {
         grammarDialogueSetup.hidden = !grammarMode;
         if (grammarMode) {
