@@ -424,7 +424,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
               <label>Informative text · 400–450 words · 6 paragraphs
                 <textarea data-reading3-passage rows="16" placeholder="Enter the complete informative text (400–450 words, in six paragraphs).">${escapeHtml(rawContent[0]?.passage_text || "")}</textarea>
               </label>
-              <p class="editor-load-status" id="reading3WordCount">0 words · Required: 400–450</p>
+              
             </section>
             <div class="editor-questions-heading"><h3>Questions</h3><button type="button" class="add-question-button" id="addQuestionButton">+ Add question</button></div>
             <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, getEditorCorrectIndex(answerKey, index, initialGrade, initialSection, initialQuestionType), initialFixedLayout ? { ...initialFixedLayout[index], fixed: true, normalizePrompt: initialSection === "Listening", questionType: initialQuestionType, grade: initialGrade } : null, answerKey[String(index)] ?? "")).join("")}</div>
@@ -714,16 +714,6 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if(display)display.value=reading1ExerciseNumberInput.value?"Exercise "+reading1ExerciseNumberInput.value:"Loading...";
       if(exerciseTitleInput)exerciseTitleInput.value="Exercise "+reading1ExerciseNumberInput.value;
     };
-    const reading3PassageInput = document.querySelector("[data-reading3-passage]");
-    const reading3WordCount = document.getElementById("reading3WordCount");
-    const updateReading3WordCount = () => {
-      if (!reading3PassageInput || !reading3WordCount) return;
-      const count = reading3PassageInput.value.trim().split(/\s+/).filter(Boolean).length;
-      reading3WordCount.textContent = count + " words · Required: 400–450";
-      reading3WordCount.style.color = count >= 400 && count <= 450 ? "var(--success, #16804a)" : "var(--muted, #667085)";
-    };
-    reading3PassageInput?.addEventListener("input", updateReading3WordCount);
-    updateReading3WordCount();
     audioFileInput?.addEventListener("change", () => {
       selectedAudioFile = audioFileInput.files?.[0] || null;
       if (audioFileName) audioFileName.textContent = selectedAudioFile?.name || (exercise?.audio_file_path ? exercise.audio_file_path.split("/").pop() : "No audio file selected.");
@@ -2748,7 +2738,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       }
       if (studentForm && Number(exercise.time_limit_minutes) > 0) {
         const timerBox = document.createElement("p");
-        timerBox.className = "view-description";
+        timerBox.className = "student-countdown-timer";
         timerBox.setAttribute("role", "timer");
         studentForm.prepend(timerBox);
         const endAt = Date.now() + Number(exercise.time_limit_minutes) * 60000;
