@@ -863,7 +863,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       const types = writing ? writingTypesForGrade(gradeSelect?.value) : getQuestionTypes(gradeSelect?.value, sectionSelect?.value);
       const current = typeSelect?.value;
       if (typeSelect) {
-        typeSelect.innerHTML = types.map(type => '<option value="' + type + '">' + type + '</option>').join("");
+        typeSelect.innerHTML = types.map(type => '<option value="' + escapeHtml(type) + '">' + escapeHtml(writing ? getWritingTypeLabel(gradeSelect?.value,type) : type) + '</option>').join("");
         typeSelect.value = types.includes(current) ? current : types[0];
       }
       renderQuestionCardsForSelection();
