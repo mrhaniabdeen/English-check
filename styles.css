@@ -471,6 +471,12 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .writing-instructions-box h3,.writing-chart-box h3,.writing-task-box h3 { margin-top:0; }
 .writing-chart-box { border:1px solid #dce4ef; background:#f8fbff; }
 .writing-task-box textarea { width:100%; min-height:220px; resize:vertical; line-height:1.7; }
+.writing-topic-text { margin:12px 0 0; font-weight:800; white-space:pre-wrap; }
+.writing-ideas { margin-top:14px; }
+.writing-ideas ul { margin:8px 0 0; padding-left:24px; }
+.writing-answer-area { display:block; width:100%; min-height:600px; padding:20px; border:1px solid #cfd8e6; border-radius:12px; background:#fff; color:var(--ink); font:500 15px/1.8 "Nunito",sans-serif; resize:vertical; }
+.writing-answer-area:focus { outline:3px solid #e9e5ff; border-color:#8979e8; }
+@media (max-width:650px) { .writing-answer-area { min-height:520px; padding:14px; } }
 
 
 /* Student activity status cards and My Results */
