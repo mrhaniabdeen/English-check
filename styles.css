@@ -740,3 +740,47 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .reading2-passage-box h3 { margin:0 0 10px; font-size:15px; }
 .reading2-question-list { display:grid; gap:12px; }
 .reading2-question-list .question-card h3 { line-height:1.6; }
+
+
+/* Grade 12 Reading 3 */
+.reading3-activity {
+  display: grid;
+  gap: 18px;
+  width: 100%;
+  color: var(--text, #243044);
+}
+.reading3-passage-box {
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #d9e0e8);
+  border-radius: 14px;
+  padding: 20px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+.reading3-passage-box h3,
+.reading3-question-group > h3 {
+  margin: 0 0 14px;
+  font-size: 1.05rem;
+}
+.reading3-question-group {
+  display: grid;
+  gap: 12px;
+}
+.reading3-question {
+  display: grid;
+  gap: 10px;
+}
+.reading3-question > label {
+  font-weight: 600;
+  line-height: 1.55;
+}
+.reading3-question textarea {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+}
+.reading3-question h3 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.55;
+}
