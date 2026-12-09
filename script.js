@@ -714,6 +714,16 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if(display)display.value=reading1ExerciseNumberInput.value?"Exercise "+reading1ExerciseNumberInput.value:"Loading...";
       if(exerciseTitleInput)exerciseTitleInput.value="Exercise "+reading1ExerciseNumberInput.value;
     };
+    const reading3PassageInput = document.querySelector("[data-reading3-passage]");
+    const reading3WordCount = document.getElementById("reading3WordCount");
+    const updateReading3WordCount = () => {
+      if (!reading3PassageInput || !reading3WordCount) return;
+      const count = reading3PassageInput.value.trim().split(/\\s+/).filter(Boolean).length;
+      reading3WordCount.textContent = count + " words · Required: 400–450";
+      reading3WordCount.style.color = count >= 400 && count <= 450 ? "var(--success, #16804a)" : "var(--muted, #667085)";
+    };
+    reading3PassageInput?.addEventListener("input", updateReading3WordCount);
+    updateReading3WordCount();
     audioFileInput?.addEventListener("change", () => {
       selectedAudioFile = audioFileInput.files?.[0] || null;
       if (audioFileName) audioFileName.textContent = selectedAudioFile?.name || (exercise?.audio_file_path ? exercise.audio_file_path.split("/").pop() : "No audio file selected.");
