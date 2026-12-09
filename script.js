@@ -335,6 +335,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
             </label>
           </div>
           <section id="grade12Reading1NumberSettings" class="grade12-listening1-settings" hidden><label>Exercise number (automatic)<input id="grade12Reading1NumberDisplay" type="text" readonly></label></section>
+          <section id="grade12Reading2NumberSettings" class="grade12-listening1-settings" hidden><label>Exercise number (automatic)<input id="grade12Reading2NumberDisplay" type="text" readonly></label></section>
           <section id="grade12VocabularyNumberSettings" class="grade12-listening1-settings" hidden>
             <label>Exercise number (automatic)
               <input id="grade12VocabularyNumberDisplay" type="text" value="" readonly>
@@ -475,6 +476,8 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     let vocabularyNumberRequest = 0;
     let reading1ExerciseNumberInput = null;
     let reading1NumberRequest = 0;
+    let reading2ExerciseNumberInput = null;
+    let reading2NumberRequest = 0;
     const isGrade12VocabularyPassage = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Grammar and Vocabulary" && typeSelect?.value === "Vocabulary";
     const isGrade12Reading1Selected = () => isGrade12Reading1(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
     const isGrade12Listening1 = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 1";
@@ -612,6 +615,33 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if (numberDisplay) numberDisplay.value = vocabularyExerciseNumberInput.value ? "Exercise " + vocabularyExerciseNumberInput.value : "Loading...";
       if (exerciseTitleInput) exerciseTitleInput.value = "Exercise " + vocabularyExerciseNumberInput.value;
     };
+    const configureGrade12Reading2 = async () => {
+      const active = isGrade12Reading2Selected();
+      const settings = document.getElementById("grade12Reading2NumberSettings");
+      const display = document.getElementById("grade12Reading2NumberDisplay");
+      if (settings) settings.hidden = !active;
+      if (exerciseNumberLabel) exerciseNumberLabel.hidden = active || isGrade12Reading1Selected() || isGrade12VocabularyPassage() || isGrade12ListeningSpecial();
+      if (exerciseNumberSelect) exerciseNumberSelect.disabled = active || isGrade12Reading1Selected() || isGrade12VocabularyPassage() || isGrade12ListeningSpecial();
+      if (!active) { if (reading2ExerciseNumberInput) { reading2ExerciseNumberInput.remove(); reading2ExerciseNumberInput = null; } return; }
+      if (!reading2ExerciseNumberInput) {
+        reading2ExerciseNumberInput = document.createElement("input");
+        reading2ExerciseNumberInput.type = "hidden"; reading2ExerciseNumberInput.name = "exercise_number";
+        reading2ExerciseNumberInput.id = "grade12Reading2ExerciseNumber"; editorForm.appendChild(reading2ExerciseNumberInput);
+      }
+      const requestId = ++reading2NumberRequest;
+      const semester = Number(editorForm.querySelector('[name="semester"]')?.value || 1);
+      const editing = exercise && Number(exercise.grade)===12 && Number(exercise.semester||1)===semester && exercise.section==="Reading" && exercise.question_type==="Reading 2";
+      if (editing) reading2ExerciseNumberInput.value = String(exercise.exercise_number);
+      else {
+        const {data:usedRows,error:usedError}=await supabaseClient.from("exercises").select("exercise_number").eq("grade",12).eq("semester",semester).eq("section","Reading").eq("question_type","Reading 2").eq("is_deleted",false);
+        if(requestId!==reading2NumberRequest||!isGrade12Reading2Selected())return;
+        if(usedError){if(questionLoadStatus)questionLoadStatus.textContent="Could not determine the next available Reading 2 activity number. Please try again.";reading2ExerciseNumberInput.value="";return;}
+        const used=new Set((usedRows||[]).map(row=>Number(row.exercise_number)));let next=1;while(used.has(next))next++;reading2ExerciseNumberInput.value=String(next);
+      }
+      if(requestId!==reading2NumberRequest||!isGrade12Reading2Selected())return;
+      if(display)display.value=reading2ExerciseNumberInput.value?"Exercise "+reading2ExerciseNumberInput.value:"Loading...";
+      if(exerciseTitleInput)exerciseTitleInput.value="Exercise "+reading2ExerciseNumberInput.value;
+    };
     const configureGrade12Reading1 = async () => {
       const active = isGrade12Reading1Selected();
       const settings = document.getElementById("grade12Reading1NumberSettings");
@@ -734,10 +764,10 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       document.getElementById("mcqSetup").hidden = writing;
       refreshQuestionTypes();
       configureGrade12Listening1();
-      configureGrade12Vocabulary(); configureGrade12Reading1();
+      configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2();
     });
-    gradeSelect?.addEventListener("change", () => { refreshQuestionTypes(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); });
-    typeSelect?.addEventListener("change", () => { renderQuestionCardsForSelection(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); });
+    gradeSelect?.addEventListener("change", () => { refreshQuestionTypes(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); });
+    typeSelect?.addEventListener("change", () => { renderQuestionCardsForSelection(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); });
     editorForm?.querySelector('[name="semester"]')?.addEventListener("change", () => { configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); });
     renderQuestionCardsForSelection(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1();
     document.getElementById("addQuestionButton")?.addEventListener("click", () => {
