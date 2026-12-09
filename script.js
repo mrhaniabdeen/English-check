@@ -1194,7 +1194,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         } else {
           feedback.innerHTML = ok ? '<p class="preview-correct">✓ Correct answer</p>' : '<p class="preview-incorrect">✗ Incorrect. Correct answer: <strong>' + escapeHtml(correctText) + '</strong></p>';
         } } });
-      document.getElementById("previewResult").innerHTML = '<h3>Your score: ' + score + ' / ' + questions.length + '</h3>';
+      const previewResult = document.getElementById("previewResult");
+      const previewMessage = score === 5 ? "Excellent!" : score === 4 ? "Well done!" : score === 3 ? "Good job!" : score === 2 ? "Do your best!" : "Try harder!";
+      previewResult.innerHTML = '<h3>Your score: ' + score + ' / ' + questions.length + '</h3><p class="result-motivation">' + previewMessage + '</p>';
     });
   };
 
@@ -2581,7 +2583,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         resultBox.innerHTML = '<div class="question-card"><h3>Your result: ' + result.score + ' / ' + result.total_questions + '</h3><p>Score: ' + result.percentage + '%</p><p>' +
           (Number(result.retry_delay_minutes) > 0 ? 'You can try again after ' + escapeHtml(formatRemainingTime(Number(result.retry_delay_minutes) * 60000)) + '.' : 'You can start another attempt now.') +
           '</p><p>Next attempt: ' + retryDate.toLocaleString() + '</p></div>';
-        if (isGrade12GrammarDialogue(exercise.grade, exercise.section, exercise.question_type)) {
+        if (Number(exercise.grade) === 12 && exercise.section === "Grammar and Vocabulary" && ["Grammar", "Vocabulary"].includes(exercise.question_type)) {
           const message = Number(result.score) === 5 ? "Excellent!" : Number(result.score) === 4 ? "Well done!" : Number(result.score) === 3 ? "Good job!" : Number(result.score) === 2 ? "Do your best!" : "Try harder!";
           const motivation = document.createElement("p");
           motivation.className = "result-motivation";
