@@ -718,7 +718,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const reading3WordCount = document.getElementById("reading3WordCount");
     const updateReading3WordCount = () => {
       if (!reading3PassageInput || !reading3WordCount) return;
-      const count = reading3PassageInput.value.trim().split(/\\s+/).filter(Boolean).length;
+      const count = reading3PassageInput.value.trim().split(/\s+/).filter(Boolean).length;
       reading3WordCount.textContent = count + " words · Required: 400–450";
       reading3WordCount.style.color = count >= 400 && count <= 450 ? "var(--success, #16804a)" : "var(--muted, #667085)";
     };
@@ -978,7 +978,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       }
       if (reading3Mode) {
         const passage = form.querySelector("[data-reading3-passage]")?.value.trim() || "";
-        const wordCount = passage.split(/\\s+/).filter(Boolean).length;
+        const wordCount = passage.split(/\s+/).filter(Boolean).length;
         if (!passage || wordCount < 400 || wordCount > 450) { message.textContent = "Reading 3 must contain a complete text of 400–450 words. Current count: " + wordCount + "."; return; }
         if (contentData.length !== 10 || contentData.slice(0,6).some(item => item.type !== "short_answer" || !/^(what|when|where|who|why|how|which|whose)\\b/i.test(item.text)) || contentData.slice(6).some(item => item.type !== "multiple_choice" || item.options.length !== 3)) { message.textContent = "Grade 12 Reading 3 requires six WH short-answer questions followed by four three-option multiple-choice questions."; return; }
         contentData[0].passage_text = passage;
@@ -1436,7 +1436,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     renderTeacherBreadcrumb("previewBreadcrumb",[{label:"Preview as a Student",action:showTeacherPreviewGrades},{label:"Grade "+ex.grade,action:()=>showTeacherPreviewHome(ex.grade)},{label:ex.section,action:()=>showTeacherPreviewTypes(ex.section)},{label:ex.question_type,action:()=>showTeacherPreviewExercises(ex.section,ex.question_type)},{label:ex.title||"Exercise"}]);
     document.getElementById("teacherPreviewForm")?.addEventListener("submit", (event) => {
       event.preventDefault(); const form = event.currentTarget; let score = 0;
-      questions.forEach((q,i) => { const feedback = form.querySelector('[data-preview-feedback="' + i + '"]'); let ok = false; let correctText = ""; if (q.type === "short_answer") { const typed = form.querySelector('[name="q' + i + '"]')?.value.trim() || ""; const accepted = Array.isArray(key[String(i)]) ? key[String(i)].map(String) : [String(key[String(i)] || "")]; correctText = accepted.join(" / "); const normalize = value => value.toLowerCase().replace(/\\s+/g, " ").replace(/^(the |it was )/i, ""); ok = accepted.some(value => normalize(typed) === normalize(value)); } else { const chosen = form.querySelector('input[name="q' + i + '"]:checked'); const correct = Number(key[String(i)]); ok = Boolean(chosen && Number(chosen.value) === correct); correctText = q.options?.[correct] || "Not set"; } if (ok) score++; if (feedback) { if (isGrammarDialogue) {
+      questions.forEach((q,i) => { const feedback = form.querySelector('[data-preview-feedback="' + i + '"]'); let ok = false; let correctText = ""; if (q.type === "short_answer") { const typed = form.querySelector('[name="q' + i + '"]')?.value.trim() || ""; const accepted = Array.isArray(key[String(i)]) ? key[String(i)].map(String) : [String(key[String(i)] || "")]; correctText = accepted.join(" / "); const normalize = value => value.toLowerCase().replace(/\s+/g, " ").replace(/^(the |it was )/i, ""); ok = accepted.some(value => normalize(typed) === normalize(value)); } else { const chosen = form.querySelector('input[name="q' + i + '"]:checked'); const correct = Number(key[String(i)]); ok = Boolean(chosen && Number(chosen.value) === correct); correctText = q.options?.[correct] || "Not set"; } if (ok) score++; if (feedback) { if (isGrammarDialogue) {
           const chosen = form.querySelector('input[name="q' + i + '"]:checked');
           const yourAnswer = chosen ? (q.options?.[Number(chosen.value)] || "Not available") : "No answer";
           feedback.innerHTML = '<div class="grammar-feedback-card"><div class="grammar-feedback-heading"><strong>(' + (i + 1) + ')</strong><span class="' + (ok ? 'grammar-feedback-status is-correct' : 'grammar-feedback-status is-incorrect') + '">' + (ok ? '✓ Correct' : '✗ Incorrect') + '</span></div><p>Your answer: <strong>' + escapeHtml(yourAnswer) + '</strong></p>' + (ok ? '' : '<p>Correct answer: <strong class="grammar-correct-answer">' + escapeHtml(correctText) + '</strong></p>') + '</div>';
