@@ -183,6 +183,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const isGrade12GrammarDialogue = (grade, section, type) => Number(grade) === 12 && section === "Grammar and Vocabulary" && type === "Grammar";
   const isGrade12Reading1 = (grade, section, type) => Number(grade) === 12 && section === "Reading" && type === "Reading 1";
+  const isGrade12Reading2 = (grade, section, type) => Number(grade) === 12 && section === "Reading" && type === "Reading 2";
   const renderGrade12GrammarEditor = (turns = [], items = []) => {
     const speakers = ["A","B","A","B","A","B","A"];
     const turnFields = speakers.map((speaker, i) => '<label>SPEAKER ' + speaker + ' · Turn ' + (i + 1) + '<textarea rows="2" data-grammar-turn="' + i + '" placeholder="Write this turn. Insert {1} to {5} where the choices belong.">' + escapeHtml(turns[i] || "") + '</textarea></label>').join("");
@@ -405,6 +406,12 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
               <h3>Vocabulary passage</h3>
               <label>Text with gaps {1} to {5}
                 <textarea data-vocabulary-passage rows="7" placeholder="Write the complete passage and insert {1}, {2}, {3}, {4} and {5} where students choose the answers.">${escapeHtml(rawContent[0]?.passage_text || "")}</textarea>
+              </label>
+            </section>
+            <section id="grade12Reading2PassageSetup" class="question-card" hidden>
+              <h3>Reading passage</h3>
+              <label>Complete reading text
+                <textarea data-reading2-passage rows="10" placeholder="Enter the complete Reading 2 passage.">${escapeHtml(rawContent[0]?.passage_text || "")}</textarea>
               </label>
             </section>
             <div class="editor-questions-heading"><h3>Questions</h3><button type="button" class="add-question-button" id="addQuestionButton">+ Add question</button></div>
@@ -649,6 +656,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if (exerciseTitleInput) exerciseTitleInput.value = `Exercise ${exerciseNumberSelect.value}`;
     });
     const isGrammarDialogueSelected = () => isGrade12GrammarDialogue(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
+    const isGrade12Reading2Selected = () => isGrade12Reading2(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
     const collectQuestionDrafts = () => Array.from(questionContainer?.querySelectorAll("[data-question-card]") || []).map(card => ({
       text: card.querySelector("[data-question-text]")?.value || "",
       type: card.dataset.fixedKind || "multiple_choice",
@@ -663,6 +671,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       const vocabularyPassageMode = Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Grammar and Vocabulary" && typeSelect?.value === "Vocabulary";
       const vocabularyPassageSetup = document.getElementById("vocabularyPassageSetup");
       if (vocabularyPassageSetup) vocabularyPassageSetup.hidden = !vocabularyPassageMode;
+      const reading2PassageSetup = document.getElementById("grade12Reading2PassageSetup");
+      const reading2Mode = isGrade12Reading2Selected();
+      if (reading2PassageSetup) reading2PassageSetup.hidden = !reading2Mode;
       if (grammarDialogueSetup) {
         grammarDialogueSetup.hidden = !grammarMode;
         if (grammarMode) {
@@ -839,6 +850,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       }
       const vocabularyPassageMode = selectedGrade === 12 && selectedSection === "Grammar and Vocabulary" && selectedType === "Vocabulary";
       const reading1Mode = isGrade12Reading1(selectedGrade, selectedSection, selectedType);
+      const reading2Mode = isGrade12Reading2(selectedGrade, selectedSection, selectedType);
       for (let index = 0; !writing && !grammarMode && index < questions.length; index++) {
         const card = questions[index];
         const text = card.querySelector("[data-question-text]").value.trim();
@@ -864,6 +876,12 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           contentData.push(questionConfig?.fixedOptions ? { type: "multiple_choice", text, options: questionConfig.fixedOptions } : (fixedQuestionLayout ? { type: "multiple_choice", text, options } : { text, options }));
           answerData[String(index)] = Number(card.querySelector("[data-correct-answer]").value);
         }
+      }
+      if (reading2Mode) {
+        const passage = form.querySelector("[data-reading2-passage]")?.value.trim() || "";
+        if (!passage) { message.textContent = "Enter the complete Reading 2 passage."; return; }
+        if (contentData.length !== 8) { message.textContent = "Grade 12 Reading 2 requires exactly eight questions."; return; }
+        contentData[0].passage_text = passage;
       }
       if (vocabularyPassageMode) {
         const passage = form.querySelector("[data-vocabulary-passage]")?.value.trim() || "";
@@ -906,6 +924,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           : vocabularyPassageMode
             ? "Read the following text. For each item, choose the correct answer."
             : reading1Mode ? "Read the following texts. For each statement, choose True or False."
+            : reading2Mode ? "Read the following text, then choose the correct answer."
             : (data.get("instructions").trim() || null),
         retry_delay_minutes: retryAmount * (customListening ? retryFactors[retryUnit] : retryDelayFactors[retryUnit]),
         time_limit_minutes: data.get("time_limit_minutes") ? Number(data.get("time_limit_minutes")) : null,
