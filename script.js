@@ -369,9 +369,15 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
             </label>
           </div>
           <label id="standardRetryDelayLabel">Retry delay
-            <select name="retry_delay_minutes">
-              ${[{value:0,label:"No waiting period"},{value:5,label:"5 minutes (test)"},{value:60,label:"1 hour"},{value:1440,label:"1 day"},{value:4320,label:"3 days"},{value:10080,label:"7 days"}].map(option => `<option value="${option.value}" ${Number(exercise?.retry_delay_minutes || 0) === option.value ? "selected" : ""}>${option.label}</option>`).join("")}
-            </select>
+            <div class="retry-delay-custom">
+              <input id="standardRetryDelayValue" type="number" min="0" step="1" value="${Number(exercise?.retry_delay_minutes || 0) % 43200 === 0 && Number(exercise?.retry_delay_minutes || 0) > 0 ? Number(exercise.retry_delay_minutes) / 43200 : Number(exercise?.retry_delay_minutes || 0) % 1440 === 0 && Number(exercise?.retry_delay_minutes || 0) > 0 ? Number(exercise.retry_delay_minutes) / 1440 : Number(exercise?.retry_delay_minutes || 0) % 60 === 0 && Number(exercise?.retry_delay_minutes || 0) > 0 ? Number(exercise.retry_delay_minutes) / 60 : Number(exercise?.retry_delay_minutes || 0)}" aria-label="Retry delay amount">
+              <select id="standardRetryDelayUnit" aria-label="Retry delay unit">
+                <option value="minutes" ${!Number(exercise?.retry_delay_minutes || 0) || Number(exercise.retry_delay_minutes) % 60 !== 0 ? "selected" : ""}>Minutes</option>
+                <option value="hours" ${Number(exercise?.retry_delay_minutes || 0) > 0 && Number(exercise.retry_delay_minutes) % 60 === 0 && Number(exercise.retry_delay_minutes) % 1440 !== 0 ? "selected" : ""}>Hours</option>
+                <option value="days" ${Number(exercise?.retry_delay_minutes || 0) > 0 && Number(exercise.retry_delay_minutes) % 1440 === 0 && Number(exercise.retry_delay_minutes) % 43200 !== 0 ? "selected" : ""}>Days</option>
+                <option value="months" ${Number(exercise?.retry_delay_minutes || 0) > 0 && Number(exercise.retry_delay_minutes) % 43200 === 0 ? "selected" : ""}>Months</option>
+              </select>
+            </div>
           </label>
           <section id="writingSetup" ${isWriting ? "" : "hidden"} class="question-card">
             <h3>Writing task setup</h3>
@@ -440,7 +446,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     let selectedAudioFile = null;
     let audioPreviewObjectUrl = null;
     const standardRetryLabel = document.getElementById("standardRetryDelayLabel");
-    const standardRetrySelect = standardRetryLabel?.querySelector('[name="retry_delay_minutes"]');
+    const standardRetryValue = document.getElementById("standardRetryDelayValue");
+    const standardRetryUnit = document.getElementById("standardRetryDelayUnit");
+    const retryDelayFactors = { minutes: 1, hours: 60, days: 1440, months: 43200 };
     const standardInstructionsLabel = document.getElementById("standardInstructionsLabel");
     const listening2PartOneInstruction = document.getElementById("grade12Listening2PartOneInstruction");
     let specialExerciseNumberInput = null;
@@ -821,9 +829,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         contentData[0].passage_text = passage;
       }
       const data = new FormData(form);
-      const retryAmount = customListening ? Number(document.getElementById("grade12RetryDelayValue")?.value || 0) : 0;
-      const retryUnit = customListening ? (document.getElementById("grade12RetryDelayUnit")?.value || "minutes") : "minutes";
-      if (customListening && (!Number.isInteger(retryAmount) || retryAmount < 0)) {
+      const retryAmount = customListening ? Number(document.getElementById("grade12RetryDelayValue")?.value || 0) : Number(standardRetryValue?.value || 0);
+      const retryUnit = customListening ? (document.getElementById("grade12RetryDelayUnit")?.value || "minutes") : (standardRetryUnit?.value || "minutes");
+      if (!Number.isInteger(retryAmount) || retryAmount < 0) {
         message.textContent = "Enter a valid retry duration.";
         return;
       }
@@ -848,7 +856,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           : vocabularyPassageMode
             ? "Read the following text. For each item, choose the correct answer."
             : (data.get("instructions").trim() || null),
-        retry_delay_minutes: customListening ? retryAmount * retryFactors[retryUnit] : Number(data.get("retry_delay_minutes") || 0),
+        retry_delay_minutes: retryAmount * (customListening ? retryFactors[retryUnit] : retryDelayFactors[retryUnit]),
         time_limit_minutes: data.get("time_limit_minutes") ? Number(data.get("time_limit_minutes")) : null,
         available_at: data.get("available_at") ? new Date(data.get("available_at")).toISOString() : null,
         semester: Number(data.get("semester")),
