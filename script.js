@@ -49,6 +49,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (section === "Writing") return ({10:["Chart Description","Email"],11:["Informative Essay","Email"],12:["Evaluative Essay","Story"]}[Number(grade)] || ["Informative Essay"]);
     return getQuestionTypes(grade, section);
   };
+  const getWritingTypeLabel = (grade, type) => Number(grade) === 12
+    ? ({ "Evaluative Essay": "Writing 1 – Evaluative", "Story": "Writing 2 – Narrative" }[type] || type)
+    : type;
 
   let currentStudentProfile = null;
   let teacherSessionActive = false;
@@ -274,7 +277,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const host=document.getElementById("addExerciseHierarchy"); if(!host)return;
     const types=getTeacherTypes(grade,section);
     renderTeacherBreadcrumb("addExerciseBreadcrumb",[{label:"Add Exercise",action:showAddExerciseGrades},{label:"Grade "+grade,action:()=>renderAddExerciseSections(grade)},{label:section},{label:"Choose a type"}]);
-    host.innerHTML='<div class="all-exercises-grid">'+types.map(type=>'<button class="type-card all-exercises-large-card" data-add-type="'+escapeHtml(type)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(type)+'</strong></span></button>').join("")+'</div>';
+    host.innerHTML='<div class="all-exercises-grid">'+types.map(type=>'<button class="type-card all-exercises-large-card" data-add-type="'+escapeHtml(type)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(section === "Writing" ? getWritingTypeLabel(grade,type) : type)+'</strong></span></button>').join("")+'</div>';
     host.querySelectorAll("[data-add-type]").forEach(b=>b.addEventListener("click",()=>showExerciseEditor({grade,semester:1,section,question_type:b.dataset.addType},{})));
   };
 
@@ -327,7 +330,7 @@ document.addEventListener("DOMContentLoaded", () => {
             </label>
             <label>Skill / Component
               <select name="question_type" required>
-${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.section || "Listening")).map((type) => `<option value="${type}" ${(isWriting ? initialWritingType : (exercise?.question_type || ((exercise?.section || "Listening") === "Reading" ? "Reading 1" : "Listening 1"))) === type ? "selected" : ""}>${type}</option>`).join("")}
+${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.section || "Listening")).map((type) => `<option value="${type}" ${(isWriting ? initialWritingType : (exercise?.question_type || ((exercise?.section || "Listening") === "Reading" ? "Reading 1" : "Listening 1"))) === type ? "selected" : ""}>${escapeHtml(isWriting ? getWritingTypeLabel(initialGrade,type) : type)}</option>`).join("")}
               </select>
             </label>
             <label>Exercise number
@@ -339,6 +342,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           <section id="grade12Reading1NumberSettings" class="grade12-listening1-settings" hidden><label>Exercise number (automatic)<input id="grade12Reading1NumberDisplay" type="text" readonly></label></section>
           <section id="grade12Reading2NumberSettings" class="grade12-listening1-settings" hidden><label>Exercise number (automatic)<input id="grade12Reading2NumberDisplay" type="text" readonly></label></section>
           <section id="grade12Reading3NumberSettings" class="grade12-listening1-settings" hidden><label>Exercise number (automatic)<input id="grade12Reading3NumberDisplay" type="text" readonly></label></section>
+          <section id="grade12WritingNumberSettings" class="grade12-listening1-settings" hidden><label>Exercise number (automatic)<input id="grade12WritingNumberDisplay" type="text" readonly></label></section>
           <section id="grade12VocabularyNumberSettings" class="grade12-listening1-settings" hidden>
             <label>Exercise number (automatic)
               <input id="grade12VocabularyNumberDisplay" type="text" value="" readonly>
@@ -398,13 +402,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           </label>
           <section id="writingSetup" ${isWriting ? "" : "hidden"} class="question-card">
             <h3>Writing task setup</h3>
-            <label>Chart / Visual information<textarea name="writing_chart" rows="5" placeholder="Enter chart data or information to display to students">${escapeHtml(writingTask.chart || "")}</textarea></label>
-            <label>Writing task / Question<textarea name="writing_prompt" rows="3" placeholder="Write exactly what students are asked to do">${escapeHtml(writingTask.prompt || writingTask.text || "")}</textarea></label>
+            <label id="writingChartLabel">Chart / Visual information<textarea name="writing_chart" rows="5" placeholder="Enter chart data or information to display to students">${escapeHtml(writingTask.chart || "")}</textarea></label>
+            <label id="writingPromptLabel">Writing task / Topic<textarea name="writing_prompt" rows="3" placeholder="Write the topic shown to students">${escapeHtml(writingTask.prompt || writingTask.text || "")}</textarea></label>
             <div class="editor-meta-grid">
               <label>Minimum words<input name="writing_min_words" type="number" min="1" max="2000" value="${Number(writingTask.min_words || 100)}"></label>
               <label>Total marks<input name="writing_max_score" type="number" min="1" max="100" value="${Number(writingTask.max_score || 10)}"></label>
             </div>
-            <label>Guiding questions / Ideas (one per line)<textarea name="writing_guides" rows="4">${escapeHtml(Array.isArray(writingTask.guiding_questions) ? writingTask.guiding_questions.join("\n") : "")}</textarea></label>
+            <label>Ideas (optional · one per line)<textarea name="writing_guides" rows="4" placeholder="Enter optional ideas to help students">${escapeHtml(Array.isArray(writingTask.guiding_questions) ? writingTask.guiding_questions.join("\n") : "")}</textarea></label>
           </section>
           <div id="grammarDialogueSetup" hidden></div>
           <div id="mcqSetup" ${isWriting ? "hidden" : ""}>
@@ -491,6 +495,8 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     let reading2NumberRequest = 0;
     let reading3ExerciseNumberInput = null;
     let reading3NumberRequest = 0;
+    let writingExerciseNumberInput = null;
+    let writingNumberRequest = 0;
     const isGrade12VocabularyPassage = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Grammar and Vocabulary" && typeSelect?.value === "Vocabulary";
     const isGrade12Reading1Selected = () => isGrade12Reading1(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
     const isGrade12Listening1 = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 1";
@@ -685,6 +691,57 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if (display) display.value = reading3ExerciseNumberInput.value ? "Exercise " + reading3ExerciseNumberInput.value : "Loading...";
       if (exerciseTitleInput) exerciseTitleInput.value = "Exercise " + reading3ExerciseNumberInput.value;
     };
+    const configureGrade12Writing = async () => {
+      const active = isGrade12WritingSelected();
+      const settings = document.getElementById("grade12WritingNumberSettings");
+      const display = document.getElementById("grade12WritingNumberDisplay");
+      const chartLabel = document.getElementById("writingChartLabel");
+      const promptLabel = document.getElementById("writingPromptLabel");
+      const minWords = editorForm?.querySelector('[name="writing_min_words"]');
+      const maxScore = editorForm?.querySelector('[name="writing_max_score"]');
+      const instructions = editorForm?.querySelector('[name="instructions"]');
+      if (settings) settings.hidden = !active;
+      if (chartLabel) chartLabel.hidden = active;
+      if (promptLabel) {
+        promptLabel.firstChild.textContent = typeSelect?.value === "Story" ? "Story topic / Complete the sentence" : "Evaluative topic";
+        const prompt = promptLabel.querySelector("textarea");
+        if (prompt) prompt.placeholder = typeSelect?.value === "Story"
+          ? "Write a story on a time when ________________."
+          : "Enter the evaluative topic.";
+      }
+      if (minWords) { minWords.value = active ? "100" : (minWords.value || "100"); minWords.readOnly = active; }
+      if (maxScore) { maxScore.value = active ? "10" : (maxScore.value || "10"); maxScore.readOnly = active; }
+      if (instructions) {
+        if (active) { instructions.value = "Write at least 100 words on the following topic."; instructions.readOnly = true; }
+        else instructions.readOnly = false;
+      }
+      if (exerciseNumberLabel) exerciseNumberLabel.hidden = active || isGrade12Reading1Selected() || isGrade12Reading2Selected() || isGrade12Reading3Selected() || isGrade12VocabularyPassage() || isGrade12ListeningSpecial();
+      if (exerciseNumberSelect) exerciseNumberSelect.disabled = active || isGrade12Reading1Selected() || isGrade12Reading2Selected() || isGrade12Reading3Selected() || isGrade12VocabularyPassage() || isGrade12ListeningSpecial();
+      if (!active) { if (writingExerciseNumberInput) { writingExerciseNumberInput.remove(); writingExerciseNumberInput = null; } return; }
+      if (!writingExerciseNumberInput) {
+        writingExerciseNumberInput = document.createElement("input");
+        writingExerciseNumberInput.type = "hidden"; writingExerciseNumberInput.name = "exercise_number";
+        writingExerciseNumberInput.id = "grade12WritingExerciseNumber"; editorForm.appendChild(writingExerciseNumberInput);
+      }
+      const requestId = ++writingNumberRequest;
+      const semester = Number(editorForm.querySelector('[name="semester"]')?.value || 1);
+      const selectedType = typeSelect.value;
+      const editing = exercise && Number(exercise.grade) === 12 && Number(exercise.semester || 1) === semester
+        && exercise.section === "Writing" && exercise.question_type === selectedType;
+      if (editing) writingExerciseNumberInput.value = String(exercise.exercise_number);
+      else {
+        const { data: usedRows, error: usedError } = await supabaseClient.from("exercises").select("exercise_number")
+          .eq("grade",12).eq("semester",semester).eq("section","Writing").eq("question_type",selectedType).eq("is_deleted",false);
+        if (requestId !== writingNumberRequest || !isGrade12WritingSelected()) return;
+        if (usedError) { if (questionLoadStatus) questionLoadStatus.textContent = "Could not determine the next available Writing activity number. Please try again."; writingExerciseNumberInput.value = ""; return; }
+        const used = new Set((usedRows || []).map(row => Number(row.exercise_number)));
+        let next = 1; while (used.has(next)) next++;
+        writingExerciseNumberInput.value = String(next);
+      }
+      if (requestId !== writingNumberRequest || !isGrade12WritingSelected()) return;
+      if (display) display.value = writingExerciseNumberInput.value ? "Exercise " + writingExerciseNumberInput.value : "Loading...";
+      if (exerciseTitleInput) exerciseTitleInput.value = "Exercise " + writingExerciseNumberInput.value;
+    };
     const configureGrade12Reading1 = async () => {
       const active = isGrade12Reading1Selected();
       const settings = document.getElementById("grade12Reading1NumberSettings");
@@ -732,6 +789,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const isGrammarDialogueSelected = () => isGrade12GrammarDialogue(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
     const isGrade12Reading2Selected = () => isGrade12Reading2(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
     const isGrade12Reading3Selected = () => isGrade12Reading3(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
+    const isGrade12WritingSelected = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Writing" && ["Evaluative Essay", "Story"].includes(typeSelect?.value);
     const collectQuestionDrafts = () => Array.from(questionContainer?.querySelectorAll("[data-question-card]") || []).map(card => ({
       text: card.querySelector("[data-question-text]")?.value || "",
       type: card.dataset.fixedKind || "multiple_choice",
@@ -813,12 +871,12 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       document.getElementById("mcqSetup").hidden = writing;
       refreshQuestionTypes();
       configureGrade12Listening1();
-      configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3();
+      configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing();
     });
-    gradeSelect?.addEventListener("change", () => { refreshQuestionTypes(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); });
-    typeSelect?.addEventListener("change", () => { renderQuestionCardsForSelection(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); });
-    editorForm?.querySelector('[name="semester"]')?.addEventListener("change", () => { configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); });
-    renderQuestionCardsForSelection(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3();
+    gradeSelect?.addEventListener("change", () => { refreshQuestionTypes(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing(); });
+    typeSelect?.addEventListener("change", () => { renderQuestionCardsForSelection(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing(); });
+    editorForm?.querySelector('[name="semester"]')?.addEventListener("change", () => { configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing(); });
+    renderQuestionCardsForSelection(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing();
     document.getElementById("addQuestionButton")?.addEventListener("click", () => {
       if (getFixedQuestionLayout(gradeSelect?.value, sectionSelect?.value, typeSelect?.value)) return;
       questionContainer.insertAdjacentHTML("beforeend", renderQuestionEditor({}, questionContainer.children.length, 0, null, ""));
@@ -921,12 +979,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       }
       if (writing) {
         const prompt = form.querySelector('[name="writing_prompt"]').value.trim();
-        const minWords = Number(form.querySelector('[name="writing_min_words"]').value);
-        const maxScore = Number(form.querySelector('[name="writing_max_score"]').value);
+        const grade12Writing = selectedGrade === 12 && ["Evaluative Essay", "Story"].includes(selectedType);
+        const minWords = grade12Writing ? 100 : Number(form.querySelector('[name="writing_min_words"]').value);
+        const maxScore = grade12Writing ? 10 : Number(form.querySelector('[name="writing_max_score"]').value);
         const guides = form.querySelector('[name="writing_guides"]').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
-        const chart = form.querySelector('[name="writing_chart"]').value.trim();
+        const chart = grade12Writing ? "" : form.querySelector('[name="writing_chart"]').value.trim();
         if (!prompt || !Number.isInteger(minWords) || minWords < 1 || !Number.isInteger(maxScore) || maxScore < 1) {
-          message.textContent = "Enter the writing task, minimum word count and total marks.";
+          message.textContent = "Enter the writing topic, minimum word count and total marks.";
           return;
         }
         contentData.push({ type: "writing", prompt, chart, min_words: minWords, max_score: maxScore, guiding_questions: guides });
@@ -996,6 +1055,10 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         contentData[0].passage_text = passage;
       }
       const data = new FormData(form);
+      if (selectedGrade === 12 && selectedSection === "Writing" && ["Evaluative Essay", "Story"].includes(selectedType)) {
+        data.set("instructions", "Write at least 100 words on the following topic.");
+        data.set("title", "Exercise " + (writingExerciseNumberInput?.value || data.get("exercise_number") || "1"));
+      }
       const retryAmount = customListening ? Number(document.getElementById("grade12RetryDelayValue")?.value || 0) : Number(standardRetryValue?.value || 0);
       const retryUnit = customListening ? (document.getElementById("grade12RetryDelayUnit")?.value || "minutes") : (standardRetryUnit?.value || "minutes");
       if (!Number.isInteger(retryAmount) || retryAmount < 0) {
@@ -1940,7 +2003,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       renderResultGrades();
       status.textContent = submissions.length + " submission(s), grouped by grade.";
 
-      const commentOptions = [
+      const generalCommentOptions = [
         { en: "Develop your ideas more fully.", ar: "طوّر أفكارك بشكل أكثر تفصيلًا." },
         { en: "Add relevant details and examples to support your points.", ar: "أضف تفاصيل وأمثلة مناسبة لدعم أفكارك." },
         { en: "Answer the task more clearly and stay on topic.", ar: "أجب عن المطلوب بوضوح أكبر والتزم بالموضوع." },
@@ -1952,12 +2015,36 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         { en: "Organise your ideas in a clear and logical order.", ar: "رتّب أفكارك ترتيبًا واضحًا ومنطقيًا." },
         { en: "Use linking words and punctuation appropriately.", ar: "استخدم أدوات الربط وعلامات الترقيم بشكل مناسب." }
       ];
+      const evaluativeCommentOptions = [
+        { en: "Your writing is clear and well-organised.", ar: "كتابتك واضحة ومنظمة جيدًا." },
+        { en: "You have expressed your opinion clearly.", ar: "لقد عبّرت عن رأيك بوضوح." },
+        { en: "You have given good reasons to support your opinion.", ar: "قدمت أسبابًا جيدة لدعم رأيك." },
+        { en: "Your ideas need more explanation and examples.", ar: "أفكارك تحتاج إلى مزيد من الشرح والأمثلة." },
+        { en: "Try to use a wider range of vocabulary.", ar: "حاول استخدام مفردات أكثر تنوعًا." },
+        { en: "Pay more attention to grammar and sentence structure.", ar: "اهتم أكثر بالقواعد وبناء الجمل." },
+        { en: "Check your spelling and punctuation carefully.", ar: "راجع الإملاء وعلامات الترقيم بعناية." },
+        { en: "Use linking words to connect your ideas.", ar: "استخدم أدوات الربط لربط أفكارك." },
+        { en: "You need to organise your paragraphs more effectively.", ar: "تحتاج إلى تنظيم فقراتك بصورة أفضل." },
+        { en: "Keep practising to improve your writing skills.", ar: "واصل التدريب لتحسين مهارات الكتابة." }
+      ];
+      const narrativeCommentOptions = [
+        { en: "Your story is interesting and enjoyable to read.", ar: "قصتك ممتعة ومثيرة للاهتمام." },
+        { en: "You have organised the events in a clear order.", ar: "لقد رتبت الأحداث بوضوح وتسلسل جيد." },
+        { en: "You have used past tenses correctly.", ar: "استخدمت أزمنة الماضي بصورة صحيحة." },
+        { en: "Your story needs more details and descriptions.", ar: "قصتك تحتاج إلى مزيد من التفاصيل والأوصاف." },
+        { en: "Try to make the beginning of your story more interesting.", ar: "حاول أن تجعل بداية قصتك أكثر تشويقًا." },
+        { en: "You need to develop the main events more clearly.", ar: "تحتاج إلى تطوير الأحداث الرئيسية بصورة أوضح." },
+        { en: "Use time expressions to connect the events.", ar: "استخدم تعبيرات الزمن للربط بين الأحداث." },
+        { en: "Your story needs a clearer climax or main problem.", ar: "قصتك تحتاج إلى ذروة أو مشكلة رئيسية أكثر وضوحًا." },
+        { en: "Check your grammar, spelling and punctuation.", ar: "راجع القواعد والإملاء وعلامات الترقيم." },
+        { en: "Try to write a stronger ending to your story.", ar: "حاول كتابة نهاية أقوى لقصتك." }
+      ];
       const motivationOptions = [
-        "Excellent effort! Keep it up. — مجهود ممتاز، استمر.",
-        "Good work. Keep practising. — عمل جيد، واصل التدريب.",
-        "You are making progress. — أنت تتقدم، استمر.",
-        "Well done! Focus on the corrections. — أحسنت، ركّز على التصحيحات.",
-        "Keep trying. You can do better. — استمر في المحاولة، يمكنك تقديم الأفضل."
+        { range: "1–2", en: "Don't give up! Keep practising, and you will improve.", ar: "لا تستسلم! واصل التدريب وستتحسن." },
+        { range: "3–4", en: "You can do better. Keep trying!", ar: "يمكنك تقديم الأفضل. استمر في المحاولة!" },
+        { range: "5–6", en: "Good effort! You are making progress.", ar: "مجهود جيد! أنت تحقق تقدمًا." },
+        { range: "7–8", en: "Very good work! Keep up the good effort.", ar: "عمل جيد جدًا! واصل هذا المجهود." },
+        { range: "9–10", en: "Excellent work! You should be proud of yourself.", ar: "عمل ممتاز! من حقك أن تفخر بنفسك." }
       ];
 
       target.onclick = event => {
@@ -1968,6 +2055,19 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         if (!submission || !host) return;
         const selectedItems = Array.isArray(submission.correction_items) ? submission.correction_items : [];
         const autoScore = Number(submission.auto_score || 0);
+        const linkedExercise = exerciseMap.get(submission.exercise_id) || {};
+        const isGrade12Writing = Number(linkedExercise.grade) === 12 && linkedExercise.section === "Writing";
+        const commentOptions = isGrade12Writing
+          ? (linkedExercise.question_type === "Story" ? narrativeCommentOptions : evaluativeCommentOptions)
+          : generalCommentOptions;
+        const motivationForScore = score => {
+          const value = Number(score);
+          const band = value <= 2 ? 0 : value <= 4 ? 1 : value <= 6 ? 2 : value <= 8 ? 3 : 4;
+          const item = motivationOptions[band];
+          return item.en + " — " + item.ar;
+        };
+        const currentManualScore = submission.manual_score ?? "";
+        const currentMotivation = submission.motivational_message || (isGrade12Writing && currentManualScore !== "" ? motivationForScore(currentManualScore) : "");
         host.innerHTML = `
           <form class="teacher-grading-form" data-grading-form="${escapeHtml(submission.id)}">
             <h4>Teacher marking</h4>
@@ -1983,7 +2083,16 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
             <label class="grading-field-label">Motivational message / رسالة تشجيعية
               <select data-grade-motivation>
                 <option value="">Choose a message / اختر رسالة</option>
-                ${motivationOptions.map(message => '<option value="' + escapeHtml(message) + '" ' + (submission.motivational_message === message ? "selected" : "") + '>' + escapeHtml(message) + '</option>').join("")}
+${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en + " — " + item.ar) : [
+                  "Excellent effort! Keep it up. — مجهود ممتاز، استمر.",
+                  "Good work. Keep practising. — عمل جيد، واصل التدريب.",
+                  "You are making progress. — أنت تتقدم، استمر.",
+                  "Well done! Focus on the corrections. — أحسنت، ركّز على التصحيحات.",
+                  "Keep trying. You can do better. — استمر في المحاولة، يمكنك تقديم الأفضل."
+                ]).map(message => {
+                  const value = isGrade12Writing ? message.slice(message.indexOf(": ") + 2) : message;
+                  return '<option value="' + escapeHtml(value) + '" ' + (currentMotivation === value ? "selected" : "") + '>' + escapeHtml(message) + '</option>';
+                }).join("")}
               </select>
             </label>
             <fieldset class="grading-checklist">
@@ -1999,6 +2108,14 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
             </div>
             <p class="grading-save-status" role="status"></p>
           </form>`;
+        if (isGrade12Writing) {
+          const scoreInput = host.querySelector("[data-grade-manual]");
+          const motivationSelect = host.querySelector("[data-grade-motivation]");
+          scoreInput?.addEventListener("input", () => {
+            const nextMessage = motivationForScore(scoreInput.value);
+            if (Array.from(motivationSelect?.options || []).some(option => option.value === nextMessage)) motivationSelect.value = nextMessage;
+          });
+        }
         openButton.hidden = true;
       };
 
