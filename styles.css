@@ -733,3 +733,10 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
   .reading1-statement { font-size:12px; }
   .reading1-answer-choice span { min-width:54px; padding:7px 8px; }
 }
+
+/* Grade 12 Reading 2 passage and gap-fill layout */
+.reading2-activity { display:grid; gap:16px; text-align:left; }
+.reading2-passage-box { padding:16px; border:1px solid #dce2ee; border-radius:12px; background:#fff; color:#26344f; line-height:1.7; white-space:pre-wrap; }
+.reading2-passage-box h3 { margin:0 0 10px; font-size:15px; }
+.reading2-question-list { display:grid; gap:12px; }
+.reading2-question-list .question-card h3 { line-height:1.6; }
