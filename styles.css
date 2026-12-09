@@ -672,3 +672,16 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .teacher-breadcrumb-separator{color:#a0a7b7;font-size:17px;font-weight:900}
 .teacher-breadcrumb-current{color:#26344f;font-weight:900}
 .teacher-breadcrumb-link:focus-visible{outline:2px solid #8979e8;outline-offset:3px;border-radius:3px}
+
+
+/* Clear, item-by-item feedback for Grade 12 grammar dialogue */
+.grammar-item-number { display:inline-block; margin:0 4px 0 1px; color:#334155; font-weight:800; }
+.grammar-feedback-card { margin:10px 0; padding:12px 14px; border:1px solid #e2e8f0; border-radius:12px; background:#f8fafc; font-size:13px; }
+.grammar-feedback-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; }
+.grammar-feedback-heading > strong { color:#334155; font-size:14px; }
+.grammar-feedback-status { padding:4px 9px; border-radius:999px; font-size:12px; font-weight:800; }
+.grammar-feedback-status.is-correct { color:#18794e; background:#dcfce7; }
+.grammar-feedback-status.is-incorrect { color:#b42335; background:#fee2e2; }
+.grammar-feedback-card p { margin:5px 0 0; line-height:1.5; color:#475569; }
+.grammar-feedback-card p strong { color:#1e293b; }
+.grammar-feedback-card .grammar-correct-answer { color:#18794e; }
