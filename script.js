@@ -910,7 +910,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         {label:"Add Exercise",action:showAddExerciseGrades},
         {label:"Grade "+initialGrade,action:()=>showAddExerciseGradesFromGrade(initialGrade)},
         {label:initialSection,action:()=>showAddExerciseGradesFromSection(initialGrade,initialSection)},
-        {label:initialQuestionType,action:()=>showAddExerciseGradesFromSection(initialGrade,initialSection)},
+        {label: isWriting ? getWritingTypeLabel(initialGrade, initialQuestionType) : initialQuestionType,action:()=>showAddExerciseGradesFromSection(initialGrade,initialSection)},
         {label:"Exercise "+Number(exercise?.exercise_number||1)}
       ]);
     } else if (isEditing) {
@@ -918,7 +918,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         {label:"Edit Exercise",action:()=>openEditHierarchyAt()},
         {label:"Grade "+initialGrade,action:()=>openEditHierarchyAt(initialGrade)},
         {label:initialSection,action:()=>openEditHierarchyAt(initialGrade,initialSection)},
-        {label:initialQuestionType,action:()=>openEditHierarchyAt(initialGrade,initialSection,initialQuestionType)},
+        {label: isWriting ? getWritingTypeLabel(initialGrade, initialQuestionType) : initialQuestionType,action:()=>openEditHierarchyAt(initialGrade,initialSection,initialQuestionType)},
         {label:"Exercise "+Number(exercise?.exercise_number||1)}
       ]);
     }
