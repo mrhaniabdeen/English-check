@@ -46,12 +46,10 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   const teacherSections = ["Listening", "Grammar and Vocabulary", "Reading", "Writing", "Exams Models"];
   const getTeacherTypes = (grade, section) => {
-    if (section === "Writing") return ({10:["Chart Description","Email"],11:["Informative Essay","Email"],12:["Evaluative Essay","Story"]}[Number(grade)] || ["Informative Essay"]);
+    if (section === "Writing") return ({10:["Chart Description","Email"],11:["Informative Essay","Email"],12:["Evaluative Writing","Narrative Writing"]}[Number(grade)] || ["Informative Essay"]);
     return getQuestionTypes(grade, section);
   };
-  const getWritingTypeLabel = (grade, type) => Number(grade) === 12
-    ? ({ "Evaluative Essay": "Writing 1 – Evaluative", "Story": "Writing 2 – Narrative" }[type] || type)
-    : type;
+  const getWritingTypeLabel = (grade, type) => type;
 
   let currentStudentProfile = null;
   let teacherSessionActive = false;
@@ -292,7 +290,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const writingTypesForGrade = (grade) => ({
       10: ["Chart Description", "Email"],
       11: ["Informative Essay", "Email"],
-      12: ["Evaluative Essay", "Story"]
+      12: ["Evaluative Writing", "Narrative Writing"]
     }[Number(grade)] || ["Informative Essay"]);
     const allowedWritingTypes = writingTypesForGrade(initialGrade);
     const initialWritingType = allowedWritingTypes.includes(exercise?.question_type) ? exercise.question_type : allowedWritingTypes[0];
@@ -703,13 +701,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if (settings) settings.hidden = !active;
       if (chartLabel) chartLabel.hidden = active;
       if (promptLabel) {
-        promptLabel.firstChild.textContent = typeSelect?.value === "Story" ? "Story topic / Complete the sentence" : "Evaluative topic";
+        promptLabel.firstChild.textContent = typeSelect?.value === "Narrative Writing" ? "Story topic / Complete the sentence" : "Evaluative topic";
         const prompt = promptLabel.querySelector("textarea");
         if (prompt) {
-          prompt.placeholder = typeSelect?.value === "Story"
+          prompt.placeholder = typeSelect?.value === "Narrative Writing"
             ? "Write a story on a time when ________________."
             : "Do you agree or not? Give reasons.";
-          if (typeSelect?.value === "Story" && !prompt.value.trim()) prompt.value = "Write a story on a time when ________________.";
+          if (typeSelect?.value === "Narrative Writing" && !prompt.value.trim()) prompt.value = "Write a story on a time when ________________.";
         }
       }
       if (minWords) { minWords.value = active ? "100" : (minWords.value || "100"); minWords.readOnly = active; }
@@ -792,7 +790,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const isGrammarDialogueSelected = () => isGrade12GrammarDialogue(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
     const isGrade12Reading2Selected = () => isGrade12Reading2(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
     const isGrade12Reading3Selected = () => isGrade12Reading3(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
-    const isGrade12WritingSelected = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Writing" && ["Evaluative Essay", "Story"].includes(typeSelect?.value);
+    const isGrade12WritingSelected = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Writing" && ["Evaluative Writing", "Narrative Writing"].includes(typeSelect?.value);
     const collectQuestionDrafts = () => Array.from(questionContainer?.querySelectorAll("[data-question-card]") || []).map(card => ({
       text: card.querySelector("[data-question-text]")?.value || "",
       type: card.dataset.fixedKind || "multiple_choice",
@@ -995,7 +993,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       }
       if (writing) {
         const prompt = form.querySelector('[name="writing_prompt"]').value.trim();
-        const grade12Writing = selectedGrade === 12 && ["Evaluative Essay", "Story"].includes(selectedType);
+        const grade12Writing = selectedGrade === 12 && ["Evaluative Writing", "Narrative Writing"].includes(selectedType);
         const minWords = grade12Writing ? 100 : Number(form.querySelector('[name="writing_min_words"]').value);
         const maxScore = grade12Writing ? 10 : Number(form.querySelector('[name="writing_max_score"]').value);
         const guides = form.querySelector('[name="writing_guides"]').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
@@ -1071,7 +1069,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         contentData[0].passage_text = passage;
       }
       const data = new FormData(form);
-      if (selectedGrade === 12 && selectedSection === "Writing" && ["Evaluative Essay", "Story"].includes(selectedType)) {
+      if (selectedGrade === 12 && selectedSection === "Writing" && ["Evaluative Writing", "Narrative Writing"].includes(selectedType)) {
         data.set("instructions", "Write at least 100 words on the following topic.");
         data.set("title", "Exercise " + (writingExerciseNumberInput?.value || data.get("exercise_number") || "1"));
       }
@@ -1492,12 +1490,18 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const reading1PreviewMarkup = isGrade12Reading1Preview ? '<div class="reading1-activity" dir="ltr">' + questions.map((q,i) => '<section class="reading1-item"><div class="reading1-passage-box">' + escapeHtml(q.passage_text || "") + '</div><div class="reading1-statement-row"><strong>Statement:</strong><span class="reading1-statement">' + escapeHtml(q.text || "") + '</span><div class="reading1-answer-options">' + ["True","False"].map((option,j) => '<label class="reading1-answer-choice"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + option + '</span></label>').join("") + '</div></div><div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") + '</div>' : "";
     const reading3PreviewMarkup = isGrade12Reading3Preview ? '<div class="reading3-activity" dir="ltr"><section class="reading3-passage-box"><h3>Read the following text</h3><div>' + escapeHtml(questions[0].passage_text || "") + '</div></section><section class="reading3-question-group"><h3>Answer the following questions</h3>' + questions.slice(0,6).map((q,i) => '<section class="question-card reading3-question"><label for="q' + i + '">(' + (i+1) + ') ' + escapeHtml(q.text || "") + '</label><textarea id="q' + i + '" name="q' + i + '" rows="2" required placeholder="Write a short answer"></textarea><div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") + '</section><section class="reading3-question-group"><h3>Choose the correct answer</h3>' + questions.slice(6).map((q,j) => { const i=j+6; return '<section class="question-card reading3-question"><h3>(' + (i+1) + ') ' + escapeHtml(q.text || "") + '</h3><div class="answer-options">' + (q.options || []).slice(0,3).map((option,k) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + k + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</div><div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>'; }).join("") + '</section></div>' : "";
     const reading2PreviewMarkup = isGrade12Reading2Preview ? '<div class="reading2-activity" dir="ltr"><section class="reading2-passage-box"><h3>Read the following text</h3><div>' + escapeHtml(questions[0].passage_text || "") + '</div></section><div class="reading2-question-list">' + questions.map((q,i) => '<section class="question-card"><h3>(' + (i+1) + ') ' + escapeHtml(q.text || "") + '</h3><div class="answer-options">' + (q.options || []).slice(0,3).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</div><div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") + '</div></div>' : "";
-    const standardPreviewQuestions = isGrade12Reading1Preview ? reading1PreviewMarkup : isGrade12Reading2Preview ? reading2PreviewMarkup : isGrade12Reading3Preview ? reading3PreviewMarkup : isGrade12VocabularyPassage ? vocabularyPassageMarkup : '<div class="listening-questions">' +
+    const isGrade12WritingPreview = Number(ex.grade) === 12 && ex.section === "Writing" && ["Evaluative Writing", "Narrative Writing"].includes(ex.question_type) && questions[0]?.type === "writing";
+    const writingPreviewMarkup = isGrade12WritingPreview
+      ? '<section class="question-card writing-instructions-box"><h3>' + escapeHtml(ex.question_type) + '</h3><p>' + escapeHtml(questions[0].prompt || "") + '</p>' +
+        ((Array.isArray(questions[0].guiding_questions) && questions[0].guiding_questions.length) ? '<div class="writing-ideas"><strong>Ideas</strong><ul>' + questions[0].guiding_questions.map(item => '<li>' + escapeHtml(item) + '</li>').join("") + '</ul></div>' : '') +
+        '<p><strong>Minimum:</strong> ' + Number(questions[0].min_words || 100) + ' words</p></section>'
+      : "";
+    const standardPreviewQuestions = isGrade12WritingPreview ? writingPreviewMarkup : isGrade12Reading1Preview ? reading1PreviewMarkup : isGrade12Reading2Preview ? reading2PreviewMarkup : isGrade12Reading3Preview ? reading3PreviewMarkup : isGrade12VocabularyPassage ? vocabularyPassageMarkup : '<div class="listening-questions">' +
       questions.map((q,i) => ([11, 12].includes(Number(ex.grade)) && ex.section === "Listening" && ["Listening 1", "Listening 2"].includes(ex.question_type) && !(Number(ex.grade) === 12 && ex.question_type === "Listening 1") && i === 4 ? '<div class="listening-part-two-title">' + (Number(ex.grade) === 12 && ex.question_type === "Listening 2" ? "Listen to Part 2 and choose the correct answer." : "Now listen to Part Two and for each item, choose the correct option.") + '</div>' : '') + '<section class="question-card"><h3>' + ([11, 12].includes(Number(ex.grade)) && ex.section === "Listening" && ["Listening 1", "Listening 2"].includes(ex.question_type) && !(Number(ex.grade) === 12 && ex.question_type === "Listening 1") ? '' : (i+1) + '. ') + escapeHtml(normalizeGrade12QuestionText(q.text, ex.grade, ex.section, ex.question_type)) + '</h3>' + (q.type === "short_answer" ? '<label class="short-answer-response">Your answer<textarea required rows="3" name="q' + i + '" autocomplete="off" placeholder="Write your answer here"></textarea></label>' : '<div class="answer-options">' + (q.options || []).map((opt,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(opt) + '</span></label>').join("") + '</div>') + '<div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") +
       '</div>';
     setView('<div class="preview-notice"><strong>Teacher preview</strong> · Answers are checked here only; nothing is saved.</div><nav id="previewBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><button class="back-link" data-action="' + (allExercisesReturnToList ? "all-exercises-current" : "preview-section") + '" data-preview-section="' + escapeHtml(ex.section) + '">← Back to exercises</button><h2 class="view-title">' + escapeHtml(ex.title || "Exercise") + '</h2><p class="view-description">' + escapeHtml(ex.instructions || "Choose the correct answer.") + '</p>' + previewAudioMarkup + '<form id="teacherPreviewForm">' +
       (isGrammarDialogue ? grammarDialogueMarkup : standardPreviewQuestions) +
-      '<button class="teacher-submit" type="submit">Check my answers</button><div id="previewResult"></div></form>');
+      (isGrade12WritingPreview ? '' : '<button class="teacher-submit" type="submit">Check my answers</button>') + '<div id="previewResult"></div></form>');
     if (isGrammarDialogue) {
       const previewForm = document.getElementById("teacherPreviewForm");
       previewForm?.addEventListener("change", event => {
@@ -2074,7 +2078,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         const linkedExercise = exerciseMap.get(submission.exercise_id) || {};
         const isGrade12Writing = Number(linkedExercise.grade) === 12 && linkedExercise.section === "Writing";
         const commentOptions = isGrade12Writing
-          ? (linkedExercise.question_type === "Story" ? narrativeCommentOptions : evaluativeCommentOptions)
+          ? (linkedExercise.question_type === "Narrative Writing" ? narrativeCommentOptions : evaluativeCommentOptions)
           : generalCommentOptions;
         const motivationForScore = score => {
           const value = Number(score);
