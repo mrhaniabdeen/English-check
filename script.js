@@ -1374,7 +1374,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           feedback.innerHTML = ok ? '<p class="preview-correct">✓ Correct answer</p>' : '<p class="preview-incorrect">✗ Incorrect. Correct answer: <strong>' + escapeHtml(correctText) + '</strong></p>';
         } } });
       const previewResult = document.getElementById("previewResult");
-      const previewMessage = score === 5 ? "Excellent!" : score === 4 ? "Well done!" : score === 3 ? "Good job!" : score === 2 ? "Do your best!" : "Try harder!";
+      const previewMessage = isGrade12Reading2Preview ? (score === 8 ? "Excellent!" : score === 7 ? "Very well done!" : score === 6 ? "Good job!" : score === 5 ? "Well tried!" : score >= 3 ? "Keep practising!" : "Try harder!") : score === 5 ? "Excellent!" : score === 4 ? "Well done!" : score === 3 ? "Good job!" : score === 2 ? "Do your best!" : "Try harder!";
       previewResult.innerHTML = '<h3>Your score: ' + score + ' / ' + questions.length + '</h3><p class="result-motivation">' + previewMessage + '</p>';
     });
   };
@@ -2766,11 +2766,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         resultBox.innerHTML = '<div class="question-card"><h3>Your result: ' + result.score + ' / ' + result.total_questions + '</h3><p>Score: ' + result.percentage + '%</p><p>' +
           (Number(result.retry_delay_minutes) > 0 ? 'You can try again after ' + escapeHtml(formatRemainingTime(Number(result.retry_delay_minutes) * 60000)) + '.' : 'You can start another attempt now.') +
           '</p><p>Next attempt: ' + retryDate.toLocaleString() + '</p></div>';
-        if (Number(exercise.grade) === 12 && ((exercise.section === "Grammar and Vocabulary" && ["Grammar", "Vocabulary"].includes(exercise.question_type)) || isGrade12Reading1(exercise.grade, exercise.section, exercise.question_type))) {
+        if (Number(exercise.grade) === 12 && ((exercise.section === "Grammar and Vocabulary" && ["Grammar", "Vocabulary"].includes(exercise.question_type)) || isGrade12Reading1(exercise.grade, exercise.section, exercise.question_type) || isGrade12Reading2(exercise.grade, exercise.section, exercise.question_type))) {
           const score = Number(result.score);
-          const message = isGrade12Reading1(exercise.grade, exercise.section, exercise.question_type)
-            ? (score === 7 ? "Excellent!" : score === 6 ? "Well done!" : score === 5 ? "Good job!" : score === 4 ? "Do your best!" : "Try harder!")
-            : (score === 5 ? "Excellent!" : score === 4 ? "Well done!" : score === 3 ? "Good job!" : score === 2 ? "Do your best!" : "Try harder!");
+          const message = isGrade12Reading2(exercise.grade, exercise.section, exercise.question_type)
+            ? (score === 8 ? "Excellent!" : score === 7 ? "Very well done!" : score === 6 ? "Good job!" : score === 5 ? "Well tried!" : score >= 3 ? "Keep practising!" : "Try harder!")
+            : isGrade12Reading1(exercise.grade, exercise.section, exercise.question_type)
+              ? (score === 7 ? "Excellent!" : score === 6 ? "Well done!" : score === 5 ? "Good job!" : score === 4 ? "Do your best!" : "Try harder!")
+              : (score === 5 ? "Excellent!" : score === 4 ? "Well done!" : score === 3 ? "Good job!" : score === 2 ? "Do your best!" : "Try harder!");
           const motivation = document.createElement("p");
           motivation.className = "result-motivation";
           motivation.textContent = message;
