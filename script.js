@@ -1127,7 +1127,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           const dialogueText = String(turn).replace(/^\s*SPEAKER\s+[AB]\s*:\s*/i, "");
           const inline = escapeHtml(dialogueText).replace(/\{([1-5])\}/g, (_, number) => {
             const itemIndex = Number(number) - 1, item = questions[itemIndex] || {};
-            return '<span class="grammar-inline-choices" role="group" aria-label="Item ' + number + '">' +
+            return '<span class="grammar-item-number">' + number + '.</span> <span class="grammar-inline-choices" role="group" aria-label="Item ' + number + '">' +
               (item.options || []).slice(0,2).map((option, optionIndex) => '<label class="grammar-inline-choice" style="display:inline-flex;vertical-align:middle;margin:0 3px;cursor:pointer"><input required type="radio" name="q' + itemIndex + '" value="' + optionIndex + '" style="position:absolute;opacity:0;width:1px;height:1px"><span style="display:inline-block;border:1px solid #8b95a5;border-radius:6px;padding:3px 9px;background:#fff;color:#243044">' + escapeHtml(option) + '</span></label>').join("") +
               '</span>';
           });
@@ -1157,7 +1157,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     renderTeacherBreadcrumb("previewBreadcrumb",[{label:"Preview as a Student",action:showTeacherPreviewGrades},{label:"Grade "+ex.grade,action:()=>showTeacherPreviewHome(ex.grade)},{label:ex.section,action:()=>showTeacherPreviewTypes(ex.section)},{label:ex.question_type,action:()=>showTeacherPreviewExercises(ex.section,ex.question_type)},{label:ex.title||"Exercise"}]);
     document.getElementById("teacherPreviewForm")?.addEventListener("submit", (event) => {
       event.preventDefault(); const form = event.currentTarget; let score = 0;
-      questions.forEach((q,i) => { const feedback = form.querySelector('[data-preview-feedback="' + i + '"]'); let ok = false; let correctText = ""; if (q.type === "short_answer") { const typed = form.querySelector('[name="q' + i + '"]')?.value.trim() || ""; const accepted = Array.isArray(key[String(i)]) ? key[String(i)].map(String) : [String(key[String(i)] || "")]; correctText = accepted.join(" / "); const normalize = value => value.toLowerCase().replace(/\\s+/g, " ").replace(/^(the |it was )/i, ""); ok = accepted.some(value => normalize(typed) === normalize(value)); } else { const chosen = form.querySelector('input[name="q' + i + '"]:checked'); const correct = Number(key[String(i)]); ok = Boolean(chosen && Number(chosen.value) === correct); correctText = q.options?.[correct] || "Not set"; } if (ok) score++; if (feedback) { feedback.innerHTML = ok ? '<p class="preview-correct">✓ Correct answer</p>' : '<p class="preview-incorrect">✗ Incorrect. Correct answer: <strong>' + escapeHtml(correctText) + '</strong></p>'; } });
+      questions.forEach((q,i) => { const feedback = form.querySelector('[data-preview-feedback="' + i + '"]'); let ok = false; let correctText = ""; if (q.type === "short_answer") { const typed = form.querySelector('[name="q' + i + '"]')?.value.trim() || ""; const accepted = Array.isArray(key[String(i)]) ? key[String(i)].map(String) : [String(key[String(i)] || "")]; correctText = accepted.join(" / "); const normalize = value => value.toLowerCase().replace(/\\s+/g, " ").replace(/^(the |it was )/i, ""); ok = accepted.some(value => normalize(typed) === normalize(value)); } else { const chosen = form.querySelector('input[name="q' + i + '"]:checked'); const correct = Number(key[String(i)]); ok = Boolean(chosen && Number(chosen.value) === correct); correctText = q.options?.[correct] || "Not set"; } if (ok) score++; if (feedback) { feedback.innerHTML = (isGrammarDialogue ? '<strong>Item ' + (i + 1) + ':</strong> ' : '') + (ok ? '<p class="preview-correct">✓ Correct answer</p>' : '<p class="preview-incorrect">✗ Incorrect. Correct answer: <strong>' + escapeHtml(correctText) + '</strong></p>'); } });
       document.getElementById("previewResult").innerHTML = '<h3>Your score: ' + score + ' / ' + questions.length + '</h3>';
     });
   };
@@ -2384,7 +2384,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
               const speaker = ["A","B","A","B","A","B","A"][turnIndex];
               const inline = escapeHtml(turn).replace(/\{([1-5])\}/g, (_, number) => {
                 const itemIndex = Number(number) - 1, item = questions[itemIndex] || {};
-                return '<span class="grammar-inline-choices" role="group" aria-label="Item ' + number + '">' +
+                return '<span class="grammar-item-number">' + number + '.</span> <span class="grammar-inline-choices" role="group" aria-label="Item ' + number + '">' +
                   (item.options || []).slice(0,2).map((option, optionIndex) => '<label class="grammar-inline-choice" style="display:inline-flex;vertical-align:middle;margin:0 3px;cursor:pointer"><input required type="radio" name="q' + itemIndex + '" value="' + optionIndex + '" style="position:absolute;opacity:0;width:1px;height:1px"><span style="display:inline-block;border:1px solid #8b95a5;border-radius:6px;padding:3px 9px;background:#fff;color:#243044">' + escapeHtml(option) + '</span></label>').join("") + '</span>';
               });
               return '<p class="grammar-dialogue-line"><strong>SPEAKER ' + speaker + ':</strong> ' + inline + '</p>';
@@ -2526,9 +2526,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           const box = form.querySelector('[data-student-feedback="' + item.index + '"]');
           if (!box || !q) return;
           const correctAnswerText = q.type === "short_answer" ? item.correct : (q.options?.[item.correct] || "Not available");
-          box.innerHTML = item.is_correct
+          box.innerHTML = (isGrade12GrammarDialogue(exercise.grade, exercise.section, exercise.question_type) ? '<strong>Item ' + (Number(item.index) + 1) + ':</strong> ' : '') + (item.is_correct
             ? '<p class="preview-correct">✓ Correct answer</p>'
-            : '<p class="preview-incorrect">✗ Incorrect. Correct answer: <strong>' + escapeHtml(correctAnswerText || "Not available") + '</strong></p>';
+            : '<p class="preview-incorrect">✗ Incorrect. Correct answer: <strong>' + escapeHtml(correctAnswerText || "Not available") + '</strong></p>');
         });
         const retryDate = new Date(result.retry_available_at);
         resultBox.innerHTML = '<div class="question-card"><h3>Your result: ' + result.score + ' / ' + result.total_questions + '</h3><p>Score: ' + result.percentage + '%</p><p>' +
