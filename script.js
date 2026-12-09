@@ -221,6 +221,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <label>Correct answer<select data-correct-answer><option value="0" ${Number(correctIndex)===0?"selected":""}>True</option><option value="1" ${Number(correctIndex)===1?"selected":""}>False</option></select></label>
       </section>`;
     const kind = questionConfig?.type || (question.type === "short_answer" ? "short_answer" : "multiple_choice");
+    const reading3Editor = Boolean(questionConfig?.reading3);
     const optionCount = questionConfig?.optionCount || 3;
     const options = questionConfig?.fixedOptions || (Array.isArray(question.options) ? question.options : Array(optionCount).fill(""));
     const shortAnswer = Array.isArray(answerValue) ? answerValue.join(" / ") : (typeof answerValue === "string" ? answerValue : (question.answer || ""));
