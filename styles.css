@@ -707,3 +707,27 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
   .vocabulary-choice-options { gap:6px; }
   .vocabulary-choice span { min-width:0; padding:7px 9px; }
 }
+
+
+/* Grade 12 Reading 1: seven independent text-and-statement items */
+.reading1-activity { display:grid; gap:14px; width:100%; margin:14px 0 20px; text-align:left; direction:ltr; }
+.reading1-item { display:grid; gap:10px; padding:14px; border:1px solid #e1e7f0; border-radius:13px; background:#fff; text-align:left; }
+.reading1-passage-box { padding:15px 17px; border:1px solid #dbe2ec; border-radius:10px; background:#f8fbff; color:#27344b; font-size:14px; line-height:1.8; text-align:left; white-space:pre-wrap; }
+.reading1-statement-row { display:grid; grid-template-columns:auto minmax(120px,1fr) auto auto; align-items:center; justify-content:start; gap:9px; width:100%; text-align:left; }
+.reading1-statement-row > strong { color:#26344f; font-size:13px; white-space:nowrap; }
+.reading1-statement { min-width:0; color:#26344f; font-size:13px; line-height:1.5; text-align:left; }
+.reading1-answer-options { display:flex; align-items:center; justify-content:flex-start; gap:7px; white-space:nowrap; }
+.reading1-answer-choice { position:relative; display:inline-flex; cursor:pointer; }
+.reading1-answer-choice input { position:absolute; width:1px; height:1px; opacity:0; }
+.reading1-answer-choice span { display:inline-flex; min-width:66px; justify-content:center; padding:7px 11px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; color:#26344f; font-size:12px; font-weight:800; }
+.reading1-answer-choice input:checked + span { border-color:#7565e8; background:#eeeaff; color:#4436a7; }
+.reading1-answer-choice input:focus-visible + span { outline:2px solid #7565e8; outline-offset:2px; }
+.reading1-editor-item { text-align:left; }
+.reading1-editor-item > label { display:grid; gap:7px; color:#39415e; font-size:12px; font-weight:900; }
+.reading1-editor-item textarea { width:100%; padding:11px 12px; border:1px solid #dce2ee; border-radius:9px; background:#fff; color:var(--ink); font:600 13px "Nunito",sans-serif; line-height:1.6; resize:vertical; }
+.reading1-editor-item select { width:100%; min-height:42px; padding:9px 12px; border:1px solid #dce2ee; border-radius:9px; background:#fff; color:var(--ink); font:700 13px "Nunito",sans-serif; }
+@media (max-width:700px) {
+  .reading1-statement-row { grid-template-columns:auto minmax(0,1fr) auto auto; gap:6px; }
+  .reading1-statement { font-size:12px; }
+  .reading1-answer-choice span { min-width:54px; padding:7px 8px; }
+}
