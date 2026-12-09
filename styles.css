@@ -685,3 +685,25 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .grammar-feedback-card p { margin:5px 0 0; line-height:1.5; color:#475569; }
 .grammar-feedback-card p strong { color:#1e293b; }
 .grammar-feedback-card .grammar-correct-answer { color:#18794e; }
+
+
+/* Grade 12 vocabulary passage with numbered inline-choice rows */
+.vocabulary-activity { width:100%; margin:12px 0 18px; }
+.vocabulary-passage-box { margin:0 0 14px; padding:18px 20px; border:1px solid #dbe2ec; border-radius:14px; background:#fff; color:#27344b; }
+.vocabulary-passage-box p { margin:0; font-size:15px; line-height:1.9; font-weight:600; }
+.vocabulary-choice-list { display:flex; flex-direction:column; gap:9px; }
+.vocabulary-choice-row { display:flex; direction:ltr; align-items:center; gap:10px; flex-wrap:wrap; padding:9px 11px; border:1px solid #e2e8f0; border-radius:12px; background:#fff; }
+.vocabulary-item-number { flex:0 0 30px; color:#26344f; font-size:14px; font-weight:900; text-align:left; }
+.vocabulary-choice-options { display:flex; flex:1 1 auto; align-items:center; gap:8px; flex-wrap:wrap; }
+.vocabulary-choice { position:relative; display:inline-flex; cursor:pointer; }
+.vocabulary-choice input { position:absolute; opacity:0; width:1px; height:1px; }
+.vocabulary-choice span { display:inline-flex; min-width:86px; justify-content:center; padding:7px 13px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; color:#26344f; font-size:13px; font-weight:700; transition:background .15s,border-color .15s; }
+.vocabulary-choice input:checked + span { border-color:#7565e8; background:#eeeaff; color:#4436a7; }
+.vocabulary-choice input:focus-visible + span { outline:2px solid #7565e8; outline-offset:2px; }
+.vocabulary-choice-row .preview-question-feedback { flex:1 0 100%; }
+@media (max-width:600px) {
+  .vocabulary-passage-box { padding:14px; }
+  .vocabulary-choice-row { align-items:flex-start; gap:7px; }
+  .vocabulary-choice-options { gap:6px; }
+  .vocabulary-choice span { min-width:0; padding:7px 9px; }
+}
