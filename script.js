@@ -325,6 +325,11 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
               </select>
             </label>
           </div>
+          <section id="grade12VocabularyNumberSettings" class="grade12-listening1-settings" hidden>
+            <label>Exercise number (automatic)
+              <input id="grade12VocabularyNumberDisplay" type="text" value="" readonly>
+            </label>
+          </section>
           <section id="grade12Listening1Settings" class="grade12-listening1-settings" hidden>
             <label>Exercise number (automatic)
               <input id="grade12Listening1NumberDisplay" type="text" value="" readonly>
@@ -353,6 +358,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           <label id="standardInstructionsLabel">Instructions
             <textarea name="instructions" rows="2" placeholder="Write the instructions shown to students">${escapeHtml(exercise?.instructions || "")}</textarea>
           </label>
+          <div id="grade12VocabularyInstruction" class="grade12-listening2-part-instruction" hidden>Read the following text. For each item, choose the correct answer.</div>
           <div id="grade12Listening2PartOneInstruction" class="grade12-listening2-part-instruction" hidden>Listen to Part 1 and write a short answer.</div>
           <div class="editor-meta-grid">
             <label>Time limit (minutes) · Leave blank for no limit
@@ -439,6 +445,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const listening2PartOneInstruction = document.getElementById("grade12Listening2PartOneInstruction");
     let specialExerciseNumberInput = null;
     let specialNumberRequest = 0;
+    let vocabularyExerciseNumberInput = null;
+    let vocabularyNumberRequest = 0;
+    const isGrade12VocabularyPassage = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Grammar and Vocabulary" && typeSelect?.value === "Vocabulary";
     const isGrade12Listening1 = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 1";
     const isGrade12Listening2 = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 2";
     const isGrade12ListeningSpecial = () => isGrade12Listening1() || isGrade12Listening2();
@@ -526,6 +535,54 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if (specialNumberDisplay) specialNumberDisplay.value = specialExerciseNumberInput.value;
       if (exerciseTitleInput) exerciseTitleInput.value = "Exercise " + specialExerciseNumberInput.value;
     };
+    const configureGrade12Vocabulary = async () => {
+      const active = isGrade12VocabularyPassage();
+      const numberSettings = document.getElementById("grade12VocabularyNumberSettings");
+      const numberDisplay = document.getElementById("grade12VocabularyNumberDisplay");
+      const fixedInstruction = document.getElementById("grade12VocabularyInstruction");
+      if (numberSettings) numberSettings.hidden = !active;
+      if (fixedInstruction) fixedInstruction.hidden = !active;
+      if (standardInstructionsLabel) standardInstructionsLabel.hidden = active || isGrade12Listening2();
+      if (exerciseNumberLabel) exerciseNumberLabel.hidden = active || isGrade12ListeningSpecial();
+      if (exerciseNumberSelect) exerciseNumberSelect.disabled = active || isGrade12ListeningSpecial();
+      if (!active) {
+        if (vocabularyExerciseNumberInput) { vocabularyExerciseNumberInput.remove(); vocabularyExerciseNumberInput = null; }
+        return;
+      }
+      if (!vocabularyExerciseNumberInput) {
+        vocabularyExerciseNumberInput = document.createElement("input");
+        vocabularyExerciseNumberInput.type = "hidden";
+        vocabularyExerciseNumberInput.name = "exercise_number";
+        vocabularyExerciseNumberInput.id = "grade12VocabularyExerciseNumber";
+        editorForm.appendChild(vocabularyExerciseNumberInput);
+      }
+      const requestId = ++vocabularyNumberRequest;
+      const editingThisExercise = exercise && Number(exercise.grade) === 12
+        && Number(exercise.semester || 1) === Number(editorForm.querySelector('[name="semester"]')?.value || 1)
+        && exercise.section === "Grammar and Vocabulary" && exercise.question_type === "Vocabulary";
+      if (editingThisExercise) {
+        vocabularyExerciseNumberInput.value = String(exercise.exercise_number);
+      } else {
+        const semester = Number(editorForm.querySelector('[name="semester"]')?.value || 1);
+        const { data: usedRows, error: usedError } = await supabaseClient.from("exercises")
+          .select("exercise_number")
+          .eq("grade", 12).eq("semester", semester).eq("section", "Grammar and Vocabulary")
+          .eq("question_type", "Vocabulary").eq("is_deleted", false);
+        if (requestId !== vocabularyNumberRequest || !isGrade12VocabularyPassage()) return;
+        if (usedError) {
+          if (questionLoadStatus) questionLoadStatus.textContent = "Could not determine the next available Vocabulary activity number. Please try again.";
+          vocabularyExerciseNumberInput.value = "";
+          return;
+        }
+        const used = new Set((usedRows || []).map(row => Number(row.exercise_number)));
+        let nextNumber = 1;
+        while (used.has(nextNumber)) nextNumber++;
+        vocabularyExerciseNumberInput.value = String(nextNumber);
+      }
+      if (requestId !== vocabularyNumberRequest || !isGrade12VocabularyPassage()) return;
+      if (numberDisplay) numberDisplay.value = vocabularyExerciseNumberInput.value ? "Exercise " + vocabularyExerciseNumberInput.value : "Loading...";
+      if (exerciseTitleInput) exerciseTitleInput.value = "Exercise " + vocabularyExerciseNumberInput.value;
+    };
     audioFileInput?.addEventListener("change", () => {
       selectedAudioFile = audioFileInput.files?.[0] || null;
       if (audioFileName) audioFileName.textContent = selectedAudioFile?.name || (exercise?.audio_file_path ? exercise.audio_file_path.split("/").pop() : "No audio file selected.");
@@ -610,12 +667,14 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       document.getElementById("mcqSetup").hidden = writing;
       refreshQuestionTypes();
       configureGrade12Listening1();
+      configureGrade12Vocabulary();
     });
-    gradeSelect?.addEventListener("change", () => { refreshQuestionTypes(); configureGrade12Listening1(); });
-    typeSelect?.addEventListener("change", () => { renderQuestionCardsForSelection(); configureGrade12Listening1(); });
-    editorForm?.querySelector('[name="semester"]')?.addEventListener("change", configureGrade12Listening1);
+    gradeSelect?.addEventListener("change", () => { refreshQuestionTypes(); configureGrade12Listening1(); configureGrade12Vocabulary(); });
+    typeSelect?.addEventListener("change", () => { renderQuestionCardsForSelection(); configureGrade12Listening1(); configureGrade12Vocabulary(); });
+    editorForm?.querySelector('[name="semester"]')?.addEventListener("change", () => { configureGrade12Listening1(); configureGrade12Vocabulary(); });
     renderQuestionCardsForSelection();
     configureGrade12Listening1();
+    configureGrade12Vocabulary();
     document.getElementById("addQuestionButton")?.addEventListener("click", () => {
       if (getFixedQuestionLayout(gradeSelect?.value, sectionSelect?.value, typeSelect?.value)) return;
       questionContainer.insertAdjacentHTML("beforeend", renderQuestionEditor({}, questionContainer.children.length, 0, null, ""));
@@ -770,8 +829,10 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       }
       const selectedExerciseNumber = customListening
         ? Number(form.querySelector("#grade12Listening1ExerciseNumber")?.value)
-        : Number(data.get("exercise_number"));
-      if (customListening && (!Number.isInteger(selectedExerciseNumber) || selectedExerciseNumber < 1)) {
+        : vocabularyPassageMode
+          ? Number(form.querySelector("#grade12VocabularyExerciseNumber")?.value)
+          : Number(data.get("exercise_number"));
+      if ((customListening || vocabularyPassageMode) && (!Number.isInteger(selectedExerciseNumber) || selectedExerciseNumber < 1)) {
         message.textContent = "The next available activity number could not be determined. Please try again.";
         return;
       }
@@ -784,7 +845,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         title: data.get("title").trim(),
         instructions: customListening2
           ? "Listen to Part 1 and write a short answer."
-          : (data.get("instructions").trim() || null),
+          : vocabularyPassageMode
+            ? "Read the following text. For each item, choose the correct answer."
+            : (data.get("instructions").trim() || null),
         retry_delay_minutes: customListening ? retryAmount * retryFactors[retryUnit] : Number(data.get("retry_delay_minutes") || 0),
         time_limit_minutes: data.get("time_limit_minutes") ? Number(data.get("time_limit_minutes")) : null,
         available_at: data.get("available_at") ? new Date(data.get("available_at")).toISOString() : null,
