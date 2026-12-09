@@ -705,9 +705,12 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if (promptLabel) {
         promptLabel.firstChild.textContent = typeSelect?.value === "Story" ? "Story topic / Complete the sentence" : "Evaluative topic";
         const prompt = promptLabel.querySelector("textarea");
-        if (prompt) prompt.placeholder = typeSelect?.value === "Story"
-          ? "Write a story on a time when ________________."
-          : "Enter the evaluative topic.";
+        if (prompt) {
+          prompt.placeholder = typeSelect?.value === "Story"
+            ? "Write a story on a time when ________________."
+            : "Enter the evaluative topic.";
+          if (typeSelect?.value === "Story" && !prompt.value.trim()) prompt.value = "Write a story on a time when ________________.";
+        }
       }
       if (minWords) { minWords.value = active ? "100" : (minWords.value || "100"); minWords.readOnly = active; }
       if (maxScore) { maxScore.value = active ? "10" : (maxScore.value || "10"); maxScore.readOnly = active; }
@@ -899,7 +902,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         {label:"Deleted Items",action:()=>{deletedCurrentGrade=null;deletedCurrentSection=null;deletedCurrentType=null;showTeacherPanel(TEACHER_EMAIL);const p=document.getElementById("deletedItemsPanel");if(p)p.hidden=false;loadDeletedExercises();}},
         {label:"Grade "+initialGrade,action:()=>{deletedCurrentGrade=initialGrade;deletedCurrentSection=null;deletedCurrentType=null;restoreDeletedItemsView();}},
         {label:initialSection,action:()=>{deletedCurrentGrade=initialGrade;deletedCurrentSection=initialSection;deletedCurrentType=null;restoreDeletedItemsView();}},
-        {label:initialQuestionType,action:()=>restoreDeletedItemsView()},
+        {label: isWriting ? getWritingTypeLabel(initialGrade, initialQuestionType) : initialQuestionType,action:()=>restoreDeletedItemsView()},
         {label:"Exercise "+Number(exercise?.exercise_number||1)}
       ]);
     } else if (exercise && !isEditing) {
@@ -1895,7 +1898,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       const exerciseIds = [...new Set(submissions.map(row => row.exercise_id))];
       const [{ data: students, error: studentsError }, { data: exercises, error: exercisesError }] = await Promise.all([
         supabaseClient.from("student_profiles").select("id,full_name,student_code,grade,semester,class_section").in("id", studentIds),
-        supabaseClient.from("exercises").select("id,title,section,question_type,content").in("id", exerciseIds)
+        supabaseClient.from("exercises").select("id,title,grade,section,question_type,content").in("id", exerciseIds)
       ]);
       if (studentsError) throw studentsError;
       if (exercisesError) throw exercisesError;
