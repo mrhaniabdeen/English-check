@@ -1494,6 +1494,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const writingPreviewMarkup = isGrade12WritingPreview
       ? '<div class="writing-preview-stack"><section class="question-card writing-instructions-box writing-prompt-box"><h3>' + escapeHtml(ex.question_type) + '</h3><p>' + escapeHtml(questions[0].prompt || "") + '</p><p><strong>Minimum:</strong> ' + Number(questions[0].min_words || 100) + ' words</p></section>' +
         ((Array.isArray(questions[0].guiding_questions) && questions[0].guiding_questions.length) ? '<section class="question-card writing-ideas-box"><h3>Here\'s some ideas to help you</h3><ul>' + questions[0].guiding_questions.map(item => '<li>' + escapeHtml(item) + '</li>').join("") + '</ul></section>' : '') +
+        '<section class="question-card writing-answer-box"><h3>Write Your Answer Here</h3><textarea class="writing-answer-area" name="writingPreviewResponse" rows="24" aria-label="Write your answer here" placeholder="Write your answer here"></textarea></section>' +
         '</div>'
       : "";
     const standardPreviewQuestions = isGrade12WritingPreview ? writingPreviewMarkup : isGrade12Reading1Preview ? reading1PreviewMarkup : isGrade12Reading2Preview ? reading2PreviewMarkup : isGrade12Reading3Preview ? reading3PreviewMarkup : isGrade12VocabularyPassage ? vocabularyPassageMarkup : '<div class="listening-questions">' +
