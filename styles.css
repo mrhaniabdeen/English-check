@@ -677,7 +677,7 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 /* Clear, item-by-item feedback for Grade 12 grammar dialogue */
 .grammar-item-number { display:inline-block; margin:0 4px 0 1px; color:#334155; font-weight:800; }
 .grammar-feedback-card { margin:10px 0; padding:12px 14px; border:1px solid #e2e8f0; border-radius:12px; background:#f8fafc; font-size:13px; }
-.grammar-feedback-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; }
+.grammar-feedback-heading { display:flex; direction:ltr; align-items:center; justify-content:flex-start; text-align:left; gap:8px; margin-bottom:8px; }
 .grammar-feedback-heading > strong { color:#334155; font-size:14px; }
 .grammar-feedback-status { padding:4px 9px; border-radius:999px; font-size:12px; font-weight:800; }
 .grammar-feedback-status.is-correct { color:#18794e; background:#dcfce7; }
