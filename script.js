@@ -2908,7 +2908,7 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
       const isListeningAudio = isListeningActivity && Boolean(exercise.audio_file_path);
       let audioMarkup = "";
       if (isListeningAudio) {
-        audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><button type="button" class="teacher-submit" id="studentLoadAudio">Play audio</button><audio id="studentListeningAudio" controls preload="none" hidden></audio><p id="studentListeningCount" role="status">' + (exercise.max_listens == null ? 'Unlimited listening.' : 'You can listen up to ' + Number(exercise.max_listens) + ' times.') + '</p></section>';
+        audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><button type="button" class="teacher-submit" id="studentLoadAudio">Load audio</button><audio id="studentListeningAudio" controls preload="none" hidden></audio><p id="studentListeningCount" role="status">' + (exercise.max_listens == null ? 'Unlimited listening.' : 'You can listen up to ' + Number(exercise.max_listens) + ' times.') + '</p></section>';
       } else if (isListeningActivity) {
         audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><p class="editor-error">No audio file is attached to this activity. Please contact your teacher.</p></section>';
       }
@@ -2973,13 +2973,13 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
         let used = 0;
         const updateReadyState = () => {
           if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); audio.hidden = true; }
-          if (loadButton) { loadButton.hidden = false; loadButton.disabled = false; loadButton.textContent = "Play audio"; }
+          if (loadButton) { loadButton.hidden = false; loadButton.disabled = false; loadButton.textContent = "Load audio"; }
         };
         loadButton?.addEventListener("click", async () => {
           if (playbackBusy) return;
           playbackBusy = true;
           loadButton.disabled = true;
-          loadButton.textContent = "Preparing audio...";
+          loadButton.textContent = "Loading audio...";
           if (counter) counter.textContent = "Preparing the recording...";
           try {
             const { data: listenResult, error: listenError } = await supabaseClient.functions.invoke("play-listening-audio", { body: { exercise_id: exerciseId } });
