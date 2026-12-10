@@ -1390,7 +1390,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const sharedPassage=(isReading2||isReading3)?(items.find(q=>typeof q?.passage_text==="string"&&q.passage_text.trim())?.passage_text||""):"";
     const passageBlock=sharedPassage?'<section class="'+(isReading2?"reading2-passage-box":"reading3-passage-box")+'"><h3>Reading passage</h3><div class="reading1-passage-text">'+escapeHtml(sharedPassage)+'</div></section>':"";
     const isWriting=ex.section==="Writing"||items[0]?.type==="writing";
-    const isWriting1=String(ex.question_type||"").trim().toLowerCase()==="writing 1";
+    const isWriting1=Number(ex.grade)===12&&String(ex.section||"").trim().toLowerCase()==="writing"&&(String(ex.title||"").trim().toLowerCase()==="writing 1"||String(ex.question_type||"").trim().toLowerCase()==="writing 1");
     const writingTask=items[0]||{};
     const writingGuides=Array.isArray(writingTask.guiding_questions)?writingTask.guiding_questions:[];
     const writingTopic=writingTask.prompt||writingTask.text||"";
