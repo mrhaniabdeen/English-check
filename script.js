@@ -846,7 +846,14 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         const transition = Number(gradeSelect.value) === 11 && sectionSelect.value === "Listening" && typeSelect.value === "Listening 2" && index === 4
           ? '<div class="grade12-listening2-part-instruction" data-part-two-instruction>Now, listen to part two and choose the correct answer.</div>'
           : "";
-        return transition + renderQuestionEditor(question, index, sameKind ? draft.correct : 0, fixedLayout ? { ...config, fixed: true, normalizePrompt: sectionSelect.value === "Listening", questionType: typeSelect.value, grade: Number(gradeSelect.value) } : config, answer);
+        const reading3TaskHeading = Number(gradeSelect.value) === 11 && sectionSelect.value === "Reading" && typeSelect.value === "Reading 3"
+          ? index === 0
+            ? '<div class="grade12-listening2-part-instruction"><strong>Task 1</strong><p>' + escapeHtml(document.querySelector("[data-reading3-task-one]")?.value || "") + '</p></div>'
+            : index === 4
+              ? '<div class="grade12-listening2-part-instruction"><strong>Task 2</strong><p>' + escapeHtml(document.querySelector("[data-reading3-task-two]")?.value || "") + '</p></div>'
+              : ""
+          : "";
+        return transition + reading3TaskHeading + renderQuestionEditor(question, index, sameKind ? draft.correct : 0, fixedLayout ? { ...config, fixed: true, normalizePrompt: sectionSelect.value === "Listening", questionType: typeSelect.value, grade: Number(gradeSelect.value) } : config, answer);
       }).join("");
       const addButton = document.getElementById("addQuestionButton");
       if (addButton) addButton.hidden = Boolean(fixedLayout);
