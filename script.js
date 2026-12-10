@@ -182,7 +182,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return text;
   };
 
-  const isGrade12GrammarDialogue = (grade, section, type) => Number(grade) === 12 && section === "Grammar and Vocabulary" && type === "Grammar";
+  const isGrammarDialogue = (grade, section, type) => [11, 12].includes(Number(grade)) && section === "Grammar and Vocabulary" && type === "Grammar";
   const isGrade12Reading1 = (grade, section, type) => Number(grade) === 12 && section === "Reading" && type === "Reading 1";
   const isGrade12Reading2 = (grade, section, type) => Number(grade) === 12 && section === "Reading" && type === "Reading 2";
   const isGrade12Reading3 = (grade, section, type) => Number(grade) === 12 && section === "Reading" && type === "Reading 3";
@@ -759,7 +759,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     exerciseNumberSelect?.addEventListener("change", () => {
       if (exerciseTitleInput) exerciseTitleInput.value = `Exercise ${exerciseNumberSelect.value}`;
     });
-    const isGrammarDialogueSelected = () => isGrade12GrammarDialogue(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
+    const isGrammarDialogueSelected = () => isGrammarDialogue(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
     const isGrade12Reading2Selected = () => isGrade12Reading2(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
     const isGrade12Reading3Selected = () => isGrade12Reading3(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
     const isGrade12WritingSelected = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Writing" && ["Evaluative Writing", "Narrative Writing"].includes(typeSelect?.value);
@@ -821,7 +821,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         });
       }
       if (grammarMode) {
-        if (questionLoadStatus) questionLoadStatus.textContent = "Grade 12 Grammar: seven dialogue turns and five inline two-option items.";
+        if (questionLoadStatus) questionLoadStatus.textContent = "Grade " + gradeSelect.value + " Grammar: seven dialogue turns and five inline two-option items.";
         return;
       }
       const fixedLayout = getFixedQuestionLayout(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
@@ -943,7 +943,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         return;
       }
       const questions = Array.from(questionContainer.querySelectorAll("[data-question-card]"));
-      const grammarMode = isGrade12GrammarDialogue(selectedGrade, selectedSection, selectedType);
+      const grammarMode = isGrammarDialogue(selectedGrade, selectedSection, selectedType);
       if (!grammarMode && fixedQuestionLayout && questions.length !== fixedQuestionLayout.length) {
         message.textContent = "This Grade " + selectedGrade + " skill requires exactly " + fixedQuestionLayout.length + " questions.";
         return;
@@ -2863,7 +2863,7 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
       setView('<button class="back-link" data-action="types">← Back to activities</button><p class="eyebrow">' + escapeHtml(exercise.question_type || exercise.section) + '</p><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2>' + (!isWriting ? '<p class="view-description">' + escapeHtml(exercise.instructions || "Choose the correct answer.") + '</p>' : '') + '<form id="studentExerciseForm">' +
         audioMarkup + (isWriting ? '<section class="question-card writing-instructions-box"><h3>Instructions</h3><p>' + escapeHtml(exercise.instructions || "Write your response on the topic below.") + '</p><p class="writing-topic-text">' + escapeHtml(task.prompt || task.text || "") + '</p>' + (guides.length ? '<div class="writing-ideas"><strong>Ideas</strong><ul>' + guides.map(x => '<li>' + escapeHtml(x) + '</li>').join("") + '</ul></div>' : '') + '</section>' +
         '<section class="question-card writing-answer-box"><h3>Write Your Answer Here</h3><textarea class="writing-answer-area" name="writingResponse" rows="24" required aria-label="Write your answer here" placeholder="Write your answer here"></textarea></section>' :
-        (isGrade12Reading1Student ? reading1StudentMarkup : isGrade12Reading2Student ? reading2StudentMarkup : isGrade12Reading3Student ? reading3StudentMarkup : isGrade12VocabularyPassage ? vocabularyStudentMarkup : isGrade12GrammarDialogue(exercise.grade, exercise.section, exercise.question_type)
+        (isGrade12Reading1Student ? reading1StudentMarkup : isGrade12Reading2Student ? reading2StudentMarkup : isGrade12Reading3Student ? reading3StudentMarkup : isGrade12VocabularyPassage ? vocabularyStudentMarkup : isGrammarDialogue(exercise.grade, exercise.section, exercise.question_type)
           ? '<div class="listening-questions grammar-dialogue-student" dir="ltr"><section class="question-card"><h3>Complete the dialogue</h3>' +
             (Array.isArray(questions[0]?.dialogue_turns) ? questions[0].dialogue_turns : []).map((turn, turnIndex) => {
               const speaker = ["A","B","A","B","A","B","A"][turnIndex];
@@ -2877,7 +2877,7 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
           : '<div class="listening-questions" dir="ltr">' + questions.map((q,i) => (q.part_two_instruction_before ? '<div class="grade12-listening2-part-instruction">' + escapeHtml(q.part_two_instruction_before) + '</div>' : "") + '<section class="question-card"><h3>' + (i + 1) + '. ' + escapeHtml(normalizeGrade12QuestionText(q.text, exercise.grade, exercise.section, exercise.question_type)) + '</h3>' + (q.type === "short_answer" ? '<label class="short-answer-response">Your answer<textarea required rows="3" name="q' + i + '" autocomplete="off" placeholder="Write your answer here"></textarea></label>' : '<div class="answer-options">' + (q.options || []).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</div>') + '<div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") + '</div>')) +
         '<button class="teacher-submit" type="submit">Submit answers</button><div id="studentExerciseResult" role="status"></div></form>');
       const studentForm = document.getElementById("studentExerciseForm");
-      if (isGrade12GrammarDialogue(exercise.grade, exercise.section, exercise.question_type) || isGrade12Reading1Student) {
+      if (isGrammarDialogue(exercise.grade, exercise.section, exercise.question_type) || isGrade12Reading1Student) {
         studentForm?.addEventListener("change", event => {
           const radio = event.target.closest('input[type="radio"][name^="q"]');
           if (!radio) return;
@@ -2999,7 +2999,7 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
           const box = form.querySelector('[data-student-feedback="' + item.index + '"]');
           if (!box || !q) return;
           const correctAnswerText = q.type === "short_answer" ? item.correct : (q.options?.[item.correct] || "Not available");
-          if (isGrade12GrammarDialogue(exercise.grade, exercise.section, exercise.question_type)) {
+          if (isGrammarDialogue(exercise.grade, exercise.section, exercise.question_type)) {
             const selected = form.querySelector('input[name="q' + item.index + '"]:checked');
             const yourAnswer = selected ? (q.options?.[Number(selected.value)] || "Not available") : "No answer";
             box.innerHTML = '<div class="grammar-feedback-card"><div class="grammar-feedback-heading"><strong>(' + (Number(item.index) + 1) + ')</strong><span class="' + (item.is_correct ? 'grammar-feedback-status is-correct' : 'grammar-feedback-status is-incorrect') + '">' + (item.is_correct ? '✓ Correct' : '✗ Incorrect') + '</span></div><p>Your answer: <strong>' + escapeHtml(yourAnswer) + '</strong></p>' + (item.is_correct ? '' : '<p>Correct answer: <strong class="grammar-correct-answer">' + escapeHtml(correctAnswerText || "Not available") + '</strong></p>') + '</div>';
