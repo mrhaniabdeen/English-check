@@ -680,7 +680,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       const ideasLabel = document.getElementById("writingIdeasLabel");
       const minWords = editorForm?.querySelector('[name="writing_min_words"]');
       const instructions = editorForm?.querySelector('[name="instructions"]');
-      if (chartLabel) chartLabel.hidden = true;
+      if (chartLabel) chartLabel.hidden = active;
       if (promptLabel) { promptLabel.hidden = !writing1; promptLabel.firstChild.textContent = "Topic"; }
       if (situationLabel) situationLabel.hidden = !writing2;
       if (taskLabel) taskLabel.hidden = !writing2;
@@ -1552,7 +1552,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const writingPreviewMarkup = isWritingPreview
       ? '<div class="writing-preview-stack"><section class="question-card writing-instructions-box writing-prompt-box"><h3>Instructions</h3><p>' + escapeHtml(ex.instructions || "Write your response on the topic below.") + '</p>' +
         (isGrade11Writing1Preview
-          ? '<section class="writing-ideas-box"><strong>Topic</strong><p>' + escapeHtml(questions[0].prompt || "") + '</p></section><p>Your writing must be informative and well organised.</p>'
+          ? '<section class="writing-ideas-box"><strong>Topic</strong><p>' + escapeHtml(questions[0].prompt || "") + '</p></section>'
           : isGrade11Writing2Preview
             ? '<section class="writing-ideas-box"><strong>Situation</strong><p>' + escapeHtml(questions[0].situation || "") + '</p></section><section class="writing-ideas-box"><strong>Task</strong><p>' + escapeHtml(questions[0].task || "") + '</p></section>'
             : (isWriting1Preview
@@ -2927,7 +2927,7 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
       const writingIdeasStudentMarkup = guides.length ? '<section class="writing-ideas-box writing-ideas writing-ideas-exam-note"><strong>Here are some ideas to help you. (Not included in the final exam)</strong><ul>' + guides.map(x => '<li>' + escapeHtml(x) + '</li>').join("") + '</ul></section>' : "";
       const writingStudentMarkup = '<section class="question-card writing-instructions-box"><h3>Instructions</h3><p>' + escapeHtml(exercise.instructions || "Write your response on the topic below.") + '</p>' +
         (isGrade11Writing1Student
-          ? '<section class="writing-ideas-box"><strong>Topic</strong><p>' + escapeHtml(task.prompt || "") + '</p></section><p>Your writing must be informative and well organised.</p>'
+          ? '<section class="writing-ideas-box"><strong>Topic</strong><p>' + escapeHtml(task.prompt || "") + '</p></section>'
           : isGrade11Writing2Student
             ? '<section class="writing-ideas-box"><strong>Situation</strong><p>' + escapeHtml(task.situation || "") + '</p></section><section class="writing-ideas-box"><strong>Task</strong><p>' + escapeHtml(task.task || "") + '</p></section>'
             : '<p class="writing-topic-text">' + escapeHtml(task.prompt || task.text || "") + '</p>') +
