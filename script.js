@@ -1380,114 +1380,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
   };
 
   const showAllExerciseDetail=async id=>{
-    const {data:ex,error}=await supabaseClient.from("exercises").select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_active,is_published,audio_file_path").eq("id",id).eq("is_deleted",false).single();
-    if(error||!ex){alert("Could not load this activity.");return;}
-    let qs=ex.content;if(typeof qs==="string"){try{qs=JSON.parse(qs);}catch(_){qs=[];}}
-    const items=Array.isArray(qs)?qs:[];
-    const isReading1=Number(ex.grade)===12&&ex.section==="Reading"&&ex.question_type==="Reading 1";
-    const isReading2=Number(ex.grade)===12&&ex.section==="Reading"&&ex.question_type==="Reading 2";
-    const isReading3=Number(ex.grade)===12&&ex.section==="Reading"&&ex.question_type==="Reading 3";
-    const sharedPassage=(isReading2||isReading3)?(items.find(q=>typeof q?.passage_text==="string"&&q.passage_text.trim())?.passage_text||""):"";
-    const passageBlock=sharedPassage?'<section class="'+(isReading2?"reading2-passage-box":"reading3-passage-box")+'"><h3>Reading passage</h3><div class="reading1-passage-text">'+escapeHtml(sharedPassage)+'</div></section>':"";
-    const isWriting=ex.section==="Writing"||items[0]?.type==="writing";
-    const isWriting1=Number(ex.grade)===12&&String(ex.section||"").trim().toLowerCase()==="writing"&&(String(ex.title||"").trim().toLowerCase()==="writing 1"||String(ex.question_type||"").trim().toLowerCase()==="writing 1");
-    const writingTask=items[0]||{};
-    const writingGuides=Array.isArray(writingTask.guiding_questions)?writingTask.guiding_questions:[];
-    const writingTopic=writingTask.prompt||writingTask.text||"";
-    const writingIdeasBox=writingGuides.length
-      ? '<section class="writing-ideas writing-ideas-exam-note"><strong>Here are some ideas to help you (Not included in final exams)</strong><ul>'+writingGuides.map(idea=>'<li>'+escapeHtml(idea)+'</li>').join("")+'</ul></section>'
-      : "";
-    const writingLayout=isWriting
-      ? '<section class="question-card writing-instructions-box"><h3>Instructions</h3><p>'+escapeHtml(ex.instructions||"Write your response on the topic below.")+'</p>'+
-        (isWriting1
-          ? '<p class="writing-topic-text writing-topic-line">'+escapeHtml(writingTopic)+'</p><p class="writing-agree-line">Do you agree or not? Give reasons.</p>'+writingIdeasBox
-          : '<p class="writing-topic-text">'+escapeHtml(writingTopic)+'</p>'+(writingGuides.length?'<div class="writing-ideas"><strong>Ideas</strong><ul>'+writingGuides.map(idea=>'<li>'+escapeHtml(idea)+'</li>').join("")+'</ul></div>':''))+
-        '</section><section class="question-card writing-answer-box"><h3>Write Your Answer Here</h3><textarea class="writing-answer-area" rows="24" readonly aria-label="Student writing answer area" placeholder="Student writing area"></textarea></section>'
-      : "";
-    const isGrammarDialogue=Number(ex.grade)===12
-      &&String(ex.section||"").trim().toLowerCase()==="grammar and vocabulary"
-      &&String(ex.question_type||"").trim().toLowerCase()==="grammar"
-      &&Array.isArray(items[0]?.dialogue_turns)
-      &&items[0].dialogue_turns.length===7;
-    const grammarDialogueLayout=isGrammarDialogue
-      ? '<div class="listening-questions grammar-dialogue-student teacher-grammar-dialogue" dir="ltr"><section class="question-card"><h3>Complete the dialogue</h3>'+
-        items[0].dialogue_turns.map((turn,turnIndex)=>{
-          const speaker=["A","B","A","B","A","B","A"][turnIndex];
-          const dialogueText=String(turn).replace(/^\s*SPEAKER\s+[AB]\s*:\s*/i,"");
-          const inline=escapeHtml(dialogueText).replace(/\{([1-5])\}/g,(_,number)=>{
-            const itemIndex=Number(number)-1,item=items[itemIndex]||{};
-            const choices=Array.isArray(item.options)?item.options.slice(0,2):[];
-            return '<span class="grammar-item-number">('+number+')</span> <span class="grammar-inline-choices" role="group" aria-label="Item '+number+'">'+
-              choices.map((option,optionIndex)=>'<label class="grammar-inline-choice teacher-grammar-choice"><input type="radio" name="teacher-grammar-q'+itemIndex+'" value="'+optionIndex+'"><span>'+escapeHtml(option)+'</span></label>').join("")+
-              '</span>';
-          });
-          return '<p class="grammar-dialogue-line"><strong>SPEAKER '+speaker+':</strong> '+inline+'</p>';
-        }).join("")+'</section></div>'
-      : "";
-    const isGrade12VocabularyPassage=Number(ex.grade)===12&&ex.section==="Grammar and Vocabulary"&&ex.question_type==="Vocabulary"&&typeof items[0]?.passage_text==="string";
-    const vocabularyLayout=isGrade12VocabularyPassage
-      ? '<div class="vocabulary-activity teacher-vocabulary-activity" dir="ltr"><section class="vocabulary-passage-box"><p>'+escapeHtml(items[0].passage_text).replace(/\{([1-5])\}/g,'($1) ____')+'</p></section><div class="vocabulary-choice-list">'+
-        items.map((item,index)=>'<div class="vocabulary-choice-row"><strong class="vocabulary-item-number">('+(index+1)+')</strong><div class="vocabulary-choice-options">'+
-          (item.options||[]).slice(0,3).map((option,optionIndex)=>'<label class="vocabulary-choice teacher-vocabulary-choice"><input type="radio" name="teacher-vocabulary-q'+index+'" value="'+optionIndex+'"><span>'+escapeHtml(option)+'</span></label>').join("")+
-          '</div></div>').join("")+'</div></div>'
-      : "";
-    const questions=items.map((q,i)=>{
-      const prompt=q.prompt||q.text||"Writing task";
-      const individualPassage=isReading1&&typeof q.passage_text==="string"&&q.passage_text.trim()?'<div class="reading1-passage-box"><strong>Text '+(i+1)+'</strong><div class="reading1-passage-text">'+escapeHtml(q.passage_text)+'</div></div>':"";
-      const options=Array.isArray(q.options)&&q.options.length?'<div class="answer-options">'+q.options.map(o=>'<div class="answer-option"><span>'+escapeHtml(o)+'</span></div>').join("")+'</div>':(isReading3?'<p class="view-description">Question type: Short answer</p>':"");
-      return '<section class="question-card">'+individualPassage+'<h3>'+(i+1)+'. '+escapeHtml(prompt)+'</h3>'+options+'</section>';
-    }).join("");
-    const readingLayout=isReading2?'<div class="reading2-activity">'+passageBlock+'<div class="reading2-question-list">'+questions+'</div></div>':questions;
-    const reading3Layout=isReading3
-      ? '<div class="reading3-activity" dir="ltr">'+passageBlock+
-        '<section class="reading3-question-group"><h3>Answer the following questions</h3>'+
-        items.slice(0,6).map((item,index)=>'<section class="question-card reading3-question"><label for="teacher-reading3-answer-'+index+'">('+(index+1)+') '+escapeHtml(item.text||"")+'</label><textarea id="teacher-reading3-answer-'+index+'" rows="2" readonly placeholder="Write a short answer" aria-label="Student answer space for question '+(index+1)+'"></textarea></section>').join("")+
-        '</section><section class="reading3-question-group"><h3>Choose the correct answer</h3>'+
-        items.slice(6).map((item,index)=>'<section class="question-card reading3-question"><h3>('+(index+7)+') '+escapeHtml(item.text||"")+'</h3><div class="answer-options">'+(item.options||[]).slice(0,3).map(option=>'<div class="answer-option"><span>'+escapeHtml(option)+'</span></div>').join("")+'</div></section>').join("")+
-        '</section></div>'
-      : "";
-    const detailContent=isWriting?writingLayout:(isGrammarDialogue?grammarDialogueLayout:(isGrade12VocabularyPassage?vocabularyLayout:(isReading3?('<p class="view-description">'+escapeHtml(ex.instructions||"")+'</p>'+reading3Layout):('<p class="view-description">'+escapeHtml(ex.instructions||"")+'</p>'+readingLayout))));
-    setView('<nav id="allExerciseDetailBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><h2 class="view-title">'+escapeHtml(ex.title||"Exercise")+'</h2>'+detailContent+'<div class="all-exercises-actions all-exercises-detail-actions"><button type="button" class="edit-exercise-button" id="detailDeleteActivity">Delete</button><button type="button" class="edit-exercise-button" id="detailToggleActivity">'+(ex.is_active?"Deactivate":"Activate")+'</button><button type="button" class="edit-exercise-button" id="detailEditActivity">Edit</button><button type="button" class="edit-exercise-button" id="detailPublishActivity" '+(ex.is_published?"disabled":"")+'>'+(ex.is_published?"Published":"Publish Now")+'</button></div>');
-    renderTeacherBreadcrumb("allExerciseDetailBreadcrumb",[{label:"Teacher Panel",action:()=>showTeacherPanel(TEACHER_EMAIL)},{label:"Practice Zone",action:()=>navigatePracticeZoneTo()},{label:"Grade "+allExercisesCurrentGrade,action:()=>navigatePracticeZoneTo(allExercisesCurrentGrade)},{label:allExercisesCurrentSection,action:()=>navigatePracticeZoneTo(allExercisesCurrentGrade,allExercisesCurrentSection)},{label:allExercisesCurrentType,action:()=>navigatePracticeZoneTo(allExercisesCurrentGrade,allExercisesCurrentSection,allExercisesCurrentType)},{label:ex.title||"Exercise"}]);
-    document.getElementById("detailDeleteActivity")?.addEventListener("click",async()=>{
-      if(!confirm("Move this activity to Deleted Items? Existing student submissions and results will be kept."))return;
-      const button=document.getElementById("detailDeleteActivity");if(button)button.disabled=true;
-      const {error:deleteError}=await supabaseClient.from("exercises").update({is_deleted:true}).eq("id",ex.id);
-      if(deleteError){alert(deleteError.message);if(button)button.disabled=false;return;}
-      allExercisesCache=allExercisesCache.filter(item=>item.id!==ex.id);
-      await restoreAllExercisesView();
-    });
-    document.getElementById("detailToggleActivity")?.addEventListener("click",async()=>{
-      const button=document.getElementById("detailToggleActivity");if(button)button.disabled=true;
-      const nextActive=!ex.is_active;
-      if(!confirm("Are you sure you want to "+(nextActive?"activate":"deactivate")+" this activity?")){if(button)button.disabled=false;return;}
-      const {error:activeError}=await supabaseClient.from("exercises").update({is_active:nextActive}).eq("id",ex.id);
-      if(activeError){alert(activeError.message);if(button)button.disabled=false;return;}
-      ex.is_active=nextActive;
-      await showAllExerciseDetail(ex.id);
-    });
-    document.getElementById("detailEditActivity")?.addEventListener("click",async()=>{
-      const button=document.getElementById("detailEditActivity");if(button)button.disabled=true;
-      try{
-        const {data:editExercise,error:editError}=await supabaseClient.from("exercises").select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,is_active,retry_delay_minutes,time_limit_minutes,available_at,updated_at,audio_file_path,max_listens").eq("id",ex.id).eq("is_deleted",false).single();
-        if(editError)throw editError;
-        let editQuestions=editExercise.content;if(typeof editQuestions==="string"){try{editQuestions=JSON.parse(editQuestions);}catch(_){editQuestions=[];}}
-        const {data:key,error:keyError}=await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id",editExercise.id).maybeSingle();
-        if(keyError)throw keyError;
-        allExercisesReturnToList=true;
-        showExerciseEditor({...editExercise,content:editQuestions},key?.answer_key||{});
-      }catch(editFailure){console.error("Could not open activity for editing:",editFailure);alert("Could not open this activity. Please try again.");if(button)button.disabled=false;}
-    });
-    document.getElementById("detailPublishActivity")?.addEventListener("click",async()=>{
-      if(ex.is_published)return;
-      if(Number(ex.grade)===12&&ex.section==="Listening"&&["Listening 1","Listening 2"].includes(ex.question_type)&&!ex.audio_file_path){alert("Upload the required audio file before publishing this listening activity.");return;}
-      if(!confirm("Publish this activity now? It will become available to eligible students immediately."))return;
-      const button=document.getElementById("detailPublishActivity");if(button)button.disabled=true;
-      const {error:publishError}=await supabaseClient.from("exercises").update({is_published:true,is_active:true,available_at:null,updated_at:new Date().toISOString()}).eq("id",ex.id);
-      if(publishError){alert(publishError.message);if(button)button.disabled=false;return;}
-      ex.is_published=true;ex.is_active=true;
-      await showAllExerciseDetail(ex.id);
-    });
+    return showTeacherPreviewExercise(id,true);
   };
 
   const navigatePracticeZoneTo = async (grade=null,section=null,type=null) => {
@@ -1543,15 +1436,18 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     list.innerHTML='<div class="all-exercises-activity-list">'+data.map(ex=>'<article class="teacher-exercise-row all-exercises-activity"><strong>'+escapeHtml(ex.title||("Exercise "+ex.exercise_number))+'</strong><small>'+(ex.is_published?"Published":"Draft · Preview only")+'</small><button type="button" class="edit-exercise-button" data-preview-exercise="'+ex.id+'">Preview activity</button></article>').join("")+'</div>';
   };
 
-  const showTeacherPreviewExercise = async (id) => {
-    const { data: ex, error } = await supabaseClient.from("exercises").select("id,grade,section,question_type,title,instructions,content,audio_file_path,max_listens").eq("id", id).single();
+  const showTeacherPreviewExercise = async (id, practiceZoneMode = false) => {
+    const { data: ex, error } = await supabaseClient.from("exercises").select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,audio_file_path,max_listens,is_active,is_published,available_at,updated_at,retry_delay_minutes,time_limit_minutes").eq("id", id).single();
     if (error || !ex) { window.alert("Could not load this exercise."); return; }
     let questions = ex.content;
     if (typeof questions === "string") { try { questions = JSON.parse(questions); } catch (_) { questions = []; } }
     if (!Array.isArray(questions) || !questions.length) { window.alert("This exercise has no readable questions."); return; }
-    const { data: keyRow, error: keyError } = await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id", id).maybeSingle();
-    if (keyError) { window.alert("Could not load the answer key."); return; }
-    const key = keyRow?.answer_key || {};
+    let key = {};
+    if (!practiceZoneMode) {
+      const { data: keyRow, error: keyError } = await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id", id).maybeSingle();
+      if (keyError) { window.alert("Could not load the answer key."); return; }
+      key = keyRow?.answer_key || {};
+    }
     let previewAudioMarkup="";
     if(Number(ex.grade)===12 && ex.section==="Listening" && ["Listening 1","Listening 2"].includes(ex.question_type)){
       if(ex.audio_file_path){
@@ -1592,19 +1488,32 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const reading1PreviewMarkup = isGrade12Reading1Preview ? '<div class="reading1-activity" dir="ltr">' + questions.map((q,i) => '<section class="reading1-item"><div class="reading1-passage-box">' + escapeHtml(q.passage_text || "") + '</div><div class="reading1-statement-row"><strong>Statement:</strong><span class="reading1-statement">' + escapeHtml(q.text || "") + '</span><div class="reading1-answer-options">' + ["True","False"].map((option,j) => '<label class="reading1-answer-choice"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + option + '</span></label>').join("") + '</div></div><div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") + '</div>' : "";
     const reading3PreviewMarkup = isGrade12Reading3Preview ? '<div class="reading3-activity" dir="ltr"><section class="reading3-passage-box"><h3>Read the following text</h3><div>' + escapeHtml(questions[0].passage_text || "") + '</div></section><section class="reading3-question-group"><h3>Answer the following questions</h3>' + questions.slice(0,6).map((q,i) => '<section class="question-card reading3-question"><label for="q' + i + '">(' + (i+1) + ') ' + escapeHtml(q.text || "") + '</label><textarea id="q' + i + '" name="q' + i + '" rows="2" required placeholder="Write a short answer"></textarea><div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") + '</section><section class="reading3-question-group"><h3>Choose the correct answer</h3>' + questions.slice(6).map((q,j) => { const i=j+6; return '<section class="question-card reading3-question"><h3>(' + (i+1) + ') ' + escapeHtml(q.text || "") + '</h3><div class="answer-options">' + (q.options || []).slice(0,3).map((option,k) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + k + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</div><div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>'; }).join("") + '</section></div>' : "";
     const reading2PreviewMarkup = isGrade12Reading2Preview ? '<div class="reading2-activity" dir="ltr"><section class="reading2-passage-box"><h3>Read the following text</h3><div>' + escapeHtml(questions[0].passage_text || "") + '</div></section><div class="reading2-question-list">' + questions.map((q,i) => '<section class="question-card"><h3>(' + (i+1) + ') ' + escapeHtml(q.text || "") + '</h3><div class="answer-options">' + (q.options || []).slice(0,3).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</div><div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") + '</div></div>' : "";
-    const isGrade12WritingPreview = Number(ex.grade) === 12 && ex.section === "Writing" && ["Evaluative Writing", "Narrative Writing"].includes(ex.question_type) && questions[0]?.type === "writing";
-    const writingPreviewMarkup = isGrade12WritingPreview
-      ? '<div class="writing-preview-stack"><section class="question-card writing-instructions-box writing-prompt-box"><h3>' + escapeHtml(ex.question_type) + '</h3><p>' + escapeHtml(questions[0].prompt || "") + '</p><p><strong>Minimum:</strong> ' + Number(questions[0].min_words || 100) + ' words</p></section>' +
-        ((Array.isArray(questions[0].guiding_questions) && questions[0].guiding_questions.length) ? '<section class="question-card writing-ideas-box"><h3>Here\'s some ideas to help you</h3><ul>' + questions[0].guiding_questions.map(item => '<li>' + escapeHtml(item) + '</li>').join("") + '</ul></section>' : '') +
+    const isWritingPreview = ex.section === "Writing" || questions[0]?.type === "writing";
+    const isWriting1Preview = Number(ex.grade) === 12 && String(ex.section || "").trim().toLowerCase() === "writing" && String(ex.title || "").trim().toLowerCase() === "writing 1";
+    const writingPreviewMarkup = isWritingPreview
+      ? '<div class="writing-preview-stack"><section class="question-card writing-instructions-box writing-prompt-box"><h3>Instructions</h3><p>' + escapeHtml(ex.instructions || "Write your response on the topic below.") + '</p>' +
+        (isWriting1Preview
+          ? '<p class="writing-topic-text writing-topic-line">' + escapeHtml(questions[0].prompt || questions[0].text || "") + '</p><p class="writing-agree-line">Do you agree or not? Give reasons.</p>'
+          : '<p class="writing-topic-text">' + escapeHtml(questions[0].prompt || questions[0].text || "") + '</p>') +
+        ((Array.isArray(questions[0].guiding_questions) && questions[0].guiding_questions.length) ? '<section class="writing-ideas-box writing-ideas' + (isWriting1Preview ? ' writing-ideas-exam-note' : '') + '"><strong>' + (isWriting1Preview ? 'Here are some ideas to help you (Not included in final exams)' : 'Ideas') + '</strong><ul>' + questions[0].guiding_questions.map(item => '<li>' + escapeHtml(item) + '</li>').join("") + '</ul></section>' : '') +
+        '<p><strong>Minimum:</strong> ' + Number(questions[0].min_words || 100) + ' words</p></section>' +
         '<section class="question-card writing-answer-box"><h3>Write Your Answer Here</h3><textarea class="writing-answer-area" name="writingPreviewResponse" rows="24" aria-label="Write your answer here" placeholder="Write your answer here"></textarea></section>' +
         '</div>'
       : "";
-    const standardPreviewQuestions = isGrade12WritingPreview ? writingPreviewMarkup : isGrade12Reading1Preview ? reading1PreviewMarkup : isGrade12Reading2Preview ? reading2PreviewMarkup : isGrade12Reading3Preview ? reading3PreviewMarkup : isGrade12VocabularyPassage ? vocabularyPassageMarkup : '<div class="listening-questions">' +
+    const standardPreviewQuestions = isWritingPreview ? writingPreviewMarkup : isGrade12Reading1Preview ? reading1PreviewMarkup : isGrade12Reading2Preview ? reading2PreviewMarkup : isGrade12Reading3Preview ? reading3PreviewMarkup : isGrade12VocabularyPassage ? vocabularyPassageMarkup : '<div class="listening-questions">' +
       questions.map((q,i) => ([11, 12].includes(Number(ex.grade)) && ex.section === "Listening" && ["Listening 1", "Listening 2"].includes(ex.question_type) && !(Number(ex.grade) === 12 && ex.question_type === "Listening 1") && i === 4 ? '<div class="listening-part-two-title">' + (Number(ex.grade) === 12 && ex.question_type === "Listening 2" ? "Listen to Part 2 and choose the correct answer." : "Now listen to Part Two and for each item, choose the correct option.") + '</div>' : '') + '<section class="question-card"><h3>' + ([11, 12].includes(Number(ex.grade)) && ex.section === "Listening" && ["Listening 1", "Listening 2"].includes(ex.question_type) && !(Number(ex.grade) === 12 && ex.question_type === "Listening 1") ? '' : (i+1) + '. ') + escapeHtml(normalizeGrade12QuestionText(q.text, ex.grade, ex.section, ex.question_type)) + '</h3>' + (q.type === "short_answer" ? '<label class="short-answer-response">Your answer<textarea required rows="3" name="q' + i + '" autocomplete="off" placeholder="Write your answer here"></textarea></label>' : '<div class="answer-options">' + (q.options || []).map((opt,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(opt) + '</span></label>').join("") + '</div>') + '<div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") +
       '</div>';
-    setView('<div class="preview-notice"><strong>Teacher preview</strong> · Answers are checked here only; nothing is saved.</div><nav id="previewBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><button class="back-link" data-action="' + (allExercisesReturnToList ? "all-exercises-current" : "preview-section") + '" data-preview-section="' + escapeHtml(ex.section) + '">← Back to exercises</button><h2 class="view-title">' + escapeHtml(ex.title || "Exercise") + '</h2><p class="view-description">' + escapeHtml(ex.instructions || "Choose the correct answer.") + '</p>' + previewAudioMarkup + '<form id="teacherPreviewForm">' +
-      (isGrammarDialogue ? grammarDialogueMarkup : standardPreviewQuestions) +
-      (isGrade12WritingPreview ? '' : '<button class="teacher-submit" type="submit">Check my answers</button>') + '<div id="previewResult"></div></form>');
+    const practiceZoneControls = practiceZoneMode
+      ? '<div class="all-exercises-actions all-exercises-detail-actions"><button type="button" class="edit-exercise-button" id="detailDeleteActivity">Delete</button><button type="button" class="edit-exercise-button" id="detailToggleActivity">' + (ex.is_active ? 'Deactivate' : 'Activate') + '</button><button type="button" class="edit-exercise-button" id="detailEditActivity">Edit</button><button type="button" class="edit-exercise-button" id="detailPublishActivity" ' + (ex.is_published ? 'disabled' : '') + '>' + (ex.is_published ? 'Published' : 'Publish Now') + '</button></div>'
+      : '';
+    setView((practiceZoneMode ? '' : '<div class="preview-notice"><strong>Teacher preview</strong> · Answers are checked here only; nothing is saved.</div>') +
+      '<nav id="previewBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav>' +
+      (practiceZoneMode ? '' : '<button class="back-link" data-action="' + (allExercisesReturnToList ? "all-exercises-current" : "preview-section") + '" data-preview-section="' + escapeHtml(ex.section) + '">← Back to exercises</button>') +
+      '<p class="eyebrow">' + escapeHtml(ex.question_type || ex.section) + '</p><h2 class="view-title">' + escapeHtml(ex.title || "Exercise") + '</h2>' +
+      (isWritingPreview ? '' : '<p class="view-description">' + escapeHtml(ex.instructions || "Choose the correct answer.") + '</p>') + previewAudioMarkup +
+      '<form id="teacherPreviewForm">' + (isGrammarDialogue ? grammarDialogueMarkup : standardPreviewQuestions) +
+      (isWritingPreview ? '' : '<button class="teacher-submit" type="submit">' + (practiceZoneMode ? 'Preview submission' : 'Check my answers') + '</button>') +
+      '<div id="previewResult"></div></form>' + practiceZoneControls);
     if (isGrammarDialogue) {
       const previewForm = document.getElementById("teacherPreviewForm");
       previewForm?.addEventListener("change", event => {
@@ -1618,7 +1527,10 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         });
       });
     }
-    renderTeacherBreadcrumb("previewBreadcrumb",[{label:"Preview as a Student",action:showTeacherPreviewGrades},{label:"Grade "+ex.grade,action:()=>showTeacherPreviewHome(ex.grade)},{label:ex.section,action:()=>showTeacherPreviewTypes(ex.section)},{label:ex.question_type,action:()=>showTeacherPreviewExercises(ex.section,ex.question_type)},{label:ex.title||"Exercise"}]);
+    renderTeacherBreadcrumb("previewBreadcrumb",practiceZoneMode
+      ? [{label:"Teacher Panel",action:()=>showTeacherPanel(TEACHER_EMAIL)},{label:"Practice Zone",action:()=>navigatePracticeZoneTo()},{label:"Grade "+allExercisesCurrentGrade,action:()=>navigatePracticeZoneTo(allExercisesCurrentGrade)},{label:allExercisesCurrentSection,action:()=>navigatePracticeZoneTo(allExercisesCurrentGrade,allExercisesCurrentSection)},{label:allExercisesCurrentType,action:()=>navigatePracticeZoneTo(allExercisesCurrentGrade,allExercisesCurrentSection,allExercisesCurrentType)},{label:ex.title||"Exercise"}]
+      : [{label:"Preview as a Student",action:showTeacherPreviewGrades},{label:"Grade "+ex.grade,action:()=>showTeacherPreviewHome(ex.grade)},{label:ex.section,action:()=>showTeacherPreviewTypes(ex.section)},{label:ex.question_type,action:()=>showTeacherPreviewExercises(ex.section,ex.question_type)},{label:ex.title||"Exercise"}]);
+    if (practiceZoneMode) attachPracticeZoneDetailActions(ex);
     document.getElementById("teacherPreviewForm")?.addEventListener("submit", (event) => {
       event.preventDefault(); const form = event.currentTarget; let score = 0;
       questions.forEach((q,i) => { const feedback = form.querySelector('[data-preview-feedback="' + i + '"]'); let ok = false; let correctText = ""; if (q.type === "short_answer") { const typed = form.querySelector('[name="q' + i + '"]')?.value.trim() || ""; const accepted = Array.isArray(key[String(i)]) ? key[String(i)].map(String) : [String(key[String(i)] || "")]; correctText = accepted.join(" / "); const normalize = value => value.toLowerCase().replace(/\s+/g, " ").replace(/^(the |it was )/i, ""); ok = accepted.some(value => normalize(typed) === normalize(value)); } else { const chosen = form.querySelector('input[name="q' + i + '"]:checked'); const correct = Number(key[String(i)]); ok = Boolean(chosen && Number(chosen.value) === correct); correctText = q.options?.[correct] || "Not set"; } if (ok) score++; if (feedback) { if (isGrammarDialogue) {
@@ -1631,6 +1543,48 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       const previewResult = document.getElementById("previewResult");
       const previewMessage = isGrade12Reading3Preview ? (score === 10 ? "Excellent!" : score >= 8 ? "Very well done!" : score >= 6 ? "Good job!" : score >= 4 ? "Keep practising!" : "Try harder!") : isGrade12Reading2Preview ? (score === 8 ? "Excellent!" : score === 7 ? "Very well done!" : score === 6 ? "Good job!" : score === 5 ? "Well tried!" : score >= 3 ? "Keep practising!" : "Try harder!") : score === 5 ? "Excellent!" : score === 4 ? "Well done!" : score === 3 ? "Good job!" : score === 2 ? "Do your best!" : "Try harder!";
       previewResult.innerHTML = '<h3>Your score: ' + score + ' / ' + questions.length + '</h3><p class="result-motivation">' + previewMessage + '</p>';
+    });
+  };
+
+  const attachPracticeZoneDetailActions = ex => {
+    document.getElementById("detailDeleteActivity")?.addEventListener("click",async()=>{
+      if(!confirm("Move this activity to Deleted Items? Existing student submissions and results will be kept."))return;
+      const button=document.getElementById("detailDeleteActivity");if(button)button.disabled=true;
+      const {error}=await supabaseClient.from("exercises").update({is_deleted:true}).eq("id",ex.id);
+      if(error){alert(error.message);if(button)button.disabled=false;return;}
+      allExercisesCache=allExercisesCache.filter(item=>item.id!==ex.id);
+      await restoreAllExercisesView();
+    });
+    document.getElementById("detailToggleActivity")?.addEventListener("click",async()=>{
+      const button=document.getElementById("detailToggleActivity");if(button)button.disabled=true;
+      const nextActive=!ex.is_active;
+      if(!confirm("Are you sure you want to "+(nextActive?"activate":"deactivate")+" this activity?")){if(button)button.disabled=false;return;}
+      const {error}=await supabaseClient.from("exercises").update({is_active:nextActive}).eq("id",ex.id);
+      if(error){alert(error.message);if(button)button.disabled=false;return;}
+      ex.is_active=nextActive;
+      await showAllExerciseDetail(ex.id);
+    });
+    document.getElementById("detailEditActivity")?.addEventListener("click",async()=>{
+      const button=document.getElementById("detailEditActivity");if(button)button.disabled=true;
+      try{
+        const {data:editExercise,error}=await supabaseClient.from("exercises").select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,is_active,retry_delay_minutes,time_limit_minutes,available_at,updated_at,audio_file_path,max_listens").eq("id",ex.id).eq("is_deleted",false).single();
+        if(error)throw error;
+        let editQuestions=editExercise.content;if(typeof editQuestions==="string"){try{editQuestions=JSON.parse(editQuestions);}catch(_){editQuestions=[];}}
+        const {data:key,error:keyError}=await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id",editExercise.id).maybeSingle();
+        if(keyError)throw keyError;
+        allExercisesReturnToList=true;
+        showExerciseEditor({...editExercise,content:editQuestions},key?.answer_key||{});
+      }catch(failure){console.error("Could not open activity for editing:",failure);alert("Could not open this activity. Please try again.");if(button)button.disabled=false;}
+    });
+    document.getElementById("detailPublishActivity")?.addEventListener("click",async()=>{
+      if(ex.is_published)return;
+      if(Number(ex.grade)===12&&ex.section==="Listening"&&["Listening 1","Listening 2"].includes(ex.question_type)&&!ex.audio_file_path){alert("Upload the required audio file before publishing this listening activity.");return;}
+      if(!confirm("Publish this activity now? It will become available to eligible students immediately."))return;
+      const button=document.getElementById("detailPublishActivity");if(button)button.disabled=true;
+      const {error}=await supabaseClient.from("exercises").update({is_published:true,is_active:true,available_at:null,updated_at:new Date().toISOString()}).eq("id",ex.id);
+      if(error){alert(error.message);if(button)button.disabled=false;return;}
+      ex.is_published=true;ex.is_active=true;
+      await showAllExerciseDetail(ex.id);
     });
   };
 
