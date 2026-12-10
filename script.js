@@ -1404,7 +1404,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           const inline=escapeHtml(dialogueText).replace(/\{([1-5])\}/g,(_,number)=>{
             const itemIndex=Number(number)-1,item=items[itemIndex]||{};
             return '<span class="grammar-item-number">('+number+')</span> <span class="grammar-inline-choices" role="group" aria-label="Item '+number+'">'+
-              (item.options||[]).slice(0,2).map(option=>'<span class="grammar-inline-choice"><span>'+escapeHtml(option)+'</span></span>').join("")+
+              (item.options||[]).slice(0,2).map((option,optionIndex)=>'<label class="grammar-inline-choice" style="display:inline-flex;vertical-align:middle;margin:0 3px;cursor:pointer"><input type="radio" name="teacher-grammar-q'+itemIndex+'" value="'+optionIndex+'" style="position:absolute;opacity:0;width:1px;height:1px"><span style="display:inline-block;border:1px solid #8b95a5;border-radius:6px;padding:3px 9px;background:#fff;color:#243044">'+escapeHtml(option)+'</span></label>').join("")+
               '</span>';
           });
           return '<p class="grammar-dialogue-line"><strong>SPEAKER '+speaker+':</strong> '+inline+'</p>';
