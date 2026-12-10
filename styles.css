@@ -956,3 +956,39 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .writing-ideas-exam-note { display:block; margin:12px 0 0; padding:12px 14px; border:1px solid #d5dbe5; border-radius:8px; background:#f8fafc; }
 .writing-ideas-exam-note strong { display:block; margin-bottom:8px; }
 .writing-ideas-exam-note ul { margin:6px 0 0; padding-left:22px; }
+
+
+/* Strong, unmistakable selected-answer state for students */
+.answer-option:has(input:checked) {
+  border: 2px solid #2563eb;
+  background: #dbeafe;
+  color: #173b78;
+  font-weight: 800;
+  box-shadow: 0 0 0 2px rgba(37,99,235,.14);
+}
+.answer-option:has(input:checked) .custom-radio {
+  border: 5px solid #1d4ed8;
+  background: #fff;
+}
+.vocabulary-choice:has(input:checked) span,
+.reading1-answer-choice:has(input:checked) span {
+  border: 2px solid #2563eb;
+  background: #dbeafe;
+  color: #173b78;
+  font-weight: 900;
+  box-shadow: 0 0 0 2px rgba(37,99,235,.14);
+}
+.grammar-inline-choice:has(input:checked) span {
+  background: #dbeafe !important;
+  border: 2px solid #2563eb !important;
+  color: #173b78 !important;
+  font-weight: 900;
+  box-shadow: 0 0 0 2px rgba(37,99,235,.14);
+}
+.answer-option:focus-within,
+.vocabulary-choice:focus-within,
+.reading1-answer-choice:focus-within,
+.grammar-inline-choice:focus-within {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
