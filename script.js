@@ -1110,12 +1110,44 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         message.textContent = "Enter a valid retry duration.";
         return;
       }
-      const selectedExerciseNumber = customListening
+      let selectedExerciseNumber = customListening
         ? Number(form.querySelector("#grade12Listening1ExerciseNumber")?.value)
         : vocabularyPassageMode
           ? Number(form.querySelector("#grade12VocabularyExerciseNumber")?.value)
           : reading1Mode ? Number(form.querySelector("#grade12Reading1ExerciseNumber")?.value)
           : reading3Mode ? Number(form.querySelector("#grade12Reading3ExerciseNumber")?.value) : Number(data.get("exercise_number"));
+      if (customListening && (!Number.isInteger(selectedExerciseNumber) || selectedExerciseNumber < 1)) {
+        const editingThisExercise = exercise
+          && Number(exercise.grade) === selectedGrade
+          && Number(exercise.semester || 1) === Number(data.get("semester"))
+          && exercise.section === "Listening"
+          && exercise.question_type === selectedType;
+        if (editingThisExercise && Number.isInteger(Number(exercise.exercise_number)) && Number(exercise.exercise_number) > 0) {
+          selectedExerciseNumber = Number(exercise.exercise_number);
+        } else {
+          const { data: usedRows, error: usedError } = await supabaseClient.from("exercises")
+            .select("exercise_number")
+            .eq("grade", selectedGrade)
+            .eq("semester", Number(data.get("semester")))
+            .eq("section", "Listening")
+            .eq("question_type", selectedType)
+            .eq("is_deleted", false);
+          if (usedError) {
+            message.textContent = "Could not determine the next available activity number: " + (usedError.message || "Please try again.");
+            return;
+          }
+          const used = new Set((usedRows || []).map(row => Number(row.exercise_number)));
+          selectedExerciseNumber = 1;
+          while (used.has(selectedExerciseNumber)) selectedExerciseNumber++;
+        }
+        const numberInput = form.querySelector("#grade12Listening1ExerciseNumber");
+        if (numberInput) numberInput.value = String(selectedExerciseNumber);
+        const numberDisplay = document.getElementById("grade12Listening1NumberDisplay");
+        if (numberDisplay) numberDisplay.value = String(selectedExerciseNumber);
+        const titleInput = form.querySelector('[name="title"]');
+        if (titleInput) titleInput.value = "Exercise " + selectedExerciseNumber;
+        data.set("title", "Exercise " + selectedExerciseNumber);
+      }
       if ((customListening || vocabularyPassageMode || reading1Mode || reading3Mode) && (!Number.isInteger(selectedExerciseNumber) || selectedExerciseNumber < 1)) {
         message.textContent = "The next available activity number could not be determined. Please try again.";
         return;
