@@ -228,6 +228,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const optionCount = questionConfig?.optionCount || 3;
     const options = questionConfig?.fixedOptions || (Array.isArray(question.options) ? question.options : Array(optionCount).fill(""));
     const shortAnswer = Array.isArray(answerValue) ? answerValue.join(" / ") : (typeof answerValue === "string" ? answerValue : (question.answer || ""));
+    const markingHints = question.marking_hints || "";
     const prompt = questionConfig?.normalizePrompt ? normalizeGrade12QuestionText(question.prompt || question.text || "", questionConfig.grade || 12, "Listening", questionConfig.questionType || "Listening 2") : (question.prompt || question.text || "");
     return `
       <section class="editor-question" data-question-card data-fixed-kind="${kind}" data-option-count="${optionCount}">
@@ -245,12 +246,8 @@ document.addEventListener("DOMContentLoaded", () => {
           </select>
         </div>
         <div data-short-answer-fields ${kind === "short_answer" ? "" : "hidden"}>
-          <label>Correct short answer
-            <input data-short-answer type="text" value="${escapeHtml(shortAnswer)}" placeholder="Enter the expected answer" ${kind === "short_answer" && !reading3Editor ? "required" : ""}>
-          </label>
-          <p class="editor-load-status">Matching ignores capital letters and extra spaces.</p>
-        </div>
-      </section>`;
+          ${reading3Editor ? '<label>Teacher marking hints (not shown to students)<textarea data-marking-hints rows="3" placeholder="Suggested answers, acceptable alternatives and marking guidance">'+escapeHtml(markingHints)+'</textarea></label>' : '<label>Correct short answer<input data-short-answer type="text" value="'+escapeHtml(shortAnswer)+'" placeholder="Enter the expected answer" '+(kind === "short_answer" ? "required" : "")+'></label><p class="editor-load-status">Matching ignores capital letters and extra spaces.</p>'}
+        </div>     </section>`;
   };
 
 
@@ -777,6 +774,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       type: card.dataset.fixedKind || "multiple_choice",
       options: Array.from(card.querySelectorAll("[data-option-index]")).map(input => input.value),
       answer: card.querySelector("[data-short-answer]")?.value || "",
+      marking_hints: card.querySelector("[data-marking-hints]")?.value || "",
       passage_text: card.querySelector("[data-reading-passage]")?.value || "",
       correct: Number(card.querySelector("[data-correct-answer]")?.value || 0)
     }));
@@ -1008,8 +1006,8 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         const kind = questionConfig?.type || "multiple_choice";
         if (reading3Mode) {
           if (kind === "short_answer") {
-            contentData.push({ type: "short_answer", text });
-            answerData[String(index)] = card.querySelector("[data-short-answer]")?.value.trim() || "";
+            const markingHints = card.querySelector("[data-marking-hints]")?.value.trim() || "";
+            contentData.push({ type: "short_answer", text, ...(markingHints ? { marking_hints: markingHints } : {}) });
           } else {
             const options = Array.from({ length: questionConfig?.optionCount || 3 }, (_, optionIndex) => card.querySelector(`[data-option-index="${optionIndex}"]`)?.value.trim() || "");
             contentData.push({ type: "multiple_choice", text, options });
