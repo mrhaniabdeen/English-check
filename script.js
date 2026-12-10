@@ -1410,6 +1410,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           return '<p class="grammar-dialogue-line"><strong>SPEAKER '+speaker+':</strong> '+inline+'</p>';
         }).join("")+'</section></div>'
       : "";
+    const isGrade12VocabularyPassage=Number(ex.grade)===12&&ex.section==="Grammar and Vocabulary"&&ex.question_type==="Vocabulary"&&typeof items[0]?.passage_text==="string";
+    const vocabularyLayout=isGrade12VocabularyPassage
+      ? '<div class="vocabulary-activity" dir="ltr"><section class="vocabulary-passage-box"><p>'+escapeHtml(items[0].passage_text).replace(/\{([1-5])\}/g,'($1) ____')+'</p></section><div class="vocabulary-choice-list">'+
+        items.map((item,index)=>'<div class="vocabulary-choice-row"><strong class="vocabulary-item-number">('+(index+1)+')</strong><div class="vocabulary-choice-options">'+
+          (item.options||[]).slice(0,3).map(option=>'<span class="vocabulary-choice"><span>'+escapeHtml(option)+'</span></span>').join("")+
+          '</div></div>').join("")+'</div></div>'
+      : "";
     const questions=items.map((q,i)=>{
       const prompt=q.prompt||q.text||"Writing task";
       const individualPassage=isReading1&&typeof q.passage_text==="string"&&q.passage_text.trim()?'<div class="reading1-passage-box"><strong>Text '+(i+1)+'</strong><div class="reading1-passage-text">'+escapeHtml(q.passage_text)+'</div></div>':"";
@@ -1417,7 +1424,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       return '<section class="question-card">'+individualPassage+'<h3>'+(i+1)+'. '+escapeHtml(prompt)+'</h3>'+options+'</section>';
     }).join("");
     const readingLayout=(isReading2||isReading3)?'<div class="'+(isReading2?"reading2-activity":"reading3-activity")+'">'+passageBlock+'<div class="'+(isReading2?"reading2-question-list":"reading3-question-group")+'">'+questions+'</div></div>':questions;
-    const detailContent=isWriting?writingLayout:(isGrammarDialogue?grammarDialogueLayout:('<p class="view-description">'+escapeHtml(ex.instructions||"")+'</p>'+readingLayout));
+    const detailContent=isWriting?writingLayout:(isGrammarDialogue?grammarDialogueLayout:(isGrade12VocabularyPassage?vocabularyLayout:('<p class="view-description">'+escapeHtml(ex.instructions||"")+'</p>'+readingLayout)));
     setView('<nav id="allExerciseDetailBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><h2 class="view-title">'+escapeHtml(ex.title||"Exercise")+'</h2>'+detailContent+'<div class="all-exercises-actions all-exercises-detail-actions"><button type="button" class="edit-exercise-button" id="detailDeleteActivity">Delete</button><button type="button" class="edit-exercise-button" id="detailToggleActivity">'+(ex.is_active?"Deactivate":"Activate")+'</button><button type="button" class="edit-exercise-button" id="detailEditActivity">Edit</button><button type="button" class="edit-exercise-button" id="detailPublishActivity" '+(ex.is_published?"disabled":"")+'>'+(ex.is_published?"Published":"Publish Now")+'</button></div>');
     renderTeacherBreadcrumb("allExerciseDetailBreadcrumb",[{label:"Teacher Panel",action:()=>showTeacherPanel(TEACHER_EMAIL)},{label:"Practice Zone",action:()=>navigatePracticeZoneTo()},{label:"Grade "+allExercisesCurrentGrade,action:()=>navigatePracticeZoneTo(allExercisesCurrentGrade)},{label:allExercisesCurrentSection,action:()=>navigatePracticeZoneTo(allExercisesCurrentGrade,allExercisesCurrentSection)},{label:allExercisesCurrentType,action:()=>navigatePracticeZoneTo(allExercisesCurrentGrade,allExercisesCurrentSection,allExercisesCurrentType)},{label:ex.title||"Exercise"}]);
     document.getElementById("detailDeleteActivity")?.addEventListener("click",async()=>{
