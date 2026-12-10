@@ -487,9 +487,11 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       const active = isGrade12ListeningSpecial();
       const listening2 = isGrade12Listening2();
       if (specialSettings) specialSettings.hidden = !active;
-      if (audioUploadSection) audioUploadSection.hidden = !active;
+      const listeningActivity = sectionSelect?.value === "Listening" && ["Listening 1", "Listening 2"].includes(typeSelect?.value);
+      if (audioUploadSection) audioUploadSection.hidden = !listeningActivity;
       if (maxListensSelect) maxListensSelect.value = String(exercise?.max_listens ?? 2);
-      if (active && exercise?.audio_file_path && audioPreview && !audioPreview.dataset.loaded) {
+      const editingSelectedListening = exercise && Number(exercise.grade) === Number(gradeSelect?.value) && exercise.section === "Listening" && exercise.question_type === typeSelect?.value;
+      if (listeningActivity && editingSelectedListening && exercise?.audio_file_path && audioPreview && !audioPreview.dataset.loaded) {
         audioPreview.dataset.loaded = "loading";
         supabaseClient.storage.from("listening-audio").createSignedUrl(exercise.audio_file_path, 300).then(({ data, error }) => {
           if (error || !data?.signedUrl) { audioPreview.dataset.loaded = ""; return; }
@@ -916,6 +918,10 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         && form.querySelector('[name="section"]')?.value === "Listening"
         && form.querySelector('[name="question_type"]')?.value === "Listening 2";
       const customListening = customListening1 || customListening2;
+      const selectedGrade = Number(form.querySelector('[name="grade"]')?.value);
+      const selectedSection = form.querySelector('[name="section"]')?.value;
+      const selectedType = form.querySelector('[name="question_type"]')?.value;
+      const listeningActivity = selectedSection === "Listening" && ["Listening 1", "Listening 2"].includes(selectedType);
       const saveButton = event.submitter || form.querySelector('button[type="submit"]');
       const publishNow = customListening && saveButton?.dataset.publishNow === "true";
       const message = document.getElementById("exerciseSaveMessage");
@@ -923,18 +929,15 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         message.textContent = "Please upload an audio file before publishing this listening activity.";
         return;
       }
-      if (customListening && selectedAudioFile && selectedAudioFile.size > 25 * 1024 * 1024) {
+      if (listeningActivity && selectedAudioFile && selectedAudioFile.size > 25 * 1024 * 1024) {
         message.textContent = "The audio file must be 25 MB or smaller.";
         return;
       }
-      if (customListening && selectedAudioFile && !selectedAudioFile.type.startsWith("audio/")) {
+      if (listeningActivity && selectedAudioFile && !selectedAudioFile.type.startsWith("audio/")) {
         message.textContent = "Please choose a valid audio file.";
         return;
       }
       const writing = form.querySelector('[name="section"]')?.value === "Writing";
-      const selectedGrade = Number(form.querySelector('[name="grade"]')?.value);
-      const selectedSection = form.querySelector('[name="section"]')?.value;
-      const selectedType = form.querySelector('[name="question_type"]')?.value;
       const fixedQuestionLayout = getFixedQuestionLayout(selectedGrade, selectedSection, selectedType);
       if (writing && !writingTypesForGrade(selectedGrade).includes(selectedType)) {
         message.textContent = "This writing type is not available for the selected grade.";
@@ -1104,9 +1107,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         }
         // Keep the new record ID in the form so a retry updates it instead of creating a duplicate.
         form.dataset.exerciseId = savedExercise.id;
-        if (customListening && selectedAudioFile) {
+        if (listeningActivity && selectedAudioFile) {
           const safeName = selectedAudioFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-          const audioPath = "grade12/" + savedExercise.id + "/" + Date.now() + "-" + safeName;
+          const audioPath = "grade" + selectedGrade + "/" + savedExercise.id + "/" + Date.now() + "-" + safeName;
           const uploadResult = await supabaseClient.storage.from("listening-audio").upload(audioPath, selectedAudioFile, { contentType: selectedAudioFile.type || "audio/mpeg", upsert: false });
           if (uploadResult.error) throw uploadResult.error;
           const audioUpdate = await supabaseClient.from("exercises").update({ audio_file_path: audioPath }).eq("id", savedExercise.id);
@@ -1446,7 +1449,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     if (keyError && !practiceZoneMode) { window.alert("Could not load the answer key."); return; }
     const key = keyRow?.answer_key || {};
     let previewAudioMarkup="";
-    if(Number(ex.grade)===12 && ex.section==="Listening" && ["Listening 1","Listening 2"].includes(ex.question_type)){
+    if(ex.section==="Listening" && ["Listening 1","Listening 2"].includes(ex.question_type)){
       if(ex.audio_file_path){
         const {data:signedAudio,error:audioError}=await supabaseClient.storage.from("listening-audio").createSignedUrl(ex.audio_file_path,90);
         previewAudioMarkup=audioError||!signedAudio?.signedUrl
@@ -2838,12 +2841,18 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
     const isGrade12Reading2Student = isGrade12Reading2(exercise.grade, exercise.section, exercise.question_type) && questions.length === 8 && typeof questions[0]?.passage_text === "string";
     const isGrade12Reading3Student = isGrade12Reading3(exercise.grade, exercise.section, exercise.question_type) && questions.length === 10 && typeof questions[0]?.passage_text === "string";
     const startExercise = async () => {
-      const isGrade12ListeningActivity = Number(exercise.grade) === 12 && exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type);
+      const isListeningActivity = exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type);
+      const isGrade12ListeningActivity = Number(exercise.grade) === 12 && isListeningActivity;
       const isGrade12ListeningAudio = isGrade12ListeningActivity && Boolean(exercise.audio_file_path);
       let audioMarkup = "";
       if (isGrade12ListeningAudio) {
         audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><audio id="studentListeningAudio" controls preload="none"></audio><p id="studentListeningCount" role="status">You can listen up to ' + Number(exercise.max_listens || 2) + ' times.</p></section>';
-      } else if (isGrade12ListeningActivity) {
+      } else if (isListeningActivity && exercise.audio_file_path) {
+        const { data: signedAudio, error: audioError } = await supabaseClient.storage.from("listening-audio").createSignedUrl(exercise.audio_file_path, 300);
+        audioMarkup = audioError || !signedAudio?.signedUrl
+          ? '<section class="question-card student-audio-player"><h3>Listening audio</h3><p class="editor-error">The audio file is attached, but a playable link could not be created. Please contact your teacher.</p></section>'
+          : '<section class="question-card student-audio-player"><h3>Listening audio</h3><audio controls preload="metadata" src="' + escapeHtml(signedAudio.signedUrl) + '"></audio></section>';
+      } else if (isListeningActivity) {
         audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><p class="editor-error">No audio file is attached to this activity. Please contact your teacher.</p></section>';
       }
       const isWriting = exercise.section === "Writing" || questions[0]?.type === "writing";
