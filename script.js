@@ -1437,17 +1437,14 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
   };
 
   const showTeacherPreviewExercise = async (id, practiceZoneMode = false) => {
-    const { data: ex, error } = await supabaseClient.from("exercises").select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,audio_file_path,max_listens,is_active,is_published,available_at,updated_at,retry_delay_minutes,time_limit_minutes").eq("id", id).single();
+    const { data: ex, error } = await supabaseClient.from("exercises").select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,audio_file_path,max_listens,is_active,is_published,available_at,updated_at,retry_delay_minutes,time_limit_minutes").eq("id", id).eq("is_deleted",false).single();
     if (error || !ex) { window.alert("Could not load this exercise."); return; }
     let questions = ex.content;
     if (typeof questions === "string") { try { questions = JSON.parse(questions); } catch (_) { questions = []; } }
     if (!Array.isArray(questions) || !questions.length) { window.alert("This exercise has no readable questions."); return; }
-    let key = {};
-    if (!practiceZoneMode) {
-      const { data: keyRow, error: keyError } = await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id", id).maybeSingle();
-      if (keyError) { window.alert("Could not load the answer key."); return; }
-      key = keyRow?.answer_key || {};
-    }
+    const { data: keyRow, error: keyError } = await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id", id).maybeSingle();
+    if (keyError && !practiceZoneMode) { window.alert("Could not load the answer key."); return; }
+    const key = keyRow?.answer_key || {};
     let previewAudioMarkup="";
     if(Number(ex.grade)===12 && ex.section==="Listening" && ["Listening 1","Listening 2"].includes(ex.question_type)){
       if(ex.audio_file_path){
@@ -1512,7 +1509,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       '<p class="eyebrow">' + escapeHtml(ex.question_type || ex.section) + '</p><h2 class="view-title">' + escapeHtml(ex.title || "Exercise") + '</h2>' +
       (isWritingPreview ? '' : '<p class="view-description">' + escapeHtml(ex.instructions || "Choose the correct answer.") + '</p>') + previewAudioMarkup +
       '<form id="teacherPreviewForm">' + (isGrammarDialogue ? grammarDialogueMarkup : standardPreviewQuestions) +
-      (isWritingPreview ? '' : '<button class="teacher-submit" type="submit">' + (practiceZoneMode ? 'Preview submission' : 'Check my answers') + '</button>') +
+      (isWritingPreview ? '' : '<button class="teacher-submit" type="submit">' + 'Check my answers' + '</button>') +
       '<div id="previewResult"></div></form>' + practiceZoneControls);
     if (isGrammarDialogue) {
       const previewForm = document.getElementById("teacherPreviewForm");
