@@ -1487,10 +1487,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const reading2PreviewMarkup = isGrade12Reading2Preview ? '<div class="reading2-activity" dir="ltr"><section class="reading2-passage-box"><h3>Read the following text</h3><div>' + escapeHtml(questions[0].passage_text || "") + '</div></section><div class="reading2-question-list">' + questions.map((q,i) => '<section class="question-card"><h3>(' + (i+1) + ') ' + escapeHtml(q.text || "") + '</h3><div class="answer-options">' + (q.options || []).slice(0,3).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</div><div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") + '</div></div>' : "";
     const isWritingPreview = ex.section === "Writing" || questions[0]?.type === "writing";
     const isWriting1Preview = Number(ex.grade) === 12 && String(ex.section || "").trim().toLowerCase() === "writing" && String(ex.title || "").trim().toLowerCase() === "writing 1";
+    const writing1Topic = String(questions[0].prompt || questions[0].text || "")
+      .replace(/\\s*Do you agree or disagree\\?\\s*Give reasons(?: to support your opinion)?\\.?\\s*$/i, "")
+      .trim();
     const writingPreviewMarkup = isWritingPreview
       ? '<div class="writing-preview-stack"><section class="question-card writing-instructions-box writing-prompt-box"><h3>Instructions</h3><p>' + escapeHtml(ex.instructions || "Write your response on the topic below.") + '</p>' +
         (isWriting1Preview
-          ? '<p class="writing-topic-text writing-topic-line">' + escapeHtml(questions[0].prompt || questions[0].text || "") + '</p><p class="writing-agree-line">Do you agree or not? Give reasons.</p>'
+          ? '<p class="writing-topic-text writing-topic-line">' + escapeHtml(writing1Topic) + '</p><p class="writing-agree-line">Do you agree or not? Give reasons.</p>'
           : '<p class="writing-topic-text">' + escapeHtml(questions[0].prompt || questions[0].text || "") + '</p>') +
         ((Array.isArray(questions[0].guiding_questions) && questions[0].guiding_questions.length) ? '<section class="writing-ideas-box writing-ideas' + (isWriting1Preview ? ' writing-ideas-exam-note' : '') + '"><strong>' + (isWriting1Preview ? 'Here are some ideas to help you (Not included in final exams)' : 'Ideas') + '</strong><ul>' + questions[0].guiding_questions.map(item => '<li>' + escapeHtml(item) + '</li>').join("") + '</ul></section>' : '') +
         '<p><strong>Minimum:</strong> ' + Number(questions[0].min_words || 100) + ' words</p></section>' +
