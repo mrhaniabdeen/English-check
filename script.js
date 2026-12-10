@@ -2842,16 +2842,10 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
     const isGrade12Reading3Student = isGrade12Reading3(exercise.grade, exercise.section, exercise.question_type) && questions.length === 10 && typeof questions[0]?.passage_text === "string";
     const startExercise = async () => {
       const isListeningActivity = exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type);
-      const isGrade12ListeningActivity = Number(exercise.grade) === 12 && isListeningActivity;
-      const isGrade12ListeningAudio = isGrade12ListeningActivity && Boolean(exercise.audio_file_path);
+      const isListeningAudio = isListeningActivity && Boolean(exercise.audio_file_path);
       let audioMarkup = "";
-      if (isGrade12ListeningAudio) {
+      if (isListeningAudio) {
         audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><audio id="studentListeningAudio" controls preload="none"></audio><p id="studentListeningCount" role="status">You can listen up to ' + Number(exercise.max_listens || 2) + ' times.</p></section>';
-      } else if (isListeningActivity && exercise.audio_file_path) {
-        const { data: signedAudio, error: audioError } = await supabaseClient.storage.from("listening-audio").createSignedUrl(exercise.audio_file_path, 300);
-        audioMarkup = audioError || !signedAudio?.signedUrl
-          ? '<section class="question-card student-audio-player"><h3>Listening audio</h3><p class="editor-error">The audio file is attached, but a playable link could not be created. Please contact your teacher.</p></section>'
-          : '<section class="question-card student-audio-player"><h3>Listening audio</h3><audio controls preload="metadata" src="' + escapeHtml(signedAudio.signedUrl) + '"></audio></section>';
       } else if (isListeningActivity) {
         audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><p class="editor-error">No audio file is attached to this activity. Please contact your teacher.</p></section>';
       }
@@ -2901,7 +2895,7 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
           });
         });
       }
-      if (isGrade12ListeningAudio) {
+      if (isListeningAudio) {
         const audio = document.getElementById("studentListeningAudio");
         const counter = document.getElementById("studentListeningCount");
         let sessionStarted = false;
