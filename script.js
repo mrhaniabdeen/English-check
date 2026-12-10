@@ -466,7 +466,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     let reading3NumberRequest = 0;
     let writingExerciseNumberInput = null;
     let writingNumberRequest = 0;
-    const isGrade12VocabularyPassage = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Grammar and Vocabulary" && typeSelect?.value === "Vocabulary";
+    const isGrade12VocabularyPassage = () => [11, 12].includes(Number(gradeSelect?.value)) && sectionSelect?.value === "Grammar and Vocabulary" && typeSelect?.value === "Vocabulary";
     const isGrade12Reading1Selected = () => isGrade12Reading1(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
     const isGrade12Listening1 = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 1";
     const isGrade12Listening2 = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 2";
@@ -578,7 +578,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         editorForm.appendChild(vocabularyExerciseNumberInput);
       }
       const requestId = ++vocabularyNumberRequest;
-      const editingThisExercise = exercise && Number(exercise.grade) === 12
+      const editingThisExercise = exercise && Number(exercise.grade) === Number(gradeSelect?.value)
         && Number(exercise.semester || 1) === Number(editorForm.querySelector('[name="semester"]')?.value || 1)
         && exercise.section === "Grammar and Vocabulary" && exercise.question_type === "Vocabulary";
       if (editingThisExercise) {
@@ -587,7 +587,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         const semester = Number(editorForm.querySelector('[name="semester"]')?.value || 1);
         const { data: usedRows, error: usedError } = await supabaseClient.from("exercises")
           .select("exercise_number")
-          .eq("grade", 12).eq("semester", semester).eq("section", "Grammar and Vocabulary")
+          .eq("grade", Number(gradeSelect?.value)).eq("semester", semester).eq("section", "Grammar and Vocabulary")
           .eq("question_type", "Vocabulary").eq("is_deleted", false);
         if (requestId !== vocabularyNumberRequest || !isGrade12VocabularyPassage()) return;
         if (usedError) {
@@ -787,7 +787,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       const heading = questionContainer.previousElementSibling;
       if (heading?.classList.contains("editor-questions-heading")) heading.hidden = false;
       const grammarMode = isGrammarDialogueSelected();
-      const vocabularyPassageMode = Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Grammar and Vocabulary" && typeSelect?.value === "Vocabulary";
+      const vocabularyPassageMode = [11, 12].includes(Number(gradeSelect?.value)) && sectionSelect?.value === "Grammar and Vocabulary" && typeSelect?.value === "Vocabulary";
       const vocabularyPassageSetup = document.getElementById("vocabularyPassageSetup");
       if (vocabularyPassageSetup) vocabularyPassageSetup.hidden = !vocabularyPassageMode;
       const reading2PassageSetup = document.getElementById("grade12Reading2PassageSetup");
@@ -979,7 +979,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         }
         contentData.push({ type: "writing", prompt, chart, min_words: minWords, max_score: maxScore, guiding_questions: guides });
       }
-      const vocabularyPassageMode = selectedGrade === 12 && selectedSection === "Grammar and Vocabulary" && selectedType === "Vocabulary";
+      const vocabularyPassageMode = [11, 12].includes(selectedGrade) && selectedSection === "Grammar and Vocabulary" && selectedType === "Vocabulary";
       const reading1Mode = isGrade12Reading1(selectedGrade, selectedSection, selectedType);
       const reading2Mode = isGrade12Reading2(selectedGrade, selectedSection, selectedType);
       const reading3Mode = isGrade12Reading3(selectedGrade, selectedSection, selectedType);
@@ -1038,7 +1038,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           return;
         }
         if (!contentData.length || contentData.length !== 5) {
-          message.textContent = "Grade 12 Vocabulary requires exactly five questions.";
+          message.textContent = "Vocabulary requires exactly five questions.";
           return;
         }
         contentData[0].passage_text = passage;
@@ -1458,7 +1458,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         previewAudioMarkup='<section class="question-card student-audio-player"><h3>Listening audio</h3><p class="editor-error">No audio file is attached to this activity.</p></section>';
       }
     }
-    const isGrade12VocabularyPassage = Number(ex.grade) === 12 && String(ex.section || "").trim().toLowerCase() === "grammar and vocabulary" && String(ex.question_type || "").trim().toLowerCase() === "vocabulary" && typeof questions[0]?.passage_text === "string";
+    const isGrade12VocabularyPassage = [11, 12].includes(Number(ex.grade)) && String(ex.section || "").trim().toLowerCase() === "grammar and vocabulary" && String(ex.question_type || "").trim().toLowerCase() === "vocabulary" && typeof questions[0]?.passage_text === "string";
     const isGrade12Reading1Preview = isGrade12Reading1(ex.grade, ex.section, ex.question_type) && questions.length === 7;
     const isGrade12Reading2Preview = isGrade12Reading2(ex.grade, ex.section, ex.question_type) && questions.length === 8 && typeof questions[0]?.passage_text === "string";
     const isGrade12Reading3Preview = isGrade12Reading3(ex.grade, ex.section, ex.question_type) && questions.length === 10 && typeof questions[0]?.passage_text === "string";
@@ -2835,7 +2835,7 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
     if (!Array.isArray(questions) || !questions.length) {
       setView('<p class="editor-error">This exercise has no readable questions.</p>'); return;
     }
-    const isGrade12VocabularyPassage = Number(exercise.grade) === 12 && exercise.section === "Grammar and Vocabulary" && exercise.question_type === "Vocabulary" && typeof questions[0]?.passage_text === "string";
+    const isGrade12VocabularyPassage = [11, 12].includes(Number(exercise.grade)) && exercise.section === "Grammar and Vocabulary" && exercise.question_type === "Vocabulary" && typeof questions[0]?.passage_text === "string";
     const isGrade12Reading1Student = isGrade12Reading1(exercise.grade, exercise.section, exercise.question_type) && questions.length === 7;
     const isGrade12Reading2Student = isGrade12Reading2(exercise.grade, exercise.section, exercise.question_type) && questions.length === 8 && typeof questions[0]?.passage_text === "string";
     const isGrade12Reading3Student = isGrade12Reading3(exercise.grade, exercise.section, exercise.question_type) && questions.length === 10 && typeof questions[0]?.passage_text === "string";
