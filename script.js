@@ -1390,10 +1390,19 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const sharedPassage=(isReading2||isReading3)?(items.find(q=>typeof q?.passage_text==="string"&&q.passage_text.trim())?.passage_text||""):"";
     const passageBlock=sharedPassage?'<section class="'+(isReading2?"reading2-passage-box":"reading3-passage-box")+'"><h3>Reading passage</h3><div class="reading1-passage-text">'+escapeHtml(sharedPassage)+'</div></section>':"";
     const isWriting=ex.section==="Writing"||items[0]?.type==="writing";
+    const isWriting1=String(ex.question_type||"").trim().toLowerCase()==="writing 1";
     const writingTask=items[0]||{};
     const writingGuides=Array.isArray(writingTask.guiding_questions)?writingTask.guiding_questions:[];
+    const writingTopic=writingTask.prompt||writingTask.text||"";
+    const writingIdeasBox=writingGuides.length
+      ? '<section class="writing-ideas writing-ideas-exam-note"><strong>Here are some ideas to help you (Not included in final exams)</strong><ul>'+writingGuides.map(idea=>'<li>'+escapeHtml(idea)+'</li>').join("")+'</ul></section>'
+      : "";
     const writingLayout=isWriting
-      ? '<section class="question-card writing-instructions-box"><h3>Instructions</h3><p>'+escapeHtml(ex.instructions||"Write your response on the topic below.")+'</p><p class="writing-topic-text">'+escapeHtml(writingTask.prompt||writingTask.text||"")+'</p>'+(writingGuides.length?'<div class="writing-ideas"><strong>Ideas</strong><ul>'+writingGuides.map(idea=>'<li>'+escapeHtml(idea)+'</li>').join("")+'</ul></div>':'')+'</section><section class="question-card writing-answer-box"><h3>Write Your Answer Here</h3><textarea class="writing-answer-area" rows="24" readonly aria-label="Student writing answer area" placeholder="Student writing area"></textarea></section>'
+      ? '<section class="question-card writing-instructions-box"><h3>Instructions</h3><p>'+escapeHtml(ex.instructions||"Write your response on the topic below.")+'</p>'+
+        (isWriting1
+          ? '<p class="writing-topic-text writing-topic-line">'+escapeHtml(writingTopic)+'</p><p class="writing-agree-line">Do you agree or not? Give reasons.</p>'+writingIdeasBox
+          : '<p class="writing-topic-text">'+escapeHtml(writingTopic)+'</p>'+(writingGuides.length?'<div class="writing-ideas"><strong>Ideas</strong><ul>'+writingGuides.map(idea=>'<li>'+escapeHtml(idea)+'</li>').join("")+'</ul></div>':''))+
+        '</section><section class="question-card writing-answer-box"><h3>Write Your Answer Here</h3><textarea class="writing-answer-area" rows="24" readonly aria-label="Student writing answer area" placeholder="Student writing area"></textarea></section>'
       : "";
     const isGrammarDialogue=Number(ex.grade)===12
       &&String(ex.section||"").trim().toLowerCase()==="grammar and vocabulary"
