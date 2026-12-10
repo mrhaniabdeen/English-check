@@ -1299,7 +1299,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const content=document.getElementById("allExercisesContent"),path=document.getElementById("allExercisesPath");if(!content||!path)return;
     renderTeacherBreadcrumb("allExercisesPath",[{label:"Teacher Panel",action:()=>showTeacherPanel(TEACHER_EMAIL)},{label:"Practice Zone"}]);
     content.innerHTML="<p>Loading grades...</p>";
-    const {data,error}=await supabaseClient.from("exercises").select("id,grade,semester,section,question_type,exercise_number,title,is_active,is_published").eq("is_deleted",false).order("grade",{ascending:true}).order("section",{ascending:true}).order("exercise_number",{ascending:true});
+    const {data,error}=await supabaseClient.from("exercises").select("id,grade,semester,section,question_type,exercise_number,title,is_active,is_published,audio_file_path").eq("is_deleted",false).order("grade",{ascending:true}).order("section",{ascending:true}).order("exercise_number",{ascending:true});
     if(error){content.innerHTML="<p class='editor-error'>Unable to load exercises.</p>";return;}allExercisesCache=data||[];
     content.innerHTML='<div class="all-exercises-grid practice-zone-grade-grid">'+Array.from({length:12},(_,i)=>i+1).map(g=>'<button type="button" class="type-card all-exercises-large-card practice-zone-grade-card" data-all-grade="'+g+'"><span class="type-number">'+g+'</span><span class="practice-zone-grade-label"><strong>Grade '+g+'</strong><small>'+allExercisesCache.filter(x=>Number(x.grade)===g).length+' activities</small></span></button>').join("")+'</div>';
     content.querySelectorAll("[data-all-grade]").forEach(b=>b.addEventListener("click",()=>renderAllExercisesSections(Number(b.dataset.allGrade))));
@@ -1370,6 +1370,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     content.querySelectorAll("[data-all-publish]").forEach(b=>b.addEventListener("click",async()=>{
       const row=allExercisesCache.find(x=>x.id===b.dataset.allPublish);if(!row||row.is_published)return;
       if(!confirm("Publish this activity now? It will become available to eligible students immediately."))return;
+      if(Number(row.grade)===12&&row.section==="Listening"&&["Listening 1","Listening 2"].includes(row.question_type)&&!row.audio_file_path){alert("Upload the required audio file before publishing this listening activity.");return;}
       b.disabled=true;
       const {error}=await supabaseClient.from("exercises").update({is_published:true,is_active:true,available_at:null,updated_at:new Date().toISOString()}).eq("id",row.id);
       if(error){alert(error.message);b.disabled=false;return;}
@@ -2439,7 +2440,7 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
         <p class="eyebrow">ENGLISH CHECK · ADMINISTRATION</p>
         <h2 class="view-title">Teacher Panel</h2>
         <p class="view-description">Signed in as <strong>${escapeHtml(email)}</strong></p>
-        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div>
+        <div class="teacher-tools-heading"><div><h3>Manage learning activities</h3><p>Use Practice Zone to add, edit, organise and publish exercises.</p></div>
         <div class="teacher-dashboard-grid">
           <button type="button" class="teacher-dashboard-card teacher-dashboard-add" id="practiceZoneButton"><span class="teacher-dashboard-icon">▦</span><strong>Practice Zone</strong><small>Browse grades, sections and exercises</small></button>
           <button type="button" class="teacher-dashboard-card" id="deletedItemsButton"><span class="teacher-dashboard-icon">▤</span><strong>Deleted Items</strong><small>Review and restore exercises</small></button>
