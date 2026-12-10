@@ -1338,7 +1338,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const sections=[...teacherSections.filter(section=>presentSections.includes(section)),...presentSections.filter(section=>!teacherSections.includes(section))];
     renderTeacherBreadcrumb("allExercisesPath",[{label:"Practice Zone",action:renderAllExercisesGrades},{label:"Grade "+grade},{label:"Choose a section"}]);
     if(!sections.length){content.innerHTML="<p class='editor-empty'>No sections or exercises are available for this grade yet.</p>";return;}
-    content.innerHTML='<div class="all-exercises-grid practice-zone-section-grid">'+sections.map(section=>'<button class="type-card all-exercises-large-card" data-all-section="'+escapeHtml(section)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(section)+'</strong><small>'+gradeRows.filter(x=>x.section===section).length+' activities</small></span></button>').join("")+'</div>';
+    content.innerHTML='<div class="all-exercises-grid practice-zone-section-grid">'+sections.map(section=>'<button type="button" class="type-card all-exercises-large-card practice-zone-section-card" data-all-section="'+escapeHtml(section)+'"><span class="type-number">›</span><span class="practice-zone-section-label"><strong>'+escapeHtml(section)+'</strong><small>'+gradeRows.filter(x=>x.section===section).length+' activities</small></span></button>').join("")+'</div>';
     content.querySelectorAll("[data-all-section]").forEach(b=>b.addEventListener("click",()=>renderAllExercisesTypes(grade,b.dataset.allSection)));
   };
   const renderAllExercisesTypes=(grade,section)=>{
