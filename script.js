@@ -1365,10 +1365,12 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const content=document.getElementById("allExercisesContent"),path=document.getElementById("allExercisesPath");if(!content||!path)return;
     const gradeRows=allExercisesCache.filter(x=>Number(x.grade)===grade);
     const presentSections=[...new Set(gradeRows.map(x=>x.section).filter(Boolean))];
-    const sections=[...teacherSections.filter(section=>presentSections.includes(section)),...presentSections.filter(section=>!teacherSections.includes(section))];
+    const sections=grade===10
+      ? ["Listening","Grammar and Vocabulary","Reading","Writing","Exams Models"]
+      : [...teacherSections.filter(section=>presentSections.includes(section)),...presentSections.filter(section=>!teacherSections.includes(section))];
     renderTeacherBreadcrumb("allExercisesPath",[{label:"Practice Zone",action:renderAllExercisesGrades},{label:"Grade "+grade},{label:"Choose a section"}]);
     if(!sections.length){content.innerHTML="<p class='editor-empty'>No sections or exercises are available for this grade yet.</p>";return;}
-    content.innerHTML='<div class="all-exercises-grid practice-zone-section-grid">'+sections.map(section=>'<button type="button" class="type-card all-exercises-large-card practice-zone-section-card" data-all-section="'+escapeHtml(section)+'"><span class="type-number">›</span><span class="practice-zone-section-label"><strong>'+escapeHtml(section)+'</strong><small>'+gradeRows.filter(x=>x.section===section).length+' activities</small></span></button>').join("")+'</div>';
+    content.innerHTML='<div class="all-exercises-grid practice-zone-section-grid">'+sections.map(section=>'<button type="button" class="type-card all-exercises-large-card practice-zone-section-card" data-all-section="'+escapeHtml(section)+'"><span class="type-number">›</span><span class="practice-zone-section-label"><strong>'+escapeHtml(section==="Exams Models"?"Final Exams":section)+'</strong><small>'+gradeRows.filter(x=>x.section===section).length+' activities</small></span></button>').join("")+'</div>';
     content.querySelectorAll("[data-all-section]").forEach(b=>b.addEventListener("click",()=>renderAllExercisesTypes(grade,b.dataset.allSection)));
   };
   const renderAllExercisesTypes=(grade,section)=>{
