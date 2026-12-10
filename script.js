@@ -1459,7 +1459,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       }
     }
     const isGrade12VocabularyPassage = [11, 12].includes(Number(ex.grade)) && String(ex.section || "").trim().toLowerCase() === "grammar and vocabulary" && String(ex.question_type || "").trim().toLowerCase() === "vocabulary" && typeof questions[0]?.passage_text === "string";
-    const isGrade12Reading1Preview = isGrade12Reading1(ex.grade, ex.section, ex.question_type) && questions.length === 7;
+    const isGrade12Reading1Preview = (isGrade12Reading1(ex.grade, ex.section, ex.question_type) && questions.length === 7) || (Number(ex.grade) === 11 && ex.section === "Reading" && ex.question_type === "Reading 1" && questions.length === 5 && questions.every(q => typeof q?.passage_text === "string"));
     const isGrade12Reading2Preview = isGrade12Reading2(ex.grade, ex.section, ex.question_type) && questions.length === 8 && typeof questions[0]?.passage_text === "string";
     const isGrade12Reading3Preview = isGrade12Reading3(ex.grade, ex.section, ex.question_type) && questions.length === 10 && typeof questions[0]?.passage_text === "string";
     const isGrammarDialogue = [11, 12].includes(Number(ex.grade)) && String(ex.section || "").trim().toLowerCase() === "grammar and vocabulary" && String(ex.question_type || "").trim().toLowerCase() === "grammar" && Array.isArray(questions[0]?.dialogue_turns) && questions[0].dialogue_turns.length === 7;
@@ -2836,7 +2836,7 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
       setView('<p class="editor-error">This exercise has no readable questions.</p>'); return;
     }
     const isGrade12VocabularyPassage = [11, 12].includes(Number(exercise.grade)) && exercise.section === "Grammar and Vocabulary" && exercise.question_type === "Vocabulary" && typeof questions[0]?.passage_text === "string";
-    const isGrade12Reading1Student = isGrade12Reading1(exercise.grade, exercise.section, exercise.question_type) && questions.length === 7;
+    const isGrade12Reading1Student = (isGrade12Reading1(exercise.grade, exercise.section, exercise.question_type) && questions.length === 7) || (Number(exercise.grade) === 11 && exercise.section === "Reading" && exercise.question_type === "Reading 1" && questions.length === 5 && questions.every(q => typeof q?.passage_text === "string"));
     const isGrade12Reading2Student = isGrade12Reading2(exercise.grade, exercise.section, exercise.question_type) && questions.length === 8 && typeof questions[0]?.passage_text === "string";
     const isGrade12Reading3Student = isGrade12Reading3(exercise.grade, exercise.section, exercise.question_type) && questions.length === 10 && typeof questions[0]?.passage_text === "string";
     const startExercise = async () => {
