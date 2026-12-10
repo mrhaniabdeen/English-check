@@ -478,9 +478,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     let writingNumberRequest = 0;
     const isGrade12VocabularyPassage = () => [11, 12].includes(Number(gradeSelect?.value)) && sectionSelect?.value === "Grammar and Vocabulary" && typeSelect?.value === "Vocabulary";
     const isGrade12Reading1Selected = () => isGrade12Reading1(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
-    const isGrade12Listening1 = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 1";
+    const isGrade12Listening1 = () => [10, 12].includes(Number(gradeSelect?.value)) && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 1";
     const isGrade12Listening2 = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 2";
-    const isGrade12ListeningSpecial = () => isGrade12Listening1() || isGrade12Listening2() || (Number(gradeSelect?.value) === 10 && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 1");
+    const isGrade12ListeningSpecial = () => isGrade12Listening1() || isGrade12Listening2();
     const retryUnits = { minutes: 1, hours: 60, days: 1440, months: 43200 };
     const setSpecialRetryInitialValue = () => {
       const minutes = Number(exercise?.retry_delay_minutes || 0);
@@ -547,6 +547,8 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       }
       const requestId = ++specialNumberRequest;
       const editingThisExercise = exercise && Number(exercise.grade) === selectedListeningGrade && exercise.section === "Listening" && exercise.question_type === typeSelect?.value;
+      if (specialNumberDisplay) specialNumberDisplay.value = "Loading...";
+      if (exerciseTitleInput && !editingThisExercise) exerciseTitleInput.value = "Selecting exercise number...";
       if (editingThisExercise) {
         specialExerciseNumberInput.value = String(exercise.exercise_number);
       } else {
@@ -564,7 +566,8 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         while (used.has(nextNumber)) nextNumber++;
         specialExerciseNumberInput.value = String(nextNumber);
       }
-      if (specialNumberDisplay) specialNumberDisplay.value = specialExerciseNumberInput.value;
+      if (requestId !== specialNumberRequest || !isGrade12ListeningSpecial()) return;
+      if (specialNumberDisplay) specialNumberDisplay.value = "Exercise " + specialExerciseNumberInput.value;
       if (exerciseTitleInput) exerciseTitleInput.value = "Exercise " + specialExerciseNumberInput.value;
     };
     const configureGrade12Vocabulary = async () => {
