@@ -515,6 +515,14 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
   padding: 24px;
   text-align: left;
 }
+/* Practice Zone card layouts */
+.practice-zone-grade-grid { grid-template-columns:repeat(6,minmax(0,1fr)); }
+.practice-zone-section-grid { grid-template-columns:repeat(5,minmax(0,1fr)); }
+@media (max-width: 1050px) {
+  .practice-zone-grade-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .practice-zone-section-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+
 .all-exercises-large-card > span:last-child {
   display: block;
   min-width: 0;
@@ -571,6 +579,7 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 }
 @media (max-width: 560px) {
   .all-exercises-grid { grid-template-columns: 1fr; }
+  .practice-zone-grade-grid, .practice-zone-section-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .all-exercises-large-card { min-height: 104px; }
   .all-exercises-actions { width: 100%; }
   .all-exercises-actions .edit-exercise-button { flex: 1 1 42%; min-height: 42px; }
