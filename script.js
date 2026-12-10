@@ -1380,12 +1380,51 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
   };
 
   const showAllExerciseDetail=async id=>{
-    const {data:ex,error}=await supabaseClient.from("exercises").select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_active,is_published").eq("id",id).eq("is_deleted",false).single();
+    const {data:ex,error}=await supabaseClient.from("exercises").select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_active,is_published,audio_file_path").eq("id",id).eq("is_deleted",false).single();
     if(error||!ex){alert("Could not load this activity.");return;}
     let qs=ex.content;if(typeof qs==="string"){try{qs=JSON.parse(qs);}catch(_){qs=[];}}
     const questions=Array.isArray(qs)?qs.map((q,i)=>'<section class="question-card"><h3>'+(i+1)+'. '+escapeHtml(q.prompt||q.text||"Writing task")+'</h3>'+(Array.isArray(q.options)?'<div class="answer-options">'+q.options.map(o=>'<div class="answer-option"><span>'+escapeHtml(o)+'</span></div>').join("")+'</div>':'')+'</section>').join(""):"";
-    setView('<nav id="allExerciseDetailBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><h2 class="view-title">'+escapeHtml(ex.title||"Exercise")+'</h2><p class="view-description">'+escapeHtml(ex.instructions||"")+'</p>'+questions);
+    setView('<nav id="allExerciseDetailBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><h2 class="view-title">'+escapeHtml(ex.title||"Exercise")+'</h2><p class="view-description">'+escapeHtml(ex.instructions||"")+'</p>'+questions+'<div class="all-exercises-actions all-exercises-detail-actions"><button type="button" class="edit-exercise-button" id="detailDeleteActivity">Delete</button><button type="button" class="edit-exercise-button" id="detailToggleActivity">'+(ex.is_active?"Deactivate":"Activate")+'</button><button type="button" class="edit-exercise-button" id="detailEditActivity">Edit</button><button type="button" class="edit-exercise-button" id="detailPublishActivity" '+(ex.is_published?"disabled":"")+'>'+(ex.is_published?"Published":"Publish Now")+'</button></div>');
     renderTeacherBreadcrumb("allExerciseDetailBreadcrumb",[{label:"Teacher Panel",action:()=>showTeacherPanel(TEACHER_EMAIL)},{label:"Practice Zone",action:()=>navigatePracticeZoneTo()},{label:"Grade "+allExercisesCurrentGrade,action:()=>navigatePracticeZoneTo(allExercisesCurrentGrade)},{label:allExercisesCurrentSection,action:()=>navigatePracticeZoneTo(allExercisesCurrentGrade,allExercisesCurrentSection)},{label:allExercisesCurrentType,action:()=>navigatePracticeZoneTo(allExercisesCurrentGrade,allExercisesCurrentSection,allExercisesCurrentType)},{label:ex.title||"Exercise"}]);
+    document.getElementById("detailDeleteActivity")?.addEventListener("click",async()=>{
+      if(!confirm("Move this activity to Deleted Items? Existing student submissions and results will be kept."))return;
+      const button=document.getElementById("detailDeleteActivity");if(button)button.disabled=true;
+      const {error:deleteError}=await supabaseClient.from("exercises").update({is_deleted:true}).eq("id",ex.id);
+      if(deleteError){alert(deleteError.message);if(button)button.disabled=false;return;}
+      allExercisesCache=allExercisesCache.filter(item=>item.id!==ex.id);
+      await restoreAllExercisesView();
+    });
+    document.getElementById("detailToggleActivity")?.addEventListener("click",async()=>{
+      const button=document.getElementById("detailToggleActivity");if(button)button.disabled=true;
+      const nextActive=!ex.is_active;
+      if(!confirm("Are you sure you want to "+(nextActive?"activate":"deactivate")+" this activity?")){if(button)button.disabled=false;return;}
+      const {error:activeError}=await supabaseClient.from("exercises").update({is_active:nextActive}).eq("id",ex.id);
+      if(activeError){alert(activeError.message);if(button)button.disabled=false;return;}
+      ex.is_active=nextActive;
+      await showAllExerciseDetail(ex.id);
+    });
+    document.getElementById("detailEditActivity")?.addEventListener("click",async()=>{
+      const button=document.getElementById("detailEditActivity");if(button)button.disabled=true;
+      try{
+        const {data:editExercise,error:editError}=await supabaseClient.from("exercises").select("id,grade,semester,section,question_type,exercise_number,title,instructions,content,is_published,is_active,retry_delay_minutes,time_limit_minutes,available_at,updated_at,audio_file_path,max_listens").eq("id",ex.id).eq("is_deleted",false).single();
+        if(editError)throw editError;
+        let editQuestions=editExercise.content;if(typeof editQuestions==="string"){try{editQuestions=JSON.parse(editQuestions);}catch(_){editQuestions=[];}}
+        const {data:key,error:keyError}=await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id",editExercise.id).maybeSingle();
+        if(keyError)throw keyError;
+        allExercisesReturnToList=true;
+        showExerciseEditor({...editExercise,content:editQuestions},key?.answer_key||{});
+      }catch(editFailure){console.error("Could not open activity for editing:",editFailure);alert("Could not open this activity. Please try again.");if(button)button.disabled=false;}
+    });
+    document.getElementById("detailPublishActivity")?.addEventListener("click",async()=>{
+      if(ex.is_published)return;
+      if(Number(ex.grade)===12&&ex.section==="Listening"&&["Listening 1","Listening 2"].includes(ex.question_type)&&!ex.audio_file_path){alert("Upload the required audio file before publishing this listening activity.");return;}
+      if(!confirm("Publish this activity now? It will become available to eligible students immediately."))return;
+      const button=document.getElementById("detailPublishActivity");if(button)button.disabled=true;
+      const {error:publishError}=await supabaseClient.from("exercises").update({is_published:true,is_active:true,available_at:null,updated_at:new Date().toISOString()}).eq("id",ex.id);
+      if(publishError){alert(publishError.message);if(button)button.disabled=false;return;}
+      ex.is_published=true;ex.is_active=true;
+      await showAllExerciseDetail(ex.id);
+    });
   };
 
   const navigatePracticeZoneTo = async (grade=null,section=null,type=null) => {
