@@ -2060,7 +2060,8 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         const activities = [...byGrade.get(grade).entries()].sort((a,b) =>
           String(a[1].exercise.title || "").localeCompare(String(b[1].exercise.title || ""))
         );
-        const activityMarkup = activities.map(([exerciseId, group]) => {
+        const activityMarkup = activities.map(([activityKey, group]) => {
+          const exerciseId = String(group.rows[0]?.submission.exercise_id || "");
           const exercise = group.exercise;
           const studentMarkup = group.rows
             .sort((a,b) => String(a.student.full_name || "").localeCompare(String(b.student.full_name || "")))
