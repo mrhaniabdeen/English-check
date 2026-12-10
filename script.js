@@ -620,7 +620,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       }
       const requestId = ++reading2NumberRequest;
       const semester = Number(editorForm.querySelector('[name="semester"]')?.value || 1);
-      const editing = exercise && Number(exercise.grade)===12 && Number(exercise.semester||1)===semester && exercise.section==="Reading" && exercise.question_type==="Reading 2";
+      const editing = exercise && [11,12].includes(Number(exercise.grade)) && Number(exercise.grade)===Number(gradeSelect?.value) && Number(exercise.semester||1)===semester && exercise.section==="Reading" && exercise.question_type==="Reading 2";
       if (editing) reading2ExerciseNumberInput.value = String(exercise.exercise_number);
       else {
         const {data:usedRows,error:usedError}=await supabaseClient.from("exercises").select("exercise_number").eq("grade",Number(gradeSelect?.value)).eq("semester",semester).eq("section","Reading").eq("question_type","Reading 2").eq("is_deleted",false);
