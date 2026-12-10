@@ -908,7 +908,15 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
 
 
 
-    if (isEditing && deletedItemsReturnToList) {
+    if (allExercisesReturnToList && !isEditing) {
+      renderTeacherBreadcrumb("exerciseEditorBreadcrumb",[
+        {label:"Practice Zone",action:()=>navigatePracticeZoneTo()},
+        {label:"Grade "+initialGrade,action:()=>navigatePracticeZoneTo(initialGrade)},
+        {label:initialSection,action:()=>navigatePracticeZoneTo(initialGrade,initialSection)},
+        {label:isWriting ? getWritingTypeLabel(initialGrade,initialQuestionType) : initialQuestionType,action:()=>navigatePracticeZoneTo(initialGrade,initialSection,initialQuestionType)},
+        {label:"Add Question"}
+      ]);
+    } else if (isEditing && deletedItemsReturnToList) {
       renderTeacherBreadcrumb("exerciseEditorBreadcrumb",[
         {label:"Deleted Items",action:()=>{deletedCurrentGrade=null;deletedCurrentSection=null;deletedCurrentType=null;showTeacherPanel(TEACHER_EMAIL);const p=document.getElementById("deletedItemsPanel");if(p)p.hidden=false;loadDeletedExercises();}},
         {label:"Grade "+initialGrade,action:()=>{deletedCurrentGrade=initialGrade;deletedCurrentSection=null;deletedCurrentType=null;restoreDeletedItemsView();}},
@@ -1407,7 +1415,1708 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     document.getElementById("allItemDeactivate")?.addEventListener("click",async()=>{const active=!ex.is_active;if(!confirm("Are you sure you want to "+(active?"activate":"deactivate")+" this exercise?"))return;const {error}=await supabaseClient.from("exercises").update({is_active:active}).eq("id",id);if(error){alert(error.message);return;}const row=allExercisesCache.find(x=>x.id===id);if(row)row.is_active=active;renderAllExercisesActivities(allExercisesCurrentGrade,allExercisesCurrentSection,allExercisesCurrentType);});
   };
 
+  const navigatePracticeZoneTo = async (grade=null,section=null,type=null) => {
+    enterPracticeZonePage(TEACHER_EMAIL);
+    await renderAllExercisesGrades();
+    if(grade!==null)renderAllExercisesSections(grade);
+    if(grade!==null&&section)renderAllExercisesTypes(grade,section);
+    if(grade!==null&&section&&type)renderAllExercisesActivities(grade,section,type);
+  };
+
   const restoreAllExercisesView = async () => {
+    const grade=allExercisesCurrentGrade,section=allExercisesCurrentSection,type=allExercisesCurrentType;
+    enterPracticeZonePage(TEACHER_EMAIL);
+    await renderAllExercisesGrades();
+    if(grade!==null)renderAllExercisesSections(grade);
+    if(grade!==null&&section)renderAllExercisesTypes(grade,section);
+    if(grade!==null&&section&&type)renderAllExercisesActivities(grade,section,type);
+  };
+
+  const loadTeacherExercisesOriginal = loadTeacherExercises;
+
+  let previewGrade = null;
+
+
+  let previewSection = null, previewType = null;
+  const showTeacherPreviewGrades = async () => {
+    const { data } = await supabaseClient.auth.getSession();
+    if (data.session?.user?.email?.toLowerCase() !== TEACHER_EMAIL) { window.alert("Teacher access is required."); showTeacherLogin(); return; }
+    setView('<button class="back-link" data-action="teacher-panel">← Back to Teacher Panel</button><div class="teacher-panel"><p class="eyebrow">ENGLISH CHECK · TEACHER PREVIEW</p><h2 class="view-title">Preview as Student</h2><p class="view-description">Choose a grade. Drafts are visible only in this teacher preview.</p><nav id="previewBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><div class="all-exercises-grid">'+[1,2,3,4,5,6,7,8,9,10,11,12].map(g=>'<button type="button" class="type-card all-exercises-large-card" data-preview-grade="'+g+'"><span class="type-number">'+g+'</span><span><strong>Grade '+g+'</strong></span></button>').join("")+'</div></div>');
+    renderTeacherBreadcrumb("previewBreadcrumb",[{label:"Preview as a Student"},{label:"Choose a grade"}]);
+  };
+  const showTeacherPreviewHome = grade => {
+    previewGrade=Number(grade); previewSection=null; previewType=null;
+    setView('<div class="preview-notice"><strong>Teacher preview</strong> · Grade '+previewGrade+' · No student results saved</div><nav id="previewBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><h2 class="view-title">Grade '+previewGrade+' · Choose a subject</h2><div class="all-exercises-grid">'+teacherSections.map(section=>'<button type="button" class="type-card all-exercises-large-card" data-preview-section="'+escapeHtml(section)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(section)+'</strong></span></button>').join("")+'</div>');
+    renderTeacherBreadcrumb("previewBreadcrumb",[{label:"Preview as a Student",action:showTeacherPreviewGrades},{label:"Grade "+previewGrade}]);
+  };
+  const showTeacherPreviewTypes = async section => {
+    previewSection=section; previewType=null;
+    setView('<div class="preview-notice"><strong>Teacher preview</strong> · Grade '+previewGrade+'</div><nav id="previewBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><h2 class="view-title">'+escapeHtml(section)+' · Choose a type</h2><div id="previewExerciseList">Loading types...</div>');
+    const list=document.getElementById("previewExerciseList");
+    const {data,error}=await supabaseClient.from("exercises").select("question_type").eq("grade",previewGrade).eq("section",section).eq("is_deleted",false);
+    if(!list)return;
+    renderTeacherBreadcrumb("previewBreadcrumb",[{label:"Preview as a Student",action:showTeacherPreviewGrades},{label:"Grade "+previewGrade,action:()=>showTeacherPreviewHome(previewGrade)},{label:section}]);
+    if(error){list.textContent="Unable to load activity types.";return;}
+    const types=[...new Set((data||[]).map(x=>x.question_type||section))].sort();
+    list.innerHTML=types.length?'<div class="all-exercises-grid">'+types.map(type=>'<button class="type-card all-exercises-large-card" data-preview-type="'+escapeHtml(type)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(type)+'</strong></span></button>').join("")+'</div>':'<p class="editor-empty">No activity types are available.</p>';
+    list.querySelectorAll("[data-preview-type]").forEach(b=>b.addEventListener("click",()=>showTeacherPreviewExercises(section,b.dataset.previewType)));
+  };
+  const showTeacherPreviewExercises = async (section,type) => {
+    previewSection=section; previewType=type;
+    setView('<div class="preview-notice"><strong>Teacher preview</strong> · Grade '+previewGrade+'</div><nav id="previewBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><h2 class="view-title">'+escapeHtml(type)+'</h2><div id="previewExerciseList">Loading activities...</div>');
+    const list=document.getElementById("previewExerciseList");
+    const {data,error}=await supabaseClient.from("exercises").select("id,grade,section,question_type,exercise_number,title,is_published").eq("grade",previewGrade).eq("section",section).eq("question_type",type).eq("is_deleted",false).order("exercise_number",{ascending:true});
+    if(!list)return;
+    renderTeacherBreadcrumb("previewBreadcrumb",[{label:"Preview as a Student",action:showTeacherPreviewGrades},{label:"Grade "+previewGrade,action:()=>showTeacherPreviewHome(previewGrade)},{label:section,action:()=>showTeacherPreviewTypes(section)},{label:type}]);
+    if(error){list.textContent="Unable to load exercises. Please try again.";return;}
+    if(!data?.length){list.innerHTML='<p class="editor-empty">No exercises have been added in this type yet.</p>';return;}
+    list.innerHTML='<div class="all-exercises-activity-list">'+data.map(ex=>'<article class="teacher-exercise-row all-exercises-activity"><strong>'+escapeHtml(ex.title||("Exercise "+ex.exercise_number))+'</strong><small>'+(ex.is_published?"Published":"Draft · Preview only")+'</small><button type="button" class="edit-exercise-button" data-preview-exercise="'+ex.id+'">Preview activity</button></article>').join("")+'</div>';
+  };
+
+  const showTeacherPreviewExercise = async (id) => {
+    const { data: ex, error } = await supabaseClient.from("exercises").select("id,grade,section,question_type,title,instructions,content,audio_file_path,max_listens").eq("id", id).single();
+    if (error || !ex) { window.alert("Could not load this exercise."); return; }
+    let questions = ex.content;
+    if (typeof questions === "string") { try { questions = JSON.parse(questions); } catch (_) { questions = []; } }
+    if (!Array.isArray(questions) || !questions.length) { window.alert("This exercise has no readable questions."); return; }
+    const { data: keyRow, error: keyError } = await supabaseClient.from("exercise_answer_keys").select("answer_key").eq("exercise_id", id).maybeSingle();
+    if (keyError) { window.alert("Could not load the answer key."); return; }
+    const key = keyRow?.answer_key || {};
+    let previewAudioMarkup="";
+    if(Number(ex.grade)===12 && ex.section==="Listening" && ["Listening 1","Listening 2"].includes(ex.question_type)){
+      if(ex.audio_file_path){
+        const {data:signedAudio,error:audioError}=await supabaseClient.storage.from("listening-audio").createSignedUrl(ex.audio_file_path,90);
+        previewAudioMarkup=audioError||!signedAudio?.signedUrl
+          ? '<section class="question-card student-audio-player"><h3>Listening audio</h3><p class="editor-error">The audio file is attached, but a playable link could not be created. Check the storage file and permissions.</p></section>'
+          : '<section class="question-card student-audio-player"><h3>Listening audio · Teacher preview</h3><audio controls preload="metadata" src="'+escapeHtml(signedAudio.signedUrl)+'"></audio><p>Preview playback does not use a student listening attempt.</p></section>';
+      } else {
+        previewAudioMarkup='<section class="question-card student-audio-player"><h3>Listening audio</h3><p class="editor-error">No audio file is attached to this activity.</p></section>';
+      }
+    }
+    const isGrade12VocabularyPassage = Number(ex.grade) === 12 && String(ex.section || "").trim().toLowerCase() === "grammar and vocabulary" && String(ex.question_type || "").trim().toLowerCase() === "vocabulary" && typeof questions[0]?.passage_text === "string";
+    const isGrade12Reading1Preview = isGrade12Reading1(ex.grade, ex.section, ex.question_type) && questions.length === 7;
+    const isGrade12Reading2Preview = isGrade12Reading2(ex.grade, ex.section, ex.question_type) && questions.length === 8 && typeof questions[0]?.passage_text === "string";
+    const isGrade12Reading3Preview = isGrade12Reading3(ex.grade, ex.section, ex.question_type) && questions.length === 10 && typeof questions[0]?.passage_text === "string";
+    const isGrammarDialogue = Number(ex.grade) === 12 && String(ex.section || "").trim().toLowerCase() === "grammar and vocabulary" && String(ex.question_type || "").trim().toLowerCase() === "grammar" && Array.isArray(questions[0]?.dialogue_turns) && questions[0].dialogue_turns.length === 7;
+    const grammarDialogueMarkup = isGrammarDialogue
+      ? '<div class="listening-questions grammar-dialogue-student" dir="ltr"><section class="question-card"><h3>Complete the dialogue</h3>' +
+        (Array.isArray(questions[0]?.dialogue_turns) ? questions[0].dialogue_turns : []).map((turn, turnIndex) => {
+          const speaker = ["A","B","A","B","A","B","A"][turnIndex];
+          const dialogueText = String(turn).replace(/^\s*SPEAKER\s+[AB]\s*:\s*/i, "");
+          const inline = escapeHtml(dialogueText).replace(/\{([1-5])\}/g, (_, number) => {
+            const itemIndex = Number(number) - 1, item = questions[itemIndex] || {};
+            return '<span class="grammar-item-number">(' + number + ')</span> <span class="grammar-inline-choices" role="group" aria-label="Item ' + number + '">' +
+              (item.options || []).slice(0,2).map((option, optionIndex) => '<label class="grammar-inline-choice" style="display:inline-flex;vertical-align:middle;margin:0 3px;cursor:pointer"><input required type="radio" name="q' + itemIndex + '" value="' + optionIndex + '" style="position:absolute;opacity:0;width:1px;height:1px"><span style="display:inline-block;border:1px solid #8b95a5;border-radius:6px;padding:3px 9px;background:#fff;color:#243044">' + escapeHtml(option) + '</span></label>').join("") +
+              '</span>';
+          });
+          return '<p class="grammar-dialogue-line"><strong>SPEAKER ' + speaker + ':</strong> ' + inline + '</p>';
+        }).join("") +
+        '</section>' + questions.map((q,i) => '<div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div>').join("") + '</div>'
+      : "";
+    const vocabularyPassageMarkup = isGrade12VocabularyPassage
+      ? '<div class="vocabulary-activity" dir="ltr"><section class="vocabulary-passage-box"><p>' + escapeHtml(questions[0].passage_text).replace(/\{([1-5])\}/g, '($1) ____') + '</p></section><div class="vocabulary-choice-list">' +
+        questions.map((q,i) => '<div class="vocabulary-choice-row"><strong class="vocabulary-item-number">(' + (i+1) + ')</strong><div class="vocabulary-choice-options">' +
+          (q.options || []).slice(0,3).map((option,j) => '<label class="vocabulary-choice"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") +
+          '</div><div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></div>').join("") + '</div></div>'
+      : "";
+    const reading1PreviewMarkup = isGrade12Reading1Preview ? '<div class="reading1-activity" dir="ltr">' + questions.map((q,i) => '<section class="reading1-item"><div class="reading1-passage-box">' + escapeHtml(q.passage_text || "") + '</div><div class="reading1-statement-row"><strong>Statement:</strong><span class="reading1-statement">' + escapeHtml(q.text || "") + '</span><div class="reading1-answer-options">' + ["True","False"].map((option,j) => '<label class="reading1-answer-choice"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + option + '</span></label>').join("") + '</div></div><div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") + '</div>' : "";
+    const reading3PreviewMarkup = isGrade12Reading3Preview ? '<div class="reading3-activity" dir="ltr"><section class="reading3-passage-box"><h3>Read the following text</h3><div>' + escapeHtml(questions[0].passage_text || "") + '</div></section><section class="reading3-question-group"><h3>Answer the following questions</h3>' + questions.slice(0,6).map((q,i) => '<section class="question-card reading3-question"><label for="q' + i + '">(' + (i+1) + ') ' + escapeHtml(q.text || "") + '</label><textarea id="q' + i + '" name="q' + i + '" rows="2" required placeholder="Write a short answer"></textarea><div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") + '</section><section class="reading3-question-group"><h3>Choose the correct answer</h3>' + questions.slice(6).map((q,j) => { const i=j+6; return '<section class="question-card reading3-question"><h3>(' + (i+1) + ') ' + escapeHtml(q.text || "") + '</h3><div class="answer-options">' + (q.options || []).slice(0,3).map((option,k) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + k + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</div><div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>'; }).join("") + '</section></div>' : "";
+    const reading2PreviewMarkup = isGrade12Reading2Preview ? '<div class="reading2-activity" dir="ltr"><section class="reading2-passage-box"><h3>Read the following text</h3><div>' + escapeHtml(questions[0].passage_text || "") + '</div></section><div class="reading2-question-list">' + questions.map((q,i) => '<section class="question-card"><h3>(' + (i+1) + ') ' + escapeHtml(q.text || "") + '</h3><div class="answer-options">' + (q.options || []).slice(0,3).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</div><div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") + '</div></div>' : "";
+    const isGrade12WritingPreview = Number(ex.grade) === 12 && ex.section === "Writing" && ["Evaluative Writing", "Narrative Writing"].includes(ex.question_type) && questions[0]?.type === "writing";
+    const writingPreviewMarkup = isGrade12WritingPreview
+      ? '<div class="writing-preview-stack"><section class="question-card writing-instructions-box writing-prompt-box"><h3>' + escapeHtml(ex.question_type) + '</h3><p>' + escapeHtml(questions[0].prompt || "") + '</p><p><strong>Minimum:</strong> ' + Number(questions[0].min_words || 100) + ' words</p></section>' +
+        ((Array.isArray(questions[0].guiding_questions) && questions[0].guiding_questions.length) ? '<section class="question-card writing-ideas-box"><h3>Here\'s some ideas to help you</h3><ul>' + questions[0].guiding_questions.map(item => '<li>' + escapeHtml(item) + '</li>').join("") + '</ul></section>' : '') +
+        '<section class="question-card writing-answer-box"><h3>Write Your Answer Here</h3><textarea class="writing-answer-area" name="writingPreviewResponse" rows="24" aria-label="Write your answer here" placeholder="Write your answer here"></textarea></section>' +
+        '</div>'
+      : "";
+    const standardPreviewQuestions = isGrade12WritingPreview ? writingPreviewMarkup : isGrade12Reading1Preview ? reading1PreviewMarkup : isGrade12Reading2Preview ? reading2PreviewMarkup : isGrade12Reading3Preview ? reading3PreviewMarkup : isGrade12VocabularyPassage ? vocabularyPassageMarkup : '<div class="listening-questions">' +
+      questions.map((q,i) => ([11, 12].includes(Number(ex.grade)) && ex.section === "Listening" && ["Listening 1", "Listening 2"].includes(ex.question_type) && !(Number(ex.grade) === 12 && ex.question_type === "Listening 1") && i === 4 ? '<div class="listening-part-two-title">' + (Number(ex.grade) === 12 && ex.question_type === "Listening 2" ? "Listen to Part 2 and choose the correct answer." : "Now listen to Part Two and for each item, choose the correct option.") + '</div>' : '') + '<section class="question-card"><h3>' + ([11, 12].includes(Number(ex.grade)) && ex.section === "Listening" && ["Listening 1", "Listening 2"].includes(ex.question_type) && !(Number(ex.grade) === 12 && ex.question_type === "Listening 1") ? '' : (i+1) + '. ') + escapeHtml(normalizeGrade12QuestionText(q.text, ex.grade, ex.section, ex.question_type)) + '</h3>' + (q.type === "short_answer" ? '<label class="short-answer-response">Your answer<textarea required rows="3" name="q' + i + '" autocomplete="off" placeholder="Write your answer here"></textarea></label>' : '<div class="answer-options">' + (q.options || []).map((opt,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(opt) + '</span></label>').join("") + '</div>') + '<div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") +
+      '</div>';
+    setView('<div class="preview-notice"><strong>Teacher preview</strong> · Answers are checked here only; nothing is saved.</div><nav id="previewBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><button class="back-link" data-action="' + (allExercisesReturnToList ? "all-exercises-current" : "preview-section") + '" data-preview-section="' + escapeHtml(ex.section) + '">← Back to exercises</button><h2 class="view-title">' + escapeHtml(ex.title || "Exercise") + '</h2><p class="view-description">' + escapeHtml(ex.instructions || "Choose the correct answer.") + '</p>' + previewAudioMarkup + '<form id="teacherPreviewForm">' +
+      (isGrammarDialogue ? grammarDialogueMarkup : standardPreviewQuestions) +
+      (isGrade12WritingPreview ? '' : '<button class="teacher-submit" type="submit">Check my answers</button>') + '<div id="previewResult"></div></form>');
+    if (isGrammarDialogue) {
+      const previewForm = document.getElementById("teacherPreviewForm");
+      previewForm?.addEventListener("change", event => {
+        const radio = event.target.closest('input[type="radio"][name^="q"]');
+        if (!radio) return;
+        previewForm.querySelectorAll('input[name="' + radio.name + '"]').forEach(input => {
+          const chip = input.nextElementSibling;
+          if (!chip) return;
+          chip.style.background = input.checked ? "#dbeafe" : "#fff";
+          chip.style.borderColor = input.checked ? "#2563eb" : "#8b95a5";
+        });
+      });
+    }
+    renderTeacherBreadcrumb("previewBreadcrumb",[{label:"Preview as a Student",action:showTeacherPreviewGrades},{label:"Grade "+ex.grade,action:()=>showTeacherPreviewHome(ex.grade)},{label:ex.section,action:()=>showTeacherPreviewTypes(ex.section)},{label:ex.question_type,action:()=>showTeacherPreviewExercises(ex.section,ex.question_type)},{label:ex.title||"Exercise"}]);
+    document.getElementById("teacherPreviewForm")?.addEventListener("submit", (event) => {
+      event.preventDefault(); const form = event.currentTarget; let score = 0;
+      questions.forEach((q,i) => { const feedback = form.querySelector('[data-preview-feedback="' + i + '"]'); let ok = false; let correctText = ""; if (q.type === "short_answer") { const typed = form.querySelector('[name="q' + i + '"]')?.value.trim() || ""; const accepted = Array.isArray(key[String(i)]) ? key[String(i)].map(String) : [String(key[String(i)] || "")]; correctText = accepted.join(" / "); const normalize = value => value.toLowerCase().replace(/\s+/g, " ").replace(/^(the |it was )/i, ""); ok = accepted.some(value => normalize(typed) === normalize(value)); } else { const chosen = form.querySelector('input[name="q' + i + '"]:checked'); const correct = Number(key[String(i)]); ok = Boolean(chosen && Number(chosen.value) === correct); correctText = q.options?.[correct] || "Not set"; } if (ok) score++; if (feedback) { if (isGrammarDialogue) {
+          const chosen = form.querySelector('input[name="q' + i + '"]:checked');
+          const yourAnswer = chosen ? (q.options?.[Number(chosen.value)] || "Not available") : "No answer";
+          feedback.innerHTML = '<div class="grammar-feedback-card"><div class="grammar-feedback-heading"><strong>(' + (i + 1) + ')</strong><span class="' + (ok ? 'grammar-feedback-status is-correct' : 'grammar-feedback-status is-incorrect') + '">' + (ok ? '✓ Correct' : '✗ Incorrect') + '</span></div><p>Your answer: <strong>' + escapeHtml(yourAnswer) + '</strong></p>' + (ok ? '' : '<p>Correct answer: <strong class="grammar-correct-answer">' + escapeHtml(correctText) + '</strong></p>') + '</div>';
+        } else {
+          feedback.innerHTML = ok ? '<p class="preview-correct">✓ Correct answer</p>' : '<p class="preview-incorrect">✗ Incorrect. Correct answer: <strong>' + escapeHtml(correctText) + '</strong></p>';
+        } } });
+      const previewResult = document.getElementById("previewResult");
+      const previewMessage = isGrade12Reading3Preview ? (score === 10 ? "Excellent!" : score >= 8 ? "Very well done!" : score >= 6 ? "Good job!" : score >= 4 ? "Keep practising!" : "Try harder!") : isGrade12Reading2Preview ? (score === 8 ? "Excellent!" : score === 7 ? "Very well done!" : score === 6 ? "Good job!" : score === 5 ? "Well tried!" : score >= 3 ? "Keep practising!" : "Try harder!") : score === 5 ? "Excellent!" : score === 4 ? "Well done!" : score === 3 ? "Good job!" : score === 2 ? "Do your best!" : "Try harder!";
+      previewResult.innerHTML = '<h3>Your score: ' + score + ' / ' + questions.length + '</h3><p class="result-motivation">' + previewMessage + '</p>';
+    });
+  };
+
+  const showStudentImport = () => {
+    const panel = document.getElementById("studentImportPanel");
+    if (panel) panel.hidden = !panel.hidden;
+  };
+
+  const setupStudentImport = () => {
+    const fileInput = document.getElementById("studentExcelFile");
+    const preview = document.getElementById("studentImportPreview");
+    const importButton = document.getElementById("importStudentsButton");
+    const message = document.getElementById("studentImportMessage");
+    let rows = [];
+    fileInput?.addEventListener("change", async () => {
+      rows = [];
+      importButton.disabled = true;
+      message.textContent = "";
+      preview.innerHTML = "";
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      try {
+        const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+        if (!rawRows.length) throw new Error("The selected Excel sheet is empty.");
+        const headerMap = Object.keys(rawRows[0]).reduce((map, key) => {
+          map[key.trim().toLowerCase()] = key;
+          return map;
+        }, {});
+        const required = ["student name", "grade", "semester"];
+        const missing = required.filter(key => !headerMap[key]);
+        if (missing.length) throw new Error("Missing required columns: " + missing.join(", "));
+        rows = rawRows.map((row, index) => ({
+          name: String(row[headerMap["student name"]] || "").trim(),
+          grade: Number(row[headerMap["grade"]]),
+          semester: Number(row[headerMap["semester"]]),
+          phone: headerMap["student phone"] ? String(row[headerMap["student phone"]] || "").trim() : ""
+        })).filter(row => row.name || row.grade || row.semester);
+        const invalid = rows.filter(row => !row.name || !Number.isInteger(row.grade) || row.grade < 1 || row.grade > 12 || ![1,2].includes(row.semester));
+        if (invalid.length) throw new Error(invalid.length + " row(s) have missing or invalid name, grade or semester. Correct the Excel file and upload it again.");
+        if (!rows.length || rows.length > 200) throw new Error("The file must contain between 1 and 200 student rows.");
+        preview.innerHTML = "<p><strong>" + rows.length + " student row(s) ready.</strong> Grade and semester will be detected from each row. Phone is optional.</p><p>Possible duplicates will be reported before any duplicate account is kept.</p>";
+        importButton.disabled = false;
+      } catch (error) {
+        preview.textContent = error.message || "Could not read this Excel file.";
+        rows = [];
+      }
+    });
+    importButton?.addEventListener("click", async () => {
+      if (!rows.length) return;
+      importButton.disabled = true;
+      importButton.textContent = "Importing...";
+      message.textContent = "Creating student accounts. Please keep this page open.";
+      try {
+        const { data, error } = await supabaseClient.functions.invoke("import-students", { body: { students: rows } });
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+        const created = data.created || [];
+        const duplicates = data.duplicates || [];
+        const failed = data.failed || [];
+        created.forEach((student) => temporaryStudentPasswords.set(student.code, student.password));
+        if (created.length && !document.getElementById("teacherStudentPanel")?.hidden) await loadTeacherStudents();
+        const report = [
+          ...created.map(x => ({ Status: "Created", "Student Name": x.name, Grade: x.grade, Semester: x.semester, "Student Code": x.code, "Temporary Password": x.password, "Student Phone": x.phone || "" })),
+          ...duplicates.map(x => ({ Status: "Duplicate", "Student Name": x.name, Grade: x.grade, Semester: x.semester, Reason: x.reason })),
+          ...failed.map(x => ({ Status: "Invalid / Failed", "Student Name": x.name, Reason: x.reason }))
+        ];
+        if (report.length) {
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(report), "Import report");
+          XLSX.writeFile(wb, "English-Check-Student-Import.xlsx");
+        }
+        message.textContent = "Finished: " + created.length + " account(s) created, " + duplicates.length + " duplicate(s), " + failed.length + " failed row(s). The Excel report has been downloaded.";
+        preview.innerHTML = "<p>Default passwords are now visible in the Student List for this page session and are also included in the downloaded report. Keep them secure; after a refresh, use Reset if a password is no longer available.</p>";
+        rows = [];
+        fileInput.value = "";
+      } catch (error) {
+        console.error("Student import failed:", error);
+        message.textContent = "Import could not be completed. " + (error.message || "Please check your connection and try again.");
+      } finally {
+        importButton.disabled = false;
+        importButton.textContent = "Import students";
+      }
+    });
+  };
+
+
+  const setupManualStudentEntry = () => {
+    const form = document.getElementById("manualStudentForm");
+    const namesInput = document.getElementById("manualStudentNames");
+    const phonesInput = document.getElementById("manualStudentPhones");
+    const message = document.getElementById("manualStudentMessage");
+    const preview = document.getElementById("manualStudentPreview");
+    const submitButton = document.getElementById("addManualStudentsButton");
+    if (!form || !namesInput || !phonesInput || !message || !preview || !submitButton) return;
+
+    namesInput.addEventListener("input", () => {
+      const names = namesInput.value.split(/\r?\n/).map(name => name.trim()).filter(Boolean);
+      preview.textContent = names.length + " student name(s) entered.";
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const names = namesInput.value.split(/\r?\n/).map(name => name.trim()).filter(Boolean);
+      const phoneLines = phonesInput.value.split(/\r?\n/).map(phone => phone.trim());
+      const hasAnyPhone = phoneLines.some(Boolean);
+      const grade = Number(form.elements.grade.value);
+      const semester = Number(form.elements.semester.value);
+      if (!names.length) { message.textContent = "Enter at least one student name."; return; }
+      if (names.length > 200) { message.textContent = "You can add up to 200 students at a time."; return; }
+      if (hasAnyPhone && phoneLines.length !== names.length) {
+        message.textContent = "Enter one phone-number line for each student, in the same order as the names. Leave a line blank when needed.";
+        return;
+      }
+      const students = names.map((name, index) => ({ name, grade, semester, phone: hasAnyPhone ? (phoneLines[index] || "") : "" }));
+      submitButton.disabled = true;
+      submitButton.textContent = "Adding students...";
+      message.textContent = "Creating student accounts. Please keep this page open.";
+      try {
+        const { data, error } = await supabaseClient.functions.invoke("import-students", { body: { students } });
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+        const created = data.created || [];
+        const duplicates = data.duplicates || [];
+        const failed = data.failed || [];
+        created.forEach((student) => temporaryStudentPasswords.set(student.code, student.password));
+        if (created.length && !document.getElementById("teacherStudentPanel")?.hidden) await loadTeacherStudents();
+        const report = [
+          ...created.map(x => ({ Status: "Created", "Student Name": x.name, Grade: x.grade, Semester: x.semester, "Student Code": x.code, "Temporary Password": x.password, "Student Phone": x.phone || "" })),
+          ...duplicates.map(x => ({ Status: "Duplicate", "Student Name": x.name, Grade: x.grade, Semester: x.semester, Reason: x.reason })),
+          ...failed.map(x => ({ Status: "Invalid / Failed", "Student Name": x.name, Reason: x.reason }))
+        ];
+        if (report.length) {
+          const workbook = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(report), "Student report");
+          XLSX.writeFile(workbook, "English-Check-Manual-Students.xlsx");
+        }
+        message.textContent = "Finished: " + created.length + " account(s) created, " + duplicates.length + " duplicate(s), " + failed.length + " failed. A report has been downloaded.";
+        preview.textContent = "Default passwords are now visible in the Student List for this page session and are also included in the downloaded report. Keep them secure; after a refresh, use Reset if a password is no longer available.";
+        if (created.length || duplicates.length || failed.length) { namesInput.value = ""; phonesInput.value = ""; }
+      } catch (error) {
+        console.error("Manual student creation failed:", error);
+        message.textContent = "Could not add students. " + (error.message || "Please check your connection and try again.");
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = "Add students";
+      }
+    });
+  };
+
+  const loadTeacherStudents = async () => {
+    const list = document.getElementById("teacherStudentList");
+    const status = document.getElementById("teacherStudentStatus");
+    if (!list || !supabaseClient) return;
+    list.innerHTML = "<p>Loading students...</p>";
+    if (status) status.textContent = "";
+    const { data, error } = await supabaseClient.from("student_profiles")
+      .select("id,full_name,student_code,grade,semester,phone,must_change_password,is_active")
+      .order("grade", { ascending: true })
+      .order("semester", { ascending: true })
+      .order("full_name", { ascending: true });
+    if (error) {
+      console.error("Student list load failed:", error);
+      list.innerHTML = "<p class='editor-error'>Unable to load students. Please refresh and try again.</p>";
+      if (status) status.textContent = "Check that you are signed in with the authorised teacher account.";
+      return;
+    }
+    const students = data || [];
+    const search = document.getElementById("studentListSearch");
+    const gradeFilter = document.getElementById("studentListGrade");
+    const semesterFilter = document.getElementById("studentListSemester");
+    list.onclick = async (event) => {
+      const toggleStudentButton = event.target.closest("[data-toggle-student]");
+      if (toggleStudentButton && !toggleStudentButton.disabled) {
+        const student = students.find(item => item.id === toggleStudentButton.dataset.toggleStudent);
+        if (!student) return;
+        const nextActive = !student.is_active;
+        const action = nextActive ? "activate" : "deactivate";
+        if (!window.confirm("Are you sure you want to " + action + " " + student.full_name + "? Their results and submissions will be kept.")) return;
+        toggleStudentButton.disabled = true;
+        toggleStudentButton.textContent = nextActive ? "Activating..." : "Deactivating...";
+        try {
+          const { error: updateError } = await supabaseClient.from("student_profiles")
+            .update({ is_active: nextActive }).eq("id", student.id);
+          if (updateError) throw updateError;
+          student.is_active = nextActive;
+          if (status) status.textContent = student.full_name + " was " + (nextActive ? "activated." : "deactivated. Existing results were preserved.");
+          render();
+        } catch (updateError) {
+          console.error("Student activation update failed:", updateError);
+          if (status) status.textContent = "Could not update this student: " + (updateError.message || "Please try again.");
+          toggleStudentButton.disabled = false;
+          toggleStudentButton.textContent = nextActive ? "Activate" : "Deactivate";
+        }
+        return;
+      }
+      const resetButton = event.target.closest("[data-reset-student-code]");
+      if (resetButton && !resetButton.disabled) {
+        const code = resetButton.dataset.resetStudentCode;
+        const student = students.find(item => item.student_code === code);
+        if (!student) return;
+        if (!window.confirm("Reset the password for " + student.full_name + " (" + code + ") only?")) return;
+        resetButton.disabled = true;
+        resetButton.textContent = "Resetting...";
+        if (status) status.textContent = "Resetting password for " + code + "...";
+        try {
+          const { data: result, error: invokeError } = await supabaseClient.functions.invoke(
+            "reset-student-passwords", { body: { student_code: code } }
+          );
+          if (invokeError) throw invokeError;
+          if (!result?.temporary_password) {
+            throw new Error(result?.error || result?.message || "The password reset was not confirmed.");
+          }
+          temporaryStudentPasswords.set(code, result.temporary_password);
+          student.must_change_password = true;
+          if (status) status.textContent = result.status === "success"
+            ? "Password reset successfully for " + code + ". Copy the login details now."
+            : "Password changed for " + code + ", but the first-login flag could not be updated. Copy the new password and check the profile.";
+          render();
+        } catch (resetError) {
+          console.error("Individual student password reset failed:", resetError);
+          if (status) status.textContent = "Reset failed for " + code + ": " + (resetError.message || "Please try again.");
+          resetButton.disabled = false;
+          resetButton.textContent = "Reset";
+        }
+        return;
+      }
+      const copyButton = event.target.closest("[data-copy-student-code]");
+      if (!copyButton || copyButton.disabled) return;
+      const code = copyButton.dataset.copyStudentCode;
+      const student = students.find(item => item.student_code === code);
+      const password = temporaryStudentPasswords.get(code);
+      if (!student || !password) return;
+      const message = "Login details for English Check\n" +
+        "Student name: " + student.full_name + "\n" +
+        "Student code: " + student.student_code + "\n" +
+        "Grade: " + student.grade + "\n" +
+        "Semester: " + student.semester + "\n" +
+        "Temporary password: " + password + "\n" +
+        "Website: https://english-check.pages.dev/\n" +
+        "Please log in and change the temporary password on your first visit.";
+      try {
+        await navigator.clipboard.writeText(message);
+        copyButton.textContent = "Copied";
+        setTimeout(() => { copyButton.textContent = "Copy"; }, 1800);
+      } catch (_) {
+        if (status) status.textContent = "Could not copy automatically. Check browser clipboard permissions.";
+      }
+    };
+    const render = () => {
+      const term = (search?.value || "").trim().toLocaleLowerCase();
+      const grade = gradeFilter?.value || "";
+      const semester = semesterFilter?.value || "";
+      const filtered = students.filter(student =>
+        (!grade || String(student.grade) === grade) &&
+        (!semester || String(student.semester) === semester) &&
+        (!term || String(student.full_name || "").toLocaleLowerCase().includes(term) ||
+          String(student.student_code || "").toLocaleLowerCase().includes(term))
+      );
+      if (status) status.textContent = filtered.length + " student(s) shown · " + students.length + " registered in total.";
+      if (!filtered.length) {
+        list.innerHTML = "<p class='editor-empty'>No students match your search.</p>";
+        return;
+      }
+      list.innerHTML = `
+        <div class="student-table-wrap"><table class="student-table">
+          <thead><tr><th>Student name</th><th>Student code</th><th>Grade</th><th>Semester</th><th>Phone</th><th>Status</th><th>Default Password</th><th>Actions</th></tr></thead>
+          <tbody>${filtered.map(student => {
+            const password = temporaryStudentPasswords.get(student.student_code) || "";
+            const available = Boolean(password);
+            return `
+              <tr>
+                <td>${escapeHtml(student.full_name)}</td>
+                <td><code>${escapeHtml(student.student_code)}</code></td>
+                <td>Grade ${escapeHtml(student.grade)}</td>
+                <td>Semester ${escapeHtml(student.semester)}</td>
+                <td>${escapeHtml(student.phone || "—")}</td>
+                <td><span class="exercise-status ${student.is_active ? "published" : ""}">${student.is_active ? "Active" : "Deactivated"}</span></td>
+                <td><code>${password ? escapeHtml(password) : "—"}</code></td>
+                <td class="student-password-actions">
+                  <button type="button" class="edit-exercise-button" data-copy-student-code="${escapeHtml(student.student_code)}" ${available ? "" : "disabled"}>${available ? "Copy" : "Copy"}</button>
+                  <button type="button" class="edit-exercise-button" data-reset-student-code="${escapeHtml(student.student_code)}">Reset</button>
+                  <button type="button" class="edit-exercise-button" data-toggle-student="${escapeHtml(student.id)}">${student.is_active ? "Deactivate" : "Activate"}</button>
+                </td>
+              </tr>`;
+          }).join("")}</tbody>
+        </table></div>`;
+    };
+    search?.addEventListener("input", render);
+    gradeFilter?.addEventListener("change", render);
+    semesterFilter?.addEventListener("change", render);
+    render();
+  };
+
+  const setupTemporaryPasswordReset = () => {
+    const button = document.getElementById("resetStudentPasswordsButton");
+    const message = document.getElementById("passwordResetMessage");
+    const report = document.getElementById("passwordResetReport");
+    if (!button || !supabaseClient) return;
+    button.addEventListener("click", async () => {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      const user = sessionData.session?.user;
+      if (!user || user.email?.toLowerCase() !== TEACHER_EMAIL) {
+        if (message) message.textContent = "Please sign in with the authorised teacher account.";
+        return;
+      }
+      if (!window.confirm("This will reset the passwords of the nine specified students and require them to change their passwords at first login. Continue?")) return;
+      button.disabled = true;
+      button.textContent = "Resetting passwords...";
+      if (message) message.textContent = "Checking the nine student records and processing the reset...";
+      if (report) report.innerHTML = "";
+      try {
+        const { data, error } = await supabaseClient.functions.invoke("reset-student-passwords", { body: {} });
+        if (error) throw error;
+        if (!Array.isArray(data?.results)) throw new Error(data?.error || "The function did not return a student report.");
+        const successes = data.results.filter(item => item.status === "success" && item.temporary_password);
+        successes.forEach(item => temporaryStudentPasswords.set(item.student_code, item.temporary_password));
+        const failures = data.results.filter(item => item.status !== "success");
+        if (message) {
+          message.textContent = successes.length + " of 9 passwords reset successfully." +
+            (failures.length ? " " + failures.length + " record(s) need attention; do not assume those passwords were reset." : " Keep this page open until you have copied the login details.");
+        }
+        if (report) {
+          report.innerHTML = `
+            <div class="student-table-wrap"><table class="student-table">
+              <thead><tr><th>Student</th><th>Code</th><th>Status</th><th>Temporary password</th><th>Copy</th></tr></thead>
+              <tbody>${data.results.map(item => {
+                const ok = item.status === "success" && item.temporary_password;
+                return `<tr><td>${escapeHtml(item.full_name)}</td><td><code>${escapeHtml(item.student_code)}</code></td><td>${escapeHtml(item.status)}</td><td>${ok ? "<code>" + escapeHtml(item.temporary_password) + "</code>" : "—"}</td><td>${ok ? '<button type="button" class="edit-exercise-button" data-copy-reset-code="' + escapeHtml(item.student_code) + '">Copy</button>' : "—"}</td></tr>`;
+              }).join("")}</tbody>
+            </table></div>`;
+          report.onclick = async (event) => {
+            const copyButton = event.target.closest("[data-copy-reset-code]");
+            if (!copyButton) return;
+            const item = data.results.find(row => row.student_code === copyButton.dataset.copyResetCode);
+            if (!item?.temporary_password) return;
+            const text = "Login details for English Check\\n\\nStudent name: " + item.full_name +
+              "\\nStudent code: " + item.student_code +
+              "\\nTemporary password: " + item.temporary_password +
+              "\\n\\nWebsite: https://english-check.pages.dev/\\n\\nPlease log in and change the temporary password on your first visit.";
+            try {
+              await navigator.clipboard.writeText(text);
+              copyButton.textContent = "Copied";
+            } catch (_) {
+              if (message) message.textContent = "Clipboard access was blocked. You can copy the password shown in the report manually.";
+            }
+          };
+        }
+        if (successes.length === 9 && failures.length === 0) {
+          button.textContent = "Reset completed";
+          const refreshButton = document.getElementById("refreshStudentListButton");
+          if (refreshButton) refreshButton.click();
+        } else {
+          button.disabled = false;
+          button.textContent = "Retry / Check reset";
+        }
+      } catch (error) {
+        console.error("Student password reset failed:", error);
+        if (message) message.textContent = "Reset failed: " + (error.message || "Please check the function logs.");
+        button.disabled = false;
+        button.textContent = "Reset temporary passwords for 9 students";
+      }
+    });
+  };
+
+
+  const loadTeacherSubmissions = async () => {
+    const target = document.getElementById("teacherSubmissionsList");
+    const status = document.getElementById("teacherSubmissionsStatus");
+    if (!target || !status) return;
+    target.innerHTML = '<p>Loading student results...</p>';
+    status.textContent = "";
+    try {
+      const { data: submissions, error } = await supabaseClient.from("exercise_submissions")
+        .select("id,student_id,exercise_id,answers,feedback,score,total_questions,auto_score,manual_score,max_score,grading_status,teacher_feedback,correction_items,motivational_message,submitted_at,graded_at")
+        .order("submitted_at", { ascending: false }).limit(500);
+      if (error) throw error;
+      if (!submissions?.length) {
+        target.innerHTML = '<p class="editor-empty">No student submissions have been received yet.</p>';
+        status.textContent = "0 submissions";
+        return;
+      }
+      const studentIds = [...new Set(submissions.map(row => row.student_id))];
+      const exerciseIds = [...new Set(submissions.map(row => row.exercise_id))];
+      const [{ data: students, error: studentsError }, { data: exercises, error: exercisesError }] = await Promise.all([
+        supabaseClient.from("student_profiles").select("id,full_name,student_code,grade,semester,class_section").in("id", studentIds),
+        supabaseClient.from("exercises").select("id,title,grade,section,question_type,content").in("id", exerciseIds)
+      ]);
+      if (studentsError) throw studentsError;
+      if (exercisesError) throw exercisesError;
+      const studentMap = new Map((students || []).map(row => [row.id, row]));
+      const exerciseMap = new Map((exercises || []).map(row => [row.id, row]));
+      const byGrade = new Map();
+      submissions.forEach(submission => {
+        const student = studentMap.get(submission.student_id) || {};
+        const exercise = exerciseMap.get(submission.exercise_id) || {};
+        const grade = Number(student.grade) || 0;
+        if (!byGrade.has(grade)) byGrade.set(grade, new Map());
+        const activityMap = byGrade.get(grade);
+        const activityKey = String(student.class_section || "Unassigned") + "::" + submission.exercise_id;
+        if (!activityMap.has(activityKey)) activityMap.set(activityKey, { exercise, rows: [] });
+        activityMap.get(activityKey).rows.push({ submission, student });
+      });
+      const gradeOrder = [...byGrade.keys()].sort((a,b) => a-b);
+      const gradeMarkup = gradeOrder.map((grade, gradeIndex) => {
+        const activities = [...byGrade.get(grade).entries()].sort((a,b) =>
+          String(a[1].exercise.title || "").localeCompare(String(b[1].exercise.title || ""))
+        );
+        const activityMarkup = activities.map(([exerciseId, group]) => {
+          const exercise = group.exercise;
+          const studentMarkup = group.rows
+            .sort((a,b) => String(a.student.full_name || "").localeCompare(String(b.student.full_name || "")))
+            .map(({submission, student}) => {
+              const state = submission.grading_status || "not_required";
+              const stateLabel = state === "pending" ? "Awaiting teacher review" : state === "graded" ? "Marked" : "Auto-marked";
+              const score = submission.score !== null && submission.score !== undefined
+                ? escapeHtml(submission.score) + (submission.max_score !== null && submission.max_score !== undefined ? " / " + escapeHtml(submission.max_score) : "")
+                : "—";
+              let questions = exercise.content || [];
+              if (typeof questions === "string") { try { questions = JSON.parse(questions); } catch (_) { questions = []; } }
+              const answerRows = Array.isArray(questions) ? questions.map((question, qIndex) => {
+                const selected = submission.answers?.[String(qIndex)];
+                const writingResponse = submission.answers?.response;
+                const feedback = Array.isArray(submission.feedback) ? submission.feedback.find(item => Number(item.index) === qIndex) : null;
+                const selectedText = writingResponse || (question.type === "short_answer" ? (selected ?? "No answer") : (Number.isInteger(Number(selected)) ? question.options?.[Number(selected)] : (selected ?? "No answer")));
+                const correctText = feedback ? (question.type === "short_answer" ? feedback.correct : (Number.isInteger(Number(feedback.correct)) ? question.options?.[Number(feedback.correct)] : null)) : null;
+                return '<div class="question-card"><strong>Q' + (qIndex + 1) + '. ' + escapeHtml(question.prompt || question.text || "") + '</strong><p>Student answer: ' + escapeHtml(selectedText ?? "No answer") + '</p>' +
+                  (correctText !== null ? '<p>Correct answer: ' + escapeHtml(correctText) + '</p><p>' + (feedback.is_correct ? '✓ Correct' : '✗ Incorrect') + '</p>' : '') + '</div>';
+              }).join("") : '<p>Answer details are not available in this format.</p>';
+              return '<details class="teacher-submission-card teacher-student-row"><summary><strong>' +
+                escapeHtml(student.full_name || "Unknown student") + '</strong><span class="teacher-student-code">' + escapeHtml(student.student_code || "") +
+                '</span><span class="teacher-student-score">' + score + '</span><span class="teacher-student-state">' + escapeHtml(stateLabel) +
+                '</span></summary><div class="teacher-submission-details"><p><strong>Submitted:</strong> ' +
+                escapeHtml(submission.submitted_at ? new Date(submission.submitted_at).toLocaleString() : "—") + '</p>' +
+                answerRows + ((submission.teacher_feedback || (Array.isArray(submission.correction_items) && submission.correction_items.length)) ? '<div class="question-card"><strong>Teacher comments</strong>' + (Array.isArray(submission.correction_items) && submission.correction_items.length ? '<ul class="result-comment-list">' + submission.correction_items.map(item => '<li>' + escapeHtml(item) + '</li>').join('') + '</ul>' : '') + (submission.teacher_feedback ? '<p>' + escapeHtml(submission.teacher_feedback) + '</p>' : '') + '</div>' : '') +
+                (state === "pending" ? '<button type="button" class="edit-exercise-button teacher-open-grading" data-open-grading="' + escapeHtml(submission.id) + '">Open marking form</button><div data-grading-host="' + escapeHtml(submission.id) + '"></div>' : '') +
+                (submission.motivational_message ? '<div class="teacher-motivation-note"><strong>Motivational message</strong><p>' + escapeHtml(submission.motivational_message) + '</p></div>' : '') +
+                '</div></details>';
+            }).join("");
+          return '<details class="teacher-activity-group"><summary><strong>Class ' + escapeHtml(group.rows[0]?.student.class_section || "Unassigned") + '</strong></summary>' +
+            '<details class="teacher-submission-card teacher-activity-group" data-results-exercise="' + escapeHtml(exerciseId) + '" data-results-grade="' + grade + '" data-results-section="' + escapeHtml(exercise.section || "") + '" data-results-type="' + escapeHtml(exercise.question_type || "") + '"><summary><strong>' + escapeHtml(exercise.title || "Untitled activity") + '</strong><span>' + group.rows.length + ' submission(s)</span></summary>' +
+            '<div class="teacher-submission-details">' + studentMarkup + '</div></details></details>';
+        }).join("");
+        const count = activities.reduce((sum, [,group]) => sum + group.rows.length, 0);
+        return '<details class="teacher-grade-group" ' + (gradeIndex === 0 ? 'open' : '') + '><summary><strong>Grade ' + escapeHtml(grade) +
+          '</strong><span>' + activities.length + ' activit(y/ies) · ' + count + ' submission(s)</span></summary>' +
+          '<div class="teacher-grade-activities">' + activityMarkup + '</div></details>';
+      }).join("");
+      target.innerHTML = '<nav id="teacherResultsBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><div id="teacherResultsHierarchy"></div><div id="teacherResultsData" hidden><div class="teacher-submission-list">' + gradeMarkup + '</div></div>';
+      const resultsNav=document.getElementById("teacherResultsHierarchy"), resultsData=document.getElementById("teacherResultsData");
+      let resultNavGrade=null,resultNavSection=null,resultNavType=null;
+      const resultRowsForGrade=g=>submissions.filter(row=>Number(studentMap.get(row.student_id)?.grade)===Number(g));
+      const renderResultGrades=()=>{
+        resultsData.hidden=true;
+        renderTeacherBreadcrumb("teacherResultsBreadcrumb",[{label:"Students Results",action:renderResultGrades},{label:"Choose a grade"}]);
+        const grades=[...new Set(submissions.map(row=>Number(studentMap.get(row.student_id)?.grade)||0))].sort((a,b)=>a-b);
+        resultsNav.innerHTML='<div class="all-exercises-grid">'+grades.map(g=>'<button class="type-card all-exercises-large-card" data-result-grade="'+g+'"><span class="type-number">'+g+'</span><span><strong>Grade '+g+'</strong><small>'+resultRowsForGrade(g).length+' submission(s)</small></span></button>').join("")+'</div>';
+      };
+      const renderResultSections=g=>{
+        resultNavGrade=g;resultsData.hidden=true;
+        renderTeacherBreadcrumb("teacherResultsBreadcrumb",[{label:"Students Results",action:renderResultGrades},{label:"Grade "+g},{label:"Choose a section"}]);
+        const rows=resultRowsForGrade(g),sections=[...new Set(rows.map(row=>exerciseMap.get(row.exercise_id)?.section).filter(Boolean))].sort();
+        resultsNav.innerHTML='<div class="all-exercises-grid">'+sections.map(section=>'<button class="type-card all-exercises-large-card" data-result-section="'+escapeHtml(section)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(section)+'</strong></span></button>').join("")+'</div>';
+      };
+      const renderResultTypes=(section)=>{
+        resultNavSection=section;resultsData.hidden=true;
+        renderTeacherBreadcrumb("teacherResultsBreadcrumb",[{label:"Students Results",action:renderResultGrades},{label:"Grade "+resultNavGrade,action:()=>renderResultSections(resultNavGrade)},{label:section},{label:"Choose a type"}]);
+        const rows=resultRowsForGrade(resultNavGrade).filter(row=>exerciseMap.get(row.exercise_id)?.section===section),types=[...new Set(rows.map(row=>exerciseMap.get(row.exercise_id)?.question_type).filter(Boolean))].sort();
+        resultsNav.innerHTML='<div class="all-exercises-grid">'+types.map(type=>'<button class="type-card all-exercises-large-card" data-result-type="'+escapeHtml(type)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(type)+'</strong></span></button>').join("")+'</div>';
+      };
+      const renderResultActivities=(type)=>{
+        resultNavType=type;resultsData.hidden=true;
+        renderTeacherBreadcrumb("teacherResultsBreadcrumb",[{label:"Students Results",action:renderResultGrades},{label:"Grade "+resultNavGrade,action:()=>renderResultSections(resultNavGrade)},{label:resultNavSection,action:()=>renderResultTypes(resultNavSection)},{label:type}]);
+        const rows=resultRowsForGrade(resultNavGrade).filter(row=>{const ex=exerciseMap.get(row.exercise_id)||{};return ex.section===resultNavSection&&ex.question_type===type;});
+        const ids=[...new Set(rows.map(row=>row.exercise_id))];
+        resultsNav.innerHTML='<div class="all-exercises-activity-list">'+ids.map(id=>{const ex=exerciseMap.get(id)||{};return '<button class="exercise-row" data-result-activity="'+escapeHtml(id)+'"><strong>'+escapeHtml(ex.title||"Untitled activity")+'</strong><small>'+rows.filter(row=>row.exercise_id===id).length+' submission(s)</small></button>';}).join("")+'</div>';
+      };
+      const showResultActivity=id=>{
+        resultsNav.innerHTML="";resultsData.hidden=false;
+        resultsData.querySelectorAll("[data-results-exercise]").forEach(node=>{node.hidden=node.dataset.resultsExercise!==id;if(!node.hidden)node.open=true;});
+        resultsData.querySelectorAll(".teacher-activity-group:not([data-results-exercise])").forEach(node=>{node.hidden=!node.querySelector('[data-results-exercise="'+id+'"]');if(!node.hidden)node.open=true;});
+        resultsData.querySelectorAll(".teacher-grade-group").forEach(node=>{node.hidden=node.querySelector('[data-results-exercise="'+id+'"]')===null;if(!node.hidden)node.open=true;});
+        const ex=exerciseMap.get(id)||{};
+        renderTeacherBreadcrumb("teacherResultsBreadcrumb",[{label:"Students Results",action:renderResultGrades},{label:"Grade "+resultNavGrade,action:()=>renderResultSections(resultNavGrade)},{label:resultNavSection,action:()=>renderResultTypes(resultNavSection)},{label:resultNavType,action:()=>renderResultActivities(resultNavType)},{label:ex.title||"Activity"}]);
+      };
+      resultsNav.onclick=event=>{
+        const g=event.target.closest("[data-result-grade]");if(g){renderResultSections(Number(g.dataset.resultGrade));return;}
+        const sec=event.target.closest("[data-result-section]");if(sec){renderResultTypes(sec.dataset.resultSection);return;}
+        const type=event.target.closest("[data-result-type]");if(type){renderResultActivities(type.dataset.resultType);return;}
+        const activity=event.target.closest("[data-result-activity]");if(activity)showResultActivity(activity.dataset.resultActivity);
+      };
+      renderResultGrades();
+      status.textContent = submissions.length + " submission(s), grouped by grade.";
+
+      const generalCommentOptions = [
+        { en: "Develop your ideas more fully.", ar: "طوّر أفكارك بشكل أكثر تفصيلًا." },
+        { en: "Add relevant details and examples to support your points.", ar: "أضف تفاصيل وأمثلة مناسبة لدعم أفكارك." },
+        { en: "Answer the task more clearly and stay on topic.", ar: "أجب عن المطلوب بوضوح أكبر والتزم بالموضوع." },
+        { en: "Use a wider range of vocabulary.", ar: "استخدم مجموعة أوسع من المفردات." },
+        { en: "Choose words and expressions more accurately.", ar: "اختر الكلمات والتعبيرات بدقة أكبر." },
+        { en: "Check your spelling carefully.", ar: "راجع تهجئة الكلمات بعناية." },
+        { en: "Pay attention to grammar and verb tenses.", ar: "انتبه إلى القواعد وأزمنة الأفعال." },
+        { en: "Write complete and well-structured sentences.", ar: "اكتب جملًا مكتملة ومنظمة بشكل جيد." },
+        { en: "Organise your ideas in a clear and logical order.", ar: "رتّب أفكارك ترتيبًا واضحًا ومنطقيًا." },
+        { en: "Use linking words and punctuation appropriately.", ar: "استخدم أدوات الربط وعلامات الترقيم بشكل مناسب." }
+      ];
+      const evaluativeCommentOptions = [
+        { en: "Your writing is clear and well-organised.", ar: "كتابتك واضحة ومنظمة جيدًا." },
+        { en: "You have expressed your opinion clearly.", ar: "لقد عبّرت عن رأيك بوضوح." },
+        { en: "You have given good reasons to support your opinion.", ar: "قدمت أسبابًا جيدة لدعم رأيك." },
+        { en: "Your ideas need more explanation and examples.", ar: "أفكارك تحتاج إلى مزيد من الشرح والأمثلة." },
+        { en: "Try to use a wider range of vocabulary.", ar: "حاول استخدام مفردات أكثر تنوعًا." },
+        { en: "Pay more attention to grammar and sentence structure.", ar: "اهتم أكثر بالقواعد وبناء الجمل." },
+        { en: "Check your spelling and punctuation carefully.", ar: "راجع الإملاء وعلامات الترقيم بعناية." },
+        { en: "Use linking words to connect your ideas.", ar: "استخدم أدوات الربط لربط أفكارك." },
+        { en: "You need to organise your paragraphs more effectively.", ar: "تحتاج إلى تنظيم فقراتك بصورة أفضل." },
+        { en: "Keep practising to improve your writing skills.", ar: "واصل التدريب لتحسين مهارات الكتابة." }
+      ];
+      const narrativeCommentOptions = [
+        { en: "Your story is interesting and enjoyable to read.", ar: "قصتك ممتعة ومثيرة للاهتمام." },
+        { en: "You have organised the events in a clear order.", ar: "لقد رتبت الأحداث بوضوح وتسلسل جيد." },
+        { en: "You have used past tenses correctly.", ar: "استخدمت أزمنة الماضي بصورة صحيحة." },
+        { en: "Your story needs more details and descriptions.", ar: "قصتك تحتاج إلى مزيد من التفاصيل والأوصاف." },
+        { en: "Try to make the beginning of your story more interesting.", ar: "حاول أن تجعل بداية قصتك أكثر تشويقًا." },
+        { en: "You need to develop the main events more clearly.", ar: "تحتاج إلى تطوير الأحداث الرئيسية بصورة أوضح." },
+        { en: "Use time expressions to connect the events.", ar: "استخدم تعبيرات الزمن للربط بين الأحداث." },
+        { en: "Your story needs a clearer climax or main problem.", ar: "قصتك تحتاج إلى ذروة أو مشكلة رئيسية أكثر وضوحًا." },
+        { en: "Check your grammar, spelling and punctuation.", ar: "راجع القواعد والإملاء وعلامات الترقيم." },
+        { en: "Try to write a stronger ending to your story.", ar: "حاول كتابة نهاية أقوى لقصتك." }
+      ];
+      const motivationOptions = [
+        { range: "1–2", en: "Don't give up! Keep practising, and you will improve.", ar: "لا تستسلم! واصل التدريب وستتحسن." },
+        { range: "3–4", en: "You can do better. Keep trying!", ar: "يمكنك تقديم الأفضل. استمر في المحاولة!" },
+        { range: "5–6", en: "Good effort! You are making progress.", ar: "مجهود جيد! أنت تحقق تقدمًا." },
+        { range: "7–8", en: "Very good work! Keep up the good effort.", ar: "عمل جيد جدًا! واصل هذا المجهود." },
+        { range: "9–10", en: "Excellent work! You should be proud of yourself.", ar: "عمل ممتاز! من حقك أن تفخر بنفسك." }
+      ];
+
+      target.onclick = event => {
+        const openButton = event.target.closest("[data-open-grading]");
+        if (!openButton) return;
+        const submission = submissions.find(row => row.id === openButton.dataset.openGrading);
+        const host = target.querySelector('[data-grading-host="' + openButton.dataset.openGrading + '"]');
+        if (!submission || !host) return;
+        const selectedItems = Array.isArray(submission.correction_items) ? submission.correction_items : [];
+        const autoScore = Number(submission.auto_score || 0);
+        const linkedExercise = exerciseMap.get(submission.exercise_id) || {};
+        const isGrade12Writing = Number(linkedExercise.grade) === 12 && linkedExercise.section === "Writing";
+        const commentOptions = isGrade12Writing
+          ? (linkedExercise.question_type === "Narrative Writing" ? narrativeCommentOptions : evaluativeCommentOptions)
+          : generalCommentOptions;
+        const motivationForScore = score => {
+          const value = Number(score);
+          const band = value <= 2 ? 0 : value <= 4 ? 1 : value <= 6 ? 2 : value <= 8 ? 3 : 4;
+          const item = motivationOptions[band];
+          return item.en + " — " + item.ar;
+        };
+        const currentManualScore = submission.manual_score ?? "";
+        const currentMotivation = submission.motivational_message || (isGrade12Writing && currentManualScore !== "" ? motivationForScore(currentManualScore) : "");
+        host.innerHTML = `
+          <form class="teacher-grading-form" data-grading-form="${escapeHtml(submission.id)}">
+            <h4>Teacher marking</h4>
+            <p class="grading-auto-score">Automatic score already earned: <strong>${autoScore}</strong></p>
+            <div class="grading-score-grid">
+              <label>Total maximum score
+                <input type="number" min="1" max="1000" step="0.5" data-grade-max value="${escapeHtml(submission.max_score ?? submission.total_questions ?? 10)}" required>
+              </label>
+              <label>Manual score
+                <input type="number" min="0" max="1000" step="0.5" data-grade-manual value="${submission.manual_score === null || submission.manual_score === undefined ? "" : escapeHtml(submission.manual_score)}" required>
+              </label>
+            </div>
+            <label class="grading-field-label">Motivational message / رسالة تشجيعية
+              <select data-grade-motivation>
+                <option value="">Choose a message / اختر رسالة</option>
+${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en + " — " + item.ar) : [
+                  "Excellent effort! Keep it up. — مجهود ممتاز، استمر.",
+                  "Good work. Keep practising. — عمل جيد، واصل التدريب.",
+                  "You are making progress. — أنت تتقدم، استمر.",
+                  "Well done! Focus on the corrections. — أحسنت، ركّز على التصحيحات.",
+                  "Keep trying. You can do better. — استمر في المحاولة، يمكنك تقديم الأفضل."
+                ]).map(message => {
+                  const value = isGrade12Writing ? message.slice(message.indexOf(": ") + 2) : message;
+                  return '<option value="' + escapeHtml(value) + '" ' + (currentMotivation === value ? "selected" : "") + '>' + escapeHtml(message) + '</option>';
+                }).join("")}
+              </select>
+            </label>
+            <fieldset class="grading-checklist">
+              <legend>Teacher comments / تعليقات المعلم (choose one or more)</legend>
+              ${commentOptions.map(phrase => '<label><input type="checkbox" data-grade-comment value="' + escapeHtml(phrase.en) + '" ' + (selectedItems.includes(phrase.en) ? "checked" : "") + '><span>' + escapeHtml(phrase.en) + '<br><span lang="ar" dir="rtl">' + escapeHtml(phrase.ar) + '</span></span></label>').join("")}
+            </fieldset>
+            <label class="grading-field-label">Additional comment (optional) / تعليق إضافي
+              <textarea data-grade-feedback rows="2" placeholder="Add a personal comment if needed">${escapeHtml(submission.teacher_feedback || "")}</textarea>
+            </label>
+            <div class="grading-actions">
+              <button type="submit" class="edit-exercise-button" data-grade-action="draft">Save draft</button>
+              <button type="submit" class="teacher-submit" data-grade-action="approve">Approve and release result</button>
+            </div>
+            <p class="grading-save-status" role="status"></p>
+          </form>`;
+        if (isGrade12Writing) {
+          const scoreInput = host.querySelector("[data-grade-manual]");
+          const motivationSelect = host.querySelector("[data-grade-motivation]");
+          scoreInput?.addEventListener("input", () => {
+            const nextMessage = motivationForScore(scoreInput.value);
+            if (Array.from(motivationSelect?.options || []).some(option => option.value === nextMessage)) motivationSelect.value = nextMessage;
+          });
+        }
+        openButton.hidden = true;
+      };
+
+      target.onsubmit = async event => {
+        const form = event.target.closest("[data-grading-form]");
+        if (!form) return;
+        event.preventDefault();
+        const action = event.submitter?.dataset.gradeAction || "draft";
+        const submissionId = form.dataset.gradingForm;
+        const statusBox = form.querySelector(".grading-save-status");
+        const buttons = [...form.querySelectorAll("button[type='submit']")];
+        const manualScore = Number(form.querySelector("[data-grade-manual]")?.value);
+        const maxScore = Number(form.querySelector("[data-grade-max]")?.value);
+        const feedbackText = form.querySelector("[data-grade-feedback]")?.value.trim() || "";
+        const motivation = form.querySelector("[data-grade-motivation]")?.value || "";
+        const correctionItems = [...form.querySelectorAll("[data-grade-comment]:checked")].map(input => input.value);
+        const submission = submissions.find(row => row.id === submissionId);
+        if (!submission) { statusBox.textContent = "Submission not found. Refresh the results list."; return; }
+        const autoScore = Number(submission.auto_score || 0);
+        if (!Number.isFinite(manualScore) || manualScore < 0 || !Number.isFinite(maxScore) || maxScore <= 0) {
+          statusBox.textContent = "Enter a valid manual score and total maximum score.";
+          return;
+        }
+        if (autoScore + manualScore > maxScore) {
+          statusBox.textContent = "The combined score cannot exceed the total maximum score.";
+          return;
+        }
+        if (action === "approve" && !motivation) {
+          statusBox.textContent = "Choose a motivational message before approving the result.";
+          return;
+        }
+        buttons.forEach(button => { button.disabled = true; });
+        statusBox.textContent = action === "approve" ? "Approving result..." : "Saving draft...";
+        try {
+          const { data: sessionData } = await supabaseClient.auth.getSession();
+          const teacher = sessionData.session?.user;
+          if (!teacher || teacher.email?.toLowerCase() !== TEACHER_EMAIL) {
+            throw new Error("Only the authorised teacher can mark submissions.");
+          }
+          const updateValues = {
+            manual_score: manualScore,
+            max_score: maxScore,
+            teacher_feedback: feedbackText || null,
+            correction_items: correctionItems,
+            motivational_message: motivation || null
+          };
+          if (action === "approve") {
+            updateValues.score = autoScore + manualScore;
+            updateValues.grading_status = "graded";
+            updateValues.graded_at = new Date().toISOString();
+            updateValues.graded_by = teacher.id;
+          } else {
+            updateValues.score = null;
+            updateValues.grading_status = "pending";
+            updateValues.graded_at = null;
+            updateValues.graded_by = null;
+          }
+          const { data, error } = await supabaseClient.from("exercise_submissions")
+            .update(updateValues).eq("id", submissionId).select("id").single();
+          if (error) throw error;
+          if (!data?.id) throw new Error("The database did not confirm the saved marking.");
+          statusBox.textContent = action === "approve"
+            ? "Result approved and saved. The student can see it on the website."
+            : "Draft saved. The result is still hidden from the student.";
+          if (action === "approve") {
+            await loadTeacherSubmissions();
+            const portfolioPanel = document.getElementById("teacherStudentPortfoliosPanel");
+            if (portfolioPanel && !portfolioPanel.hidden) await loadStudentPortfolios();
+          } else {
+            submission.manual_score = manualScore;
+            submission.max_score = maxScore;
+            submission.teacher_feedback = feedbackText;
+            submission.correction_items = correctionItems;
+            submission.motivational_message = motivation;
+          }
+        } catch (saveError) {
+          console.error("Teacher marking save failed:", saveError);
+          statusBox.textContent = saveError.message || "Could not save the marking. Please try again.";
+          buttons.forEach(button => { button.disabled = false; });
+        }
+      };
+    } catch (error) {
+      console.error("Unable to load student submissions:", error);
+      target.innerHTML = '<p class="editor-error">Unable to load student results. Please refresh and try again.</p>';
+      status.textContent = error.message || "Loading failed.";
+    }
+  };
+
+  const loadStudentPortfolios = async () => {
+    const target = document.getElementById("teacherStudentPortfoliosList");
+    const status = document.getElementById("teacherStudentPortfoliosStatus");
+    if (!target || !status) return;
+    target.innerHTML = '<p>Loading student portfolios...</p>';
+    status.textContent = "";
+    try {
+      const [{ data: students, error: studentsError }] = await Promise.all([
+        supabaseClient.from("student_profiles")
+          .select("id,full_name,student_code,grade,semester")
+          .order("full_name", { ascending: true }).limit(1000)
+      ]);
+      if (studentsError) throw studentsError;
+      let submissions = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data: batch, error } = await supabaseClient.from("exercise_submissions")
+          .select("id,student_id,exercise_id,answers,feedback,score,total_questions,max_score,grading_status,teacher_feedback,submitted_at,graded_at")
+          .order("submitted_at", { ascending: false }).range(offset, offset + 499);
+        if (error) throw error;
+        submissions = submissions.concat(batch || []);
+        if (!batch || batch.length < 500) break;
+      }
+      const exerciseIds = [...new Set(submissions.map(row => row.exercise_id))];
+      let exercises = [];
+      if (exerciseIds.length) {
+        const { data, error } = await supabaseClient.from("exercises")
+          .select("id,title,section,question_type,content").in("id", exerciseIds);
+        if (error) throw error;
+        exercises = data || [];
+      }
+      const exerciseMap = new Map(exercises.map(row => [row.id, row]));
+      const submissionsByStudent = new Map();
+      submissions.forEach(row => {
+        if (!submissionsByStudent.has(row.student_id)) submissionsByStudent.set(row.student_id, []);
+        submissionsByStudent.get(row.student_id).push(row);
+      });
+      const portfolioData = new Map();
+      const gradeGroups = new Map();
+      (students || []).forEach(student => {
+        const grade = Number(student.grade) || 0;
+        if (!gradeGroups.has(grade)) gradeGroups.set(grade, []);
+        const rows = submissionsByStudent.get(student.id) || [];
+        const scored = rows.filter(row => row.score !== null && row.score !== undefined);
+        const earned = scored.reduce((sum,row) => sum + Number(row.score || 0), 0);
+        const possible = scored.reduce((sum,row) => sum + Number(row.max_score ?? row.total_questions ?? 0), 0);
+        const pending = rows.filter(row => row.grading_status === "pending").length;
+        const summary = {
+          total: rows.length,
+          pending,
+          marked: rows.filter(row => row.grading_status === "graded").length,
+          scored: scored.length,
+          percentage: possible > 0 ? Math.round((earned / possible) * 100) : null
+        };
+        portfolioData.set(student.id, { student, rows, summary });
+        gradeGroups.get(grade).push({ student, rows, summary });
+      });
+      const gradeOrder = [...gradeGroups.keys()].sort((a,b) => {
+        const preferred = [9,10,11,12];
+        const ai = preferred.indexOf(a), bi = preferred.indexOf(b);
+        if (ai !== -1 && bi !== -1) return ai - bi;
+        if (ai !== -1) return -1;
+        if (bi !== -1) return 1;
+        return a-b;
+      });
+      const renderAnswers = (submission, exercise) => {
+        let questions = exercise?.content || [];
+        if (typeof questions === "string") { try { questions = JSON.parse(questions); } catch (_) { questions = []; } }
+        if (!Array.isArray(questions) || !questions.length) return '<p>Answer details are not available for this activity.</p>';
+        return questions.map((question, qIndex) => {
+          const selected = submission.answers?.[String(qIndex)];
+          const writingResponse = submission.answers?.response;
+          const feedback = Array.isArray(submission.feedback) ? submission.feedback.find(item => Number(item.index) === qIndex) : null;
+          const selectedText = writingResponse || (question.type === "short_answer" ? (selected ?? "No answer") : (Number.isInteger(Number(selected)) ? question.options?.[Number(selected)] : (selected ?? "No answer")));
+          const correctText = feedback ? (question.type === "short_answer" ? feedback.correct : (Number.isInteger(Number(feedback.correct)) ? question.options?.[Number(feedback.correct)] : null)) : null;
+          return '<div class="question-card"><strong>Q' + (qIndex + 1) + '. ' + escapeHtml(question.prompt || question.text || "") +
+            '</strong><p>Student answer: ' + escapeHtml(selectedText ?? "No answer") + '</p>' +
+            (correctText !== null ? '<p>Correct answer: ' + escapeHtml(correctText) + '</p><p>' + (feedback.is_correct ? '✓ Correct' : '✗ Incorrect') + '</p>' : '') +
+            '</div>';
+        }).join("");
+      };
+      const gradeMarkup = gradeOrder.map((grade, gradeIndex) => {
+        const learners = gradeGroups.get(grade).sort((a,b) => String(a.student.full_name || "").localeCompare(String(b.student.full_name || "")));
+        const learnerMarkup = learners.map(({student, rows, summary}) => {
+          const activities = rows.map(submission => {
+            const exercise = exerciseMap.get(submission.exercise_id) || {};
+            const state = submission.grading_status || "not_required";
+            const stateLabel = state === "pending" ? "Awaiting teacher review" : state === "graded" ? "Marked" : "Auto-marked";
+            const score = submission.score !== null && submission.score !== undefined
+              ? escapeHtml(submission.score) + " / " + escapeHtml(submission.max_score ?? submission.total_questions ?? "—") : "—";
+            return { submission, exercise, stateLabel, score };
+          });
+          const activityMarkup = activities.map(({submission,exercise,stateLabel,score}) =>
+            '<details class="teacher-portfolio-activity" data-portfolio-exercise="' + escapeHtml(exercise.id) + '" data-portfolio-grade="' + Number(student.grade) + '" data-portfolio-section="' + escapeHtml(exercise.section || "") + '" data-portfolio-type="' + escapeHtml(exercise.question_type || "") + '"><summary><strong>' + escapeHtml(exercise.title || "Untitled activity") +
+            '</strong><span>' + score + '</span><span class="teacher-student-state">' + escapeHtml(stateLabel) +
+            '</span></summary><div class="teacher-submission-details"><p>' + escapeHtml(exercise.section || "") +
+            ' · ' + escapeHtml(exercise.question_type || "") + ' · ' +
+            escapeHtml(submission.submitted_at ? new Date(submission.submitted_at).toLocaleString() : "—") +
+            '</p>' + renderAnswers(submission, exercise) +
+            (submission.teacher_feedback ? '<div class="question-card"><strong>Teacher feedback</strong><p>' + escapeHtml(submission.teacher_feedback) + '</p></div>' : '') +
+            '</div></details>'
+          ).join("");
+          return '<details class="teacher-student-row teacher-portfolio-student"><summary><strong>' +
+            escapeHtml(student.full_name || "Unnamed student") + '</strong><span class="teacher-student-code">' +
+            escapeHtml(student.student_code || "") + '</span><span class="teacher-student-score">' +
+            summary.total + ' activity(s)</span></summary><div class="teacher-submission-details">' +
+            '<div class="teacher-portfolio-summary"><span>Submitted: <strong>' + summary.total +
+            '</strong></span><span>Awaiting marking: <strong>' + summary.pending +
+            '</strong></span><span>Marked: <strong>' + summary.marked +
+            '</strong></span><span>Recorded score rate: <strong>' +
+            (summary.percentage === null ? "—" : summary.percentage + "%") +
+            '</strong></span></div><button type="button" class="edit-exercise-button teacher-print-report" data-print-student-report="' +
+            escapeHtml(student.id) + '">Print student report / Save as PDF</button>' +
+            (activityMarkup || '<p class="editor-empty">This student has no submitted activities yet.</p>') +
+            '</div></details>';
+        }).join("");
+        return '<details class="teacher-grade-group" ' + (gradeIndex === 0 ? 'open' : '') +
+          '><summary><strong>Grade ' + escapeHtml(grade) + '</strong><span>' + learners.length +
+          ' student(s)</span></summary><div class="teacher-grade-activities">' + learnerMarkup + '</div></details>';
+      }).join("");
+      target.innerHTML = '<nav id="teacherPortfoliosBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><div id="teacherPortfoliosHierarchy"></div><div id="teacherPortfoliosData" hidden>' + (gradeMarkup || '<p class="editor-empty">No student accounts found.</p>') + '</div>';
+      const portfoliosNav=document.getElementById("teacherPortfoliosHierarchy"),portfoliosData=document.getElementById("teacherPortfoliosData");
+      let portfolioGrade=null,portfolioSection=null,portfolioType=null;
+      const portfolioRowsForGrade=g=>submissions.filter(row=>Number((students||[]).find(st=>st.id===row.student_id)?.grade)===Number(g));
+      const renderPortfolioGrades=()=>{
+        portfoliosData.hidden=true;
+        renderTeacherBreadcrumb("teacherPortfoliosBreadcrumb",[{label:"Students Portfolios",action:renderPortfolioGrades},{label:"Choose a grade"}]);
+        const grades=[...new Set((students||[]).map(st=>Number(st.grade)||0))].sort((a,b)=>a-b);
+        portfoliosNav.innerHTML='<div class="all-exercises-grid">'+grades.map(g=>'<button class="type-card all-exercises-large-card" data-portfolio-grade="'+g+'"><span class="type-number">'+g+'</span><span><strong>Grade '+g+'</strong><small>'+portfolioRowsForGrade(g).length+' submitted activity record(s)</small></span></button>').join("")+'</div>';
+      };
+      const renderPortfolioSections=g=>{
+        portfolioGrade=g;portfoliosData.hidden=true;
+        renderTeacherBreadcrumb("teacherPortfoliosBreadcrumb",[{label:"Students Portfolios",action:renderPortfolioGrades},{label:"Grade "+g},{label:"Choose a section"}]);
+        const rows=portfolioRowsForGrade(g),sections=[...new Set(rows.map(row=>exerciseMap.get(row.exercise_id)?.section).filter(Boolean))].sort();
+        portfoliosNav.innerHTML='<div class="all-exercises-grid">'+sections.map(section=>'<button class="type-card all-exercises-large-card" data-portfolio-section="'+escapeHtml(section)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(section)+'</strong></span></button>').join("")+'</div>';
+      };
+      const renderPortfolioTypes=section=>{
+        portfolioSection=section;portfoliosData.hidden=true;
+        renderTeacherBreadcrumb("teacherPortfoliosBreadcrumb",[{label:"Students Portfolios",action:renderPortfolioGrades},{label:"Grade "+portfolioGrade,action:()=>renderPortfolioSections(portfolioGrade)},{label:section},{label:"Choose a type"}]);
+        const rows=portfolioRowsForGrade(portfolioGrade).filter(row=>exerciseMap.get(row.exercise_id)?.section===section),types=[...new Set(rows.map(row=>exerciseMap.get(row.exercise_id)?.question_type).filter(Boolean))].sort();
+        portfoliosNav.innerHTML='<div class="all-exercises-grid">'+types.map(type=>'<button class="type-card all-exercises-large-card" data-portfolio-type="'+escapeHtml(type)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(type)+'</strong></span></button>').join("")+'</div>';
+      };
+      const renderPortfolioActivities=type=>{
+        portfolioType=type;portfoliosData.hidden=true;
+        renderTeacherBreadcrumb("teacherPortfoliosBreadcrumb",[{label:"Students Portfolios",action:renderPortfolioGrades},{label:"Grade "+portfolioGrade,action:()=>renderPortfolioSections(portfolioGrade)},{label:portfolioSection,action:()=>renderPortfolioTypes(portfolioSection)},{label:type}]);
+        const rows=portfolioRowsForGrade(portfolioGrade).filter(row=>{const ex=exerciseMap.get(row.exercise_id)||{};return ex.section===portfolioSection&&ex.question_type===type;});
+        const ids=[...new Set(rows.map(row=>row.exercise_id))];
+        portfoliosNav.innerHTML='<div class="all-exercises-activity-list">'+ids.map(id=>{const ex=exerciseMap.get(id)||{};return '<button class="exercise-row" data-portfolio-activity="'+escapeHtml(id)+'"><strong>'+escapeHtml(ex.title||"Untitled activity")+'</strong><small>'+rows.filter(row=>row.exercise_id===id).length+' student submission(s)</small></button>';}).join("")+'</div>';
+      };
+      const showPortfolioActivity=id=>{
+        portfoliosNav.innerHTML="";portfoliosData.hidden=false;
+        portfoliosData.querySelectorAll("[data-portfolio-exercise]").forEach(node=>{node.hidden=node.dataset.portfolioExercise!==id;});
+        portfoliosData.querySelectorAll(".teacher-portfolio-student").forEach(node=>{node.hidden=!node.querySelector('[data-portfolio-exercise="'+id+'"]');});
+        portfoliosData.querySelectorAll(".teacher-grade-group").forEach(node=>{node.hidden=node.querySelector('[data-portfolio-exercise="'+id+'"]')===null;if(!node.hidden)node.open=true;});
+        const ex=exerciseMap.get(id)||{};
+        renderTeacherBreadcrumb("teacherPortfoliosBreadcrumb",[{label:"Students Portfolios",action:renderPortfolioGrades},{label:"Grade "+portfolioGrade,action:()=>renderPortfolioSections(portfolioGrade)},{label:portfolioSection,action:()=>renderPortfolioTypes(portfolioSection)},{label:portfolioType,action:()=>renderPortfolioActivities(portfolioType)},{label:ex.title||"Activity"}]);
+      };
+      portfoliosNav.onclick=event=>{
+        const g=event.target.closest("[data-portfolio-grade]");if(g){renderPortfolioSections(Number(g.dataset.portfolioGrade));return;}
+        const sec=event.target.closest("[data-portfolio-section]");if(sec){renderPortfolioTypes(sec.dataset.portfolioSection);return;}
+        const type=event.target.closest("[data-portfolio-type]");if(type){renderPortfolioActivities(type.dataset.portfolioType);return;}
+        const activity=event.target.closest("[data-portfolio-activity]");if(activity)showPortfolioActivity(activity.dataset.portfolioActivity);
+      };
+      renderPortfolioGrades();
+      status.textContent = (students || []).length + " student portfolio(s) · " + submissions.length + " submitted activity record(s).";
+      target.onclick = event => {
+        const button = event.target.closest("[data-print-student-report]");
+        if (!button) return;
+        const record = portfolioData.get(button.dataset.printStudentReport);
+        if (!record) return;
+        const { student, rows, summary } = record;
+        const reportRows = rows.map(submission => {
+          const exercise = exerciseMap.get(submission.exercise_id) || {};
+          const state = submission.grading_status === "pending" ? "Awaiting teacher review" :
+            submission.grading_status === "graded" ? "Marked" : "Auto-marked";
+          const score = submission.score !== null && submission.score !== undefined
+            ? String(submission.score) + " / " + String(submission.max_score ?? submission.total_questions ?? "—") : "Not available";
+          return '<tr><td>' + escapeHtml(exercise.title || "Untitled activity") + '</td><td>' +
+            escapeHtml(exercise.section || "") + '</td><td>' +
+            escapeHtml(submission.submitted_at ? new Date(submission.submitted_at).toLocaleDateString() : "—") +
+            '</td><td>' + escapeHtml(score) + '</td><td>' + escapeHtml(state) + '</td></tr>';
+        }).join("");
+        const printWindow = window.open("", "_blank");
+        if (!printWindow) { alert("Please allow pop-ups to print the student report."); return; }
+        printWindow.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Student Portfolio</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#202b40}h1{margin-bottom:4px}p{color:#596579}.summary{display:flex;gap:20px;flex-wrap:wrap;margin:24px 0}.summary div{border:1px solid #dce2eb;padding:12px;border-radius:8px}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #dce2eb;padding:10px;text-align:left;font-size:13px}th{background:#f2f5fa}@media print{body{padding:0}}</style></head><body><h1>Student Activity Report</h1><p>English Check · Generated ' +
+          escapeHtml(new Date().toLocaleDateString()) + '</p><h2>' + escapeHtml(student.full_name || "") +
+          '</h2><p>Student code: ' + escapeHtml(student.student_code || "") + ' · Grade ' +
+          escapeHtml(student.grade) + ' · Semester ' + escapeHtml(student.semester) +
+          '</p><div class="summary"><div>Activities submitted: <strong>' + summary.total +
+          '</strong></div><div>Awaiting marking: <strong>' + summary.pending +
+          '</strong></div><div>Marked: <strong>' + summary.marked +
+          '</strong></div><div>Recorded score rate: <strong>' +
+          (summary.percentage === null ? "—" : summary.percentage + "%") +
+          '</strong></div></div><h3>Activity record</h3><table><thead><tr><th>Activity</th><th>Section</th><th>Date</th><th>Score</th><th>Status</th></tr></thead><tbody>' +
+          (reportRows || '<tr><td colspan="5">No submitted activities yet.</td></tr>') +
+          '</tbody></table></body></html>');
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.print();
+      };
+    } catch (error) {
+      console.error("Unable to load student portfolios:", error);
+      target.innerHTML = '<p class="editor-error">Unable to load student portfolios. Please refresh and try again.</p>';
+      status.textContent = error.message || "Loading failed.";
+    }
+  };
+
+  const showTeacherPanel = (email) => {
+    allExercisesReturnToList = false; deletedItemsReturnToList = false;
+    teacherSessionActive = true; currentStudentProfile = null; setStudentHeader();
+    setView(`
+      <button class="back-link" data-action="home">← Back to home</button>
+      <div class="teacher-panel">
+        <p class="eyebrow">ENGLISH CHECK · ADMINISTRATION</p>
+        <h2 class="view-title">Teacher Panel</h2>
+        <p class="view-description">Signed in as <strong>${escapeHtml(email)}</strong></p>
+        <div class="teacher-tools-heading"><div><h3>Exercise management</h3><p>Create, edit and publish exercises. Answer keys remain in a separate protected table.</p></div>
+        <div class="teacher-dashboard-grid">
+          <button type="button" class="teacher-dashboard-card teacher-dashboard-add" id="addExerciseButton"><span class="teacher-dashboard-icon">＋</span><strong>Add Exercise</strong><small>Create a new exercise</small></button>
+          <button type="button" class="teacher-dashboard-card" id="editExerciseButton"><span class="teacher-dashboard-icon">✎</span><strong>Edit Exercise</strong><small>Find an activity by grade, section and type</small></button>
+          <button type="button" class="teacher-dashboard-card" id="deletedItemsButton"><span class="teacher-dashboard-icon">▤</span><strong>Deleted Items</strong><small>Review and restore exercises</small></button>
+           <button type="button" class="teacher-dashboard-card" id="practiceZoneButton"><span class="teacher-dashboard-icon">▦</span><strong>Practice Zone</strong><small>Browse grades, sections and exercises</small></button>
+          <button type="button" class="teacher-dashboard-card" id="showTeacherSubmissionsButton"><span class="teacher-dashboard-icon">▤</span><strong>Student Results &amp; Submissions</strong><small>Review student work and scores</small></button>
+          <button type="button" class="teacher-dashboard-card" id="showStudentPortfoliosButton"><span class="teacher-dashboard-icon">▣</span><strong>Student Portfolios &amp; Reports</strong><small>View student portfolios and reports</small></button>
+          <button type="button" class="teacher-dashboard-card" id="previewAsStudentButton"><span class="teacher-dashboard-icon">◉</span><strong>Preview as Student</strong><small>See the student learning view</small></button>
+          <button type="button" class="teacher-dashboard-card" id="toggleManualStudentPanelButton"><span class="teacher-dashboard-icon">＋</span><strong>Add Students</strong><small>Add student accounts manually</small></button>
+          <button type="button" class="teacher-dashboard-card" id="toggleStudentImportButton"><span class="teacher-dashboard-icon">⇧</span><strong>Import Students from Excel</strong><small>Import a student list</small></button>
+          <button type="button" class="teacher-dashboard-card" id="toggleStudentListButton"><span class="teacher-dashboard-icon">☷</span><strong>Student List</strong><small>View and manage student accounts</small></button>
+          <div class="teacher-dashboard-card teacher-dashboard-future" aria-label="Reserved for a future feature"><span class="teacher-dashboard-icon">＋</span><strong>Future Addition</strong><small>Reserved for a future feature</small></div>
+          <div class="teacher-dashboard-card teacher-dashboard-future" aria-label="Reserved for a future feature"><span class="teacher-dashboard-icon">＋</span><strong>Future Addition</strong><small>Reserved for a future feature</small></div>
+        </div></div></div><div id="manualStudentPanel" class="student-import-panel" hidden><h3>Add students manually</h3><p>Enter one student name per line, then select the grade and semester. Student codes and temporary passwords will be generated automatically.</p><form id="manualStudentForm"><div class="editor-meta-grid"><label>Grade<select name="grade" required>${[1,2,3,4,5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select name="semester" required><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label></div><label class="manual-student-names-label">Student names<textarea id="manualStudentNames" rows="7" placeholder="Enter one student name per line" required></textarea></label><label class="manual-student-names-label">Student phone numbers (optional)<textarea id="manualStudentPhones" rows="7" placeholder="Enter one phone number per line, in the same order as the names"></textarea></label><p class="view-description">If you add phone numbers, enter one line for each student. Leave a line blank if a student has no phone number.</p><p id="manualStudentPreview" role="status">0 student name(s) entered.</p><button type="submit" class="teacher-submit" id="addManualStudentsButton">Add students</button><p id="manualStudentMessage" role="status"></p></form></div><div id="teacherStudentPanel" class="student-import-panel" hidden><h3>Registered students</h3><p>Search by student name or code, or filter the list by grade and semester.</p><div class="student-list-filters"><label>Search<input id="studentListSearch" type="search" placeholder="Student name or code"></label><label>Grade<select id="studentListGrade"><option value="">All grades</option>${[1,2,3,4,5,6,7,8,9,10,11,12].map(g => `<option value="${g}">Grade ${g}</option>`).join("")}</select></label><label>Semester<select id="studentListSemester"><option value="">All semesters</option><option value="1">Semester 1</option><option value="2">Semester 2</option></select></label><button type="button" class="edit-exercise-button" id="refreshStudentListButton">Refresh</button></div><p id="teacherStudentStatus" role="status"></p><div id="teacherStudentList" class="teacher-student-list"><p>Open the student list to load records.</p></div></div><div id="studentImportPanel" class="student-import-panel" hidden><h3>Import students from Excel</h3><p>Required columns: Student Name, Grade, Semester. Student Phone is optional. Maximum 200 rows per upload.</p><input id="studentExcelFile" type="file" accept=".xlsx,.xls,.csv"><div id="studentImportPreview" role="status"></div><button type="button" class="teacher-submit" id="importStudentsButton" disabled>Import students</button><p id="studentImportMessage" role="status"></p></div>
+        <div id="teacherStudentPortfoliosPanel" class="student-import-panel" hidden><h3>Student Portfolios &amp; Reports</h3><p>Each student has one portfolio containing all submitted activities. Open a student to review work or print a summary report.</p><p id="teacherStudentPortfoliosStatus" role="status"></p><div id="teacherStudentPortfoliosList"></div><button type="button" class="edit-exercise-button" id="refreshTeacherStudentPortfoliosButton">Refresh portfolios</button></div><div id="teacherSubmissionsPanel" class="student-import-panel" hidden><h3>Student Results &amp; Submissions</h3><p>Review submitted answers, automatic scores and marking status. This screen does not change saved results.</p><p id="teacherSubmissionsStatus" role="status"></p><div id="teacherSubmissionsList"></div><button type="button" class="edit-exercise-button" id="refreshTeacherSubmissionsButton">Refresh results</button></div><div id="teacherExerciseList" class="teacher-exercise-list" hidden><p>Loading exercises...</p></div><div id="allExercisesPanel" class="student-import-panel" hidden><h3>Practice Zone</h3><nav id="allExercisesPath" class="teacher-breadcrumb" aria-label="Navigation path"></nav><div id="allExercisesContent"></div></div><div id="deletedItemsPanel" class="student-import-panel" hidden><h3>Deleted Items</h3><p>Deleted activities are kept here. Their submissions and results are not deleted.</p><p id="deletedItemsStatus" role="status"></p><nav id="deletedItemsPath" class="teacher-breadcrumb" aria-label="Navigation path"></nav><div id="deletedItemsList"></div></div>
+        <button class="teacher-submit teacher-logout" id="teacherLogoutButton" type="button">Log out</button>
+      </div>`);
+    document.getElementById("showTeacherSubmissionsButton")?.addEventListener("click", () => {
+      const panel = document.getElementById("teacherSubmissionsPanel");
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) loadTeacherSubmissions();
+    });
+    document.getElementById("refreshTeacherSubmissionsButton")?.addEventListener("click", loadTeacherSubmissions);
+    document.getElementById("showStudentPortfoliosButton")?.addEventListener("click", () => {
+      const panel = document.getElementById("teacherStudentPortfoliosPanel");
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) loadStudentPortfolios();
+    });
+    document.getElementById("refreshTeacherStudentPortfoliosButton")?.addEventListener("click", loadStudentPortfolios);
+    document.getElementById("addExerciseButton")?.addEventListener("click", () => { allExercisesReturnToList=false; deletedItemsReturnToList=false; showAddExerciseGrades(); });
+    document.getElementById("previewAsStudentButton")?.addEventListener("click", showTeacherPreviewGrades);
+    document.getElementById("toggleManualStudentPanelButton")?.addEventListener("click", () => { const panel = document.getElementById("manualStudentPanel"); if (panel) panel.hidden = !panel.hidden; });
+    document.getElementById("toggleStudentImportButton")?.addEventListener("click", showStudentImport);
+    document.getElementById("toggleStudentListButton")?.addEventListener("click", () => {
+      const panel = document.getElementById("teacherStudentPanel");
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden && !panel.dataset.loaded) {
+        panel.dataset.loaded = "true";
+        loadTeacherStudents();
+      }
+    });
+    document.getElementById("refreshStudentListButton")?.addEventListener("click", loadTeacherStudents);
+    document.getElementById("practiceZoneButton")?.addEventListener("click", async () => {
+      allExercisesReturnToList=false; deletedItemsReturnToList=false; allExercisesEditMode=false;
+      enterPracticeZonePage(email);
+      await renderAllExercisesGrades();
+    });
+    document.getElementById("deletedItemsButton")?.addEventListener("click", () => {
+      allExercisesReturnToList=false; deletedItemsReturnToList=false;
+      const panel = document.getElementById("deletedItemsPanel");
+      const allPanel = document.getElementById("allExercisesPanel");
+      const list = document.getElementById("teacherExerciseList");
+      if (allPanel) allPanel.hidden = true;
+      if (list) list.hidden = true;
+      if (panel) panel.hidden = !panel.hidden;
+      if (panel && !panel.hidden) loadDeletedExercises();
+    });
+    setupManualStudentEntry();
+    setupStudentImport();
+    const exerciseList = document.getElementById("teacherExerciseList");
+    document.getElementById("editExerciseButton")?.addEventListener("click", () => {
+      allExercisesReturnToList=false; deletedItemsReturnToList=false; allExercisesEditMode=true;
+      const deleted = document.getElementById("deletedItemsPanel");
+      const allPanel = document.getElementById("allExercisesPanel");
+      if (deleted) deleted.hidden = true;
+      if (exerciseList) exerciseList.hidden = true;
+      if (!allPanel) return;
+      allPanel.hidden = !allPanel.hidden;
+      allExercisesEditMode=true;
+      if (!allPanel.hidden) renderAllExercisesGrades();
+    });
+    document.getElementById("teacherLogoutButton")?.addEventListener("click", async () => {
+      await supabaseClient.auth.signOut();
+      teacherSessionActive = false;
+      showHome();
+    });
+    loadTeacherExercises();
+  };
+
+  const showTeacherLogin = (message = "") => {
+    setView(`
+      <button class="back-link" data-action="home">← Back to home</button>
+      <div class="teacher-login-wrap">
+        <div class="teacher-login-card">
+          <div class="teacher-login-mark">EC</div>
+          <p class="eyebrow">ENGLISH CHECK · ADMINISTRATION</p>
+          <h2 class="view-title">Teacher Login</h2>
+          <p class="view-description">Sign in to manage exercises, answer keys and student progress.</p>
+          <form class="teacher-login-form" id="teacherLoginForm">
+            <label for="teacherEmail">Email address</label>
+            <input id="teacherEmail" type="email" placeholder="Enter your teacher email" autocomplete="username" value="${TEACHER_EMAIL}" required>
+            <label for="teacherPassword">Password</label>
+            <input id="teacherPassword" type="password" placeholder="Enter your password" autocomplete="current-password" required>
+            <button class="teacher-submit" type="submit">Login</button>
+            <p class="teacher-login-error" id="teacherLoginError" role="alert">${message}</p>
+          </form>
+          <p class="login-setup-note">Use the teacher account created in Supabase.</p>
+        </div>
+      </div>`);
+
+    document.getElementById("teacherLoginForm")?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = event.currentTarget.querySelector('button[type="submit"]');
+      const errorBox = document.getElementById("teacherLoginError");
+      const email = document.getElementById("teacherEmail").value.trim().toLowerCase();
+      const password = document.getElementById("teacherPassword").value;
+      if (!supabaseClient) {
+        errorBox.textContent = "The sign-in service could not be loaded. Please refresh and try again.";
+        return;
+      }
+      button.disabled = true;
+      button.textContent = "Signing in...";
+      errorBox.textContent = "";
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        errorBox.textContent = "Sign-in failed. Please check your email and password.";
+        button.disabled = false;
+        button.textContent = "Login";
+        return;
+      }
+      if ((data.user?.email || "").toLowerCase() !== TEACHER_EMAIL) {
+        await supabaseClient.auth.signOut();
+        errorBox.textContent = "This account is not authorised for the teacher area.";
+        button.disabled = false;
+        button.textContent = "Login";
+        return;
+      }
+      showTeacherPanel(data.user.email);
+    });
+  };
+
+  const openTeacherArea = async () => {
+    if (!supabaseClient) { showTeacherLogin("The sign-in service could not be loaded. Please refresh and try again."); return; }
+    const { data } = await supabaseClient.auth.getSession();
+    if (data.session?.user?.email?.toLowerCase() === TEACHER_EMAIL) showTeacherPanel(data.session.user.email);
+    else showTeacherLogin();
+  };
+
+  const showListeningTypes = async () => {
+    if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
+    setView('<button class="back-link" data-action="home">← Back to home</button><p class="eyebrow">ENGLISH CHECK · STUDENT AREA</p><h2 class="view-title">Listening practice</h2><p class="view-description">Loading the published listening activities for your grade...</p><div id="studentListeningTypes"></div>');
+    const target = document.getElementById("studentListeningTypes");
+    const { data, error } = await supabaseClient.from("exercises")
+      .select("question_type")
+      .eq("grade", currentStudentProfile.grade)
+      .eq("semester", currentStudentProfile.semester)
+      .eq("section", "Listening")
+      .eq("is_published", true)
+      .eq("is_active", true);
+    if (!target) return;
+    if (error) { target.textContent = "Unable to load activities. Please refresh and try again."; return; }
+    const types = [...new Set((data || []).map(x => x.question_type).filter(Boolean))];
+    if (!types.length) { target.innerHTML = '<p class="editor-empty">There are no published listening activities for your grade and semester yet.</p>'; return; }
+    target.innerHTML = '<div class="type-grid">' + types.map(type =>
+      '<button class="type-card" data-type="' + escapeHtml(type) + '"><strong>' + escapeHtml(type) + '</strong><span>Open exercises →</span></button>'
+    ).join("") + '</div>';
+  };
+
+  const showReadingTypes = () => {
+    if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
+    setView('<button class="back-link" data-action="home">← Back to home</button><p class="eyebrow">ENGLISH CHECK · STUDENT AREA</p><h2 class="view-title">Reading practice</h2><p class="view-description">Choose a reading activity.</p><div class="type-grid">' +
+      (Number(currentStudentProfile.grade) === 10 ? ["Reading 1", "Reading 2"] : ["Reading 1", "Reading 2", "Reading 3"]).map(type =>
+        '<button type="button" class="type-card" data-section-type="' + type + '" data-parent-section="Reading"><strong>' + type + '</strong><span>Open exercises →</span></button>'
+      ).join("") + '</div>');
+  };
+
+  const showModelExamTypes=async()=>{
+    if(!currentStudentProfile){showStudentLogin("Please log in to continue.");return;}
+    const grade=Number(currentStudentProfile.grade);
+    let types=grade===10?["Listening 1","Listening 2","Grammar","Vocabulary","Reading 1","Reading 2","Writing 1","Writing 2"]:[];
+    if(!types.length){
+      const {data,error}=await supabaseClient.from("exercises").select("question_type").eq("grade",grade).eq("semester",currentStudentProfile.semester).eq("section","Exams Models").eq("is_published",true).eq("is_active",true);
+      if(error){setView('<button class="back-link" data-action="home">← Back to home</button><p class="editor-error">Unable to load model exam sections.</p>');return;}
+      types=[...new Set((data||[]).map(x=>x.question_type).filter(Boolean))].sort();
+    }
+    setView('<button class="back-link" data-action="home">← Back to home</button><p class="eyebrow">ENGLISH CHECK · MODEL EXAMS</p><h2 class="view-title">Grade '+grade+' · Model Exams</h2><p class="view-description">Choose a section.</p><div class="type-grid">'+types.map(type=>'<button class="type-card" data-type="'+escapeHtml(type)+'" data-parent-section="Exams Models"><strong>'+escapeHtml(type)+'</strong><span>Open exercises →</span></button>').join("")+'</div>');
+  };
+
+  const showSectionExercises = async (section) => {
+    if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
+    setView('<button class="back-link" data-action="home">← Back to home</button><p class="eyebrow">ENGLISH CHECK · ' + escapeHtml(section) + '</p><h2 class="view-title">' + escapeHtml(section) + '</h2><div id="sectionExerciseList">Loading activities...</div>');
+    const target = document.getElementById("sectionExerciseList");
+    const { data, error } = await supabaseClient.from("exercises").select("id,title,exercise_number,question_type,available_at,time_limit_minutes")
+      .eq("grade", currentStudentProfile.grade).eq("semester", currentStudentProfile.semester).eq("section", section)
+      .eq("is_published", true).eq("is_active", true).order("exercise_number", { ascending: true });
+    if (!target) return;
+    if (error) { target.textContent = "Unable to load activities. Please refresh and try again."; return; }
+    if (!data?.length) { target.innerHTML = '<p class="editor-empty">No published activities are available here yet.</p>'; return; }
+    const { data: submissions, error: submissionError } = await supabaseClient.from("exercise_submissions")
+      .select("exercise_id,score,max_score,grading_status,submitted_at,retry_available_at")
+      .eq("student_id", currentStudentProfile.id).in("exercise_id", data.map(item => item.id)).order("submitted_at", { ascending: false });
+    if (submissionError) { target.textContent = "Unable to load your activity status."; return; }
+    const latest = new Map();
+    (submissions || []).forEach(row => { if (!latest.has(row.exercise_id)) latest.set(row.exercise_id, row); });
+    target.innerHTML = '<div class="exercise-list">' + data.map(item => {
+      const row = latest.get(item.id), opensAt = item.available_at ? new Date(item.available_at).getTime() : 0;
+      const opensLater = opensAt > Date.now(), retryAt = row?.retry_available_at ? new Date(row.retry_available_at).getTime() : 0;
+      const retryLater = Boolean(row) && retryAt > Date.now();
+      const pending = row && !["graded","marked","completed","not_required"].includes(String(row.grading_status || "").toLowerCase());
+      const grade = pending ? "Awaiting teacher review" : row && row.score !== null && row.score !== undefined
+        ? "Your grade: " + row.score + (row.max_score !== null ? " / " + row.max_score : "") : row ? "Submitted" : "Not attempted";
+      const timing = opensLater ? '<small>Opens in <span data-open-countdown="' + opensAt + '">' + formatRemainingTime(opensAt-Date.now()) + '</span></small>'
+        : retryLater ? '<small>Reopens in <span data-retry-countdown="' + retryAt + '">' + formatRemainingTime(retryAt-Date.now()) + '</span></small><small>Next attempt: ' + new Date(retryAt).toLocaleString() + '</small>'
+        : row ? '<small class="exercise-reopen-ready">Available to try again now</small>' : '';
+      return '<button type="button" class="exercise-card' + (row ? ' has-submission' : '') + '" data-exercise-id="' + item.id + '"><strong>' +
+        escapeHtml(item.title) + '</strong><span>' + escapeHtml(item.question_type || section) + '</span><span class="exercise-grade">' +
+        escapeHtml(grade) + '</span>' + timing + (opensLater ? '<small>Not open yet</small>' : '') + '</button>';
+    }).join("") + '</div>';
+    const timers = target.querySelectorAll("[data-open-countdown],[data-retry-countdown]");
+    if (timers.length) {
+      const timer = window.setInterval(() => {
+        if (!document.body.contains(target)) { window.clearInterval(timer); return; }
+        let refresh=false;
+        timers.forEach(node => { const remaining=Number(node.dataset.openCountdown || node.dataset.retryCountdown)-Date.now(); node.textContent=formatRemainingTime(remaining); if(remaining<=0)refresh=true; });
+        if(refresh){window.clearInterval(timer);showSectionExercises(section);}
+      },1000);
+    }
+  };
+
+  const showExercises = async (type, section = "Listening") => {
+    if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
+    setView('<button class="back-link" data-action="' + (section === "Reading" ? "reading-types" : section === "Exams Models" ? "model-types" : "types") + '">← Back to ' + escapeHtml(section) + '</button><p class="eyebrow">' + escapeHtml(section.toUpperCase()) + ' PRACTICE</p><h2 class="view-title">' + escapeHtml(type) + '</h2><p class="view-description">Loading published exercises...</p><div id="studentExerciseList"></div>');
+    const target=document.getElementById("studentExerciseList");
+    const {data,error}=await supabaseClient.from("exercises").select("id,title,exercise_number,available_at,time_limit_minutes")
+      .eq("grade",currentStudentProfile.grade).eq("semester",currentStudentProfile.semester).eq("section",section).eq("question_type",type)
+      .eq("is_published",true).eq("is_active",true).order("exercise_number",{ascending:true});
+    if(!target)return;if(error){target.textContent="Unable to load exercises. Please refresh and try again.";return;}
+    if(!data?.length){target.innerHTML='<p class="editor-empty">No published exercises are available in this section yet.</p>';return;}
+    const {data:submissions,error:submissionError}=await supabaseClient.from("exercise_submissions")
+      .select("exercise_id,score,max_score,grading_status,submitted_at,retry_available_at").eq("student_id",currentStudentProfile.id)
+      .in("exercise_id",data.map(ex=>ex.id)).order("submitted_at",{ascending:false});
+    if(submissionError){target.textContent="Unable to load your results. Please refresh and try again.";return;}
+    const latestByExercise=new Map();(submissions||[]).forEach(row=>{if(!latestByExercise.has(row.exercise_id))latestByExercise.set(row.exercise_id,row);});
+    target.innerHTML='<div class="exercise-list">'+data.map(ex=>{
+      const submission=latestByExercise.get(ex.id),opensAt=ex.available_at?new Date(ex.available_at).getTime():0,opensLater=opensAt>Date.now();
+      const retryAt=submission?.retry_available_at?new Date(submission.retry_available_at).getTime():0,retryLater=Boolean(submission)&&retryAt>Date.now();
+      const pending=submission&&!["graded","marked","completed","not_required"].includes(String(submission.grading_status||"").toLowerCase());
+      const resultLabel=!submission?"Not attempted":pending?"Awaiting teacher review":submission.score!==null&&submission.score!==undefined
+        ?"Your grade: "+submission.score+(submission.max_score!==null?" / "+submission.max_score:""):"Submitted";
+      const timing=opensLater?'<small>Opens in <span data-open-countdown="'+opensAt+'">'+formatRemainingTime(opensAt-Date.now())+'</span></small>'
+        :retryLater?'<small>Reopens in <span data-retry-countdown="'+retryAt+'">'+formatRemainingTime(retryAt-Date.now())+'</span></small>'
+        :submission?'<small class="exercise-reopen-ready">Available to try again now</small>':'';
+      return '<button type="button" class="exercise-row'+(submission?' has-submission':'')+'" data-exercise-id="'+ex.id+'"><strong>'+
+        escapeHtml(ex.title||("Exercise "+ex.exercise_number))+'</strong><small class="exercise-grade">'+escapeHtml(resultLabel+(ex.time_limit_minutes?" · "+ex.time_limit_minutes+" minutes":""))+
+        '</small>'+timing+(opensLater?'<small>Not open yet</small>':'<span class="exercise-arrow">→</span>')+'</button>';
+    }).join("")+'</div>';
+    const timers=target.querySelectorAll("[data-open-countdown],[data-retry-countdown]");
+    if(timers.length){const timer=window.setInterval(()=>{if(!document.body.contains(target)){window.clearInterval(timer);return;}let refresh=false;
+      timers.forEach(node=>{const remaining=Number(node.dataset.openCountdown||node.dataset.retryCountdown)-Date.now();node.textContent=formatRemainingTime(remaining);if(remaining<=0)refresh=true;});
+      if(refresh){window.clearInterval(timer);showExercises(type,section);}},1000);}
+  };
+
+  const showStudentResults = async () => {
+    if(!currentStudentProfile){showStudentLogin("Please log in to continue.");return;}
+    setView('<button class="back-link" data-action="home">← Back to home</button><p class="eyebrow">ENGLISH CHECK · STUDENT AREA</p><h2 class="view-title">My Results</h2><p class="view-description">Review your submitted work, grades and teacher feedback.</p><div id="myResultsList">Loading your results...</div>');
+    const target=document.getElementById("myResultsList");
+    const {data:submissions,error}=await supabaseClient.from("exercise_submissions")
+      .select("id,exercise_id,answers,feedback,score,total_questions,max_score,grading_status,submitted_at,retry_available_at,manual_score,auto_score,teacher_feedback,correction_items,motivational_message,graded_at")
+      .eq("student_id",currentStudentProfile.id).order("submitted_at",{ascending:false});
+    if(!target)return;if(error){target.innerHTML='<p class="editor-error">Unable to load your results. Please refresh and try again.</p>';return;}
+    if(!submissions?.length){target.innerHTML='<p class="editor-empty">You have not submitted any activities yet.</p>';return;}
+    const ids=[...new Set(submissions.map(row=>row.exercise_id))];
+    const {data:exercises,error:exerciseError}=await supabaseClient.from("exercises").select("id,title,section,question_type,content").in("id",ids);
+    if(exerciseError){target.innerHTML='<p class="editor-error">Your results were loaded, but activity details could not be retrieved.</p>';return;}
+    const map=new Map((exercises||[]).map(row=>[row.id,row]));
+    const cards=submissions.map((submission,index)=>{
+      const exercise=map.get(submission.exercise_id)||{},status=String(submission.grading_status||"").toLowerCase();
+      const pending=!["graded","marked","completed","not_required"].includes(status);
+      const score=pending?"Awaiting teacher review":submission.score!==null&&submission.score!==undefined
+        ?String(submission.score)+" / "+String(submission.max_score??submission.total_questions??"—"):"Submitted";
+      let questions=exercise.content||[];if(typeof questions==="string"){try{questions=JSON.parse(questions);}catch(_){questions=[];}}
+      const answer=submission.answers?.response
+        ?'<div class="result-answer"><strong>Your answer</strong><p>'+escapeHtml(submission.answers.response)+'</p></div>'
+        :(Array.isArray(questions)?questions.map((q,i)=>{
+          const selected=submission.answers?.[String(i)],fb=Array.isArray(submission.feedback)?submission.feedback.find(x=>Number(x.index)===i):null;
+          const answerText=q.type === "short_answer" ? (selected ?? "No answer") : (Number.isInteger(Number(selected)) ? q.options?.[Number(selected)] : (selected ?? "No answer"));
+          const correct=fb ? (q.type === "short_answer" ? fb.correct : (Number.isInteger(Number(fb.correct)) ? q.options?.[Number(fb.correct)] : null)) : null;
+          return '<div class="result-answer"><strong>Q'+(i+1)+'. '+escapeHtml(q.prompt||q.text||"")+'</strong><p>Your answer: '+escapeHtml(answerText??"No answer")+'</p>'+
+            (correct!==null?'<p>Correct answer: '+escapeHtml(correct)+'</p><p>'+(fb.is_correct?'✓ Correct':'✗ Incorrect')+'</p>':'')+'</div>';
+        }).join(""):'<p>Answer details are not available.</p>');
+      const corrections=Array.isArray(submission.correction_items)&&submission.correction_items.length?'<ul class="result-comment-list">'+submission.correction_items.map(item=>'<li>'+escapeHtml(item)+'</li>').join("")+'</ul>':'';
+      const teacher=submission.teacher_feedback||corrections?'<div class="result-feedback"><strong>Teacher comments</strong>'+corrections+(submission.teacher_feedback?'<p>'+escapeHtml(submission.teacher_feedback)+'</p>':'')+'</div>':'';
+      const motivation=submission.motivational_message?'<div class="result-motivation"><strong>A message for you</strong><p>'+escapeHtml(submission.motivational_message)+'</p></div>':'';
+      const retry=submission.retry_available_at?new Date(submission.retry_available_at).getTime():0;
+      const retryInfo=retry>Date.now()?'<p class="result-retry">Next attempt: '+new Date(retry).toLocaleString()+'</p>':'<p class="result-retry">Available to try again now</p>';
+      return '<details class="student-result-card" '+(index===0?'open':'')+'><summary><span><strong>'+escapeHtml(exercise.title||"Activity")+'</strong><small>'+
+        escapeHtml(exercise.section||"")+' · '+escapeHtml(exercise.question_type||"")+'</small></span><span class="student-result-score">'+escapeHtml(score)+'</span></summary>'+
+        '<div class="student-result-details"><p>Submitted: '+escapeHtml(submission.submitted_at?new Date(submission.submitted_at).toLocaleString():"—")+
+        '</p>'+answer+motivation+teacher+retryInfo+'</div></details>';
+    }).join("");
+    target.innerHTML='<div class="student-results-list">'+cards+'</div>';
+  };
+
+  const formatRemainingTime = (milliseconds) => {
+    const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    return [days ? days + "d" : "", hours ? hours + "h" : "", minutes ? minutes + "m" : "", seconds + "s"].filter(Boolean).join(" ");
+  };
+
+  const showExercise = async (exerciseId) => {
+    if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
+    setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="eyebrow">ENGLISH CHECK · EXERCISE</p><h2 class="view-title">Loading exercise...</h2>');
+    const { data: exercise, error } = await supabaseClient.from("exercises")
+      .select("id,grade,semester,title,question_type,section,instructions,content,retry_delay_minutes,available_at,time_limit_minutes,audio_file_path,max_listens")
+      .eq("id", exerciseId)
+      .eq("grade", currentStudentProfile.grade)
+      .eq("semester", currentStudentProfile.semester)
+      .eq("is_published", true)
+      .eq("is_active", true)
+      .single();
+    if (error || !exercise) {
+      setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="editor-error">This exercise is unavailable. It may have been unpublished.</p>');
+      return;
+    }
+    const opensAt = exercise.available_at ? new Date(exercise.available_at).getTime() : 0;
+    if (opensAt > Date.now()) {
+      setView('<button class="back-link" data-action="types">← Back to Listening</button><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><div class="question-card"><p>This exercise is not available yet.</p><h3>It opens in <span id="exerciseOpenCountdown">' + formatRemainingTime(opensAt - Date.now()) + '</span></h3></div>');
+      const openCountdown = document.getElementById("exerciseOpenCountdown");
+      const timer = window.setInterval(() => {
+        if (!openCountdown || !document.body.contains(openCountdown)) { window.clearInterval(timer); return; }
+        const remaining = opensAt - Date.now();
+        openCountdown.textContent = formatRemainingTime(remaining);
+        if (remaining <= 0) { window.clearInterval(timer); showExercise(exerciseId); }
+      }, 1000);
+      return;
+    }
+
+    const { data: submissions, error: submissionError } = await supabaseClient.from("exercise_submissions")
+      .select("student_id,answers,feedback,score,total_questions,max_score,manual_score,auto_score,grading_status,submitted_at,retry_available_at,teacher_feedback,correction_items,motivational_message")
+      .eq("student_id", currentStudentProfile.id)
+      .eq("exercise_id", exerciseId)
+      .order("submitted_at", { ascending: false })
+      .limit(1);
+    if (submissionError) {
+      setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="editor-error">Unable to check your attempt status. Please refresh and try again.</p>');
+      return;
+    }
+    const previous = submissions?.[0];
+    const retryAt = previous?.retry_available_at ? new Date(previous.retry_available_at) : null;
+    const retryLocked = Boolean(retryAt && retryAt.getTime() > Date.now());
+    let questions = exercise.content;
+    if (typeof questions === "string") { try { questions = JSON.parse(questions); } catch (_) { questions = []; } }
+    if (!Array.isArray(questions) || !questions.length) {
+      setView('<p class="editor-error">This exercise has no readable questions.</p>'); return;
+    }
+    const isGrade12VocabularyPassage = Number(exercise.grade) === 12 && exercise.section === "Grammar and Vocabulary" && exercise.question_type === "Vocabulary" && typeof questions[0]?.passage_text === "string";
+    const isGrade12Reading1Student = isGrade12Reading1(exercise.grade, exercise.section, exercise.question_type) && questions.length === 7;
+    const isGrade12Reading2Student = isGrade12Reading2(exercise.grade, exercise.section, exercise.question_type) && questions.length === 8 && typeof questions[0]?.passage_text === "string";
+    const isGrade12Reading3Student = isGrade12Reading3(exercise.grade, exercise.section, exercise.question_type) && questions.length === 10 && typeof questions[0]?.passage_text === "string";
+    const startExercise = async () => {
+      const isGrade12ListeningActivity = Number(exercise.grade) === 12 && exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type);
+      const isGrade12ListeningAudio = isGrade12ListeningActivity && Boolean(exercise.audio_file_path);
+      let audioMarkup = "";
+      if (isGrade12ListeningAudio) {
+        audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><audio id="studentListeningAudio" controls preload="none"></audio><p id="studentListeningCount" role="status">You can listen up to ' + Number(exercise.max_listens || 2) + ' times.</p></section>';
+      } else if (isGrade12ListeningActivity) {
+        audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><p class="editor-error">No audio file is attached to this activity. Please contact your teacher.</p></section>';
+      }
+      const isWriting = exercise.section === "Writing" || questions[0]?.type === "writing";
+      const reading1StudentMarkup = isGrade12Reading1Student ? '<div class="reading1-activity" dir="ltr">' + questions.map((q,i) => '<section class="reading1-item"><div class="reading1-passage-box"><strong class="reading1-text-number">Text ' + (i + 1) + '</strong><div class="reading1-passage-text">' + escapeHtml(q.passage_text || "") + '</div></div><div class="reading1-statement-row"><strong>Statement:</strong><span class="reading1-statement">' + escapeHtml(q.text || "") + '</span><div class="reading1-answer-options">' + ["True","False"].map((option,j) => '<label class="reading1-answer-choice"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + option + '</span></label>').join("") + '</div></div></section>').join("") + '</div>' : "";
+      const reading3StudentMarkup = isGrade12Reading3Student ? '<div class="reading3-activity" dir="ltr"><section class="reading3-passage-box"><h3>Read the following text</h3><div>' + escapeHtml(questions[0].passage_text || "") + '</div></section><section class="reading3-question-group"><h3>Answer the following questions</h3>' + questions.slice(0,6).map((q,i) => '<section class="question-card reading3-question"><label for="q' + i + '">(' + (i+1) + ') ' + escapeHtml(q.text || "") + '</label><textarea id="q' + i + '" name="q' + i + '" rows="2" required placeholder="Write a short answer"></textarea><div class="preview-question-feedback" data-student-feedback="' + i + '" aria-live="polite"></div></section>').join("") + '</section><section class="reading3-question-group"><h3>Choose the correct answer</h3>' + questions.slice(6).map((q,j) => { const i=j+6; return '<section class="question-card reading3-question"><h3>(' + (i+1) + ') ' + escapeHtml(q.text || "") + '</h3><div class="answer-options">' + (q.options || []).slice(0,3).map((option,k) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + k + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</div><div class="preview-question-feedback" data-student-feedback="' + i + '" aria-live="polite"></div></section>'; }).join("") + '</section></div>' : "";
+      const reading2StudentMarkup = isGrade12Reading2Student ? '<div class="reading2-activity" dir="ltr"><section class="reading2-passage-box"><h3>Read the following text</h3><div>' + escapeHtml(questions[0].passage_text || "") + '</div></section><div class="reading2-question-list">' + questions.map((q,i) => '<section class="question-card"><h3>(' + (i+1) + ') ' + escapeHtml(q.text || "") + '</h3><div class="answer-options">' + (q.options || []).slice(0,3).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</div><div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") + '</div></div>' : "";
+      const vocabularyStudentMarkup = isGrade12VocabularyPassage
+        ? '<div class="vocabulary-activity" dir="ltr"><section class="vocabulary-passage-box"><p>' + escapeHtml(questions[0].passage_text).replace(/\{([1-5])\}/g, '($1) ____') + '</p></section><div class="vocabulary-choice-list">' +
+          questions.map((q,i) => '<div class="vocabulary-choice-row"><strong class="vocabulary-item-number">(' + (i+1) + ')</strong><div class="vocabulary-choice-options">' +
+            (q.options || []).slice(0,3).map((option,j) => '<label class="vocabulary-choice"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") +
+            '</div><div class="preview-question-feedback" data-student-feedback="' + i + '"></div></div>').join("") + '</div></div>'
+        : "";
+      const task = questions[0] || {};
+      const guides = Array.isArray(task.guiding_questions) ? task.guiding_questions : [];
+      setView('<button class="back-link" data-action="types">← Back to activities</button><p class="eyebrow">' + escapeHtml(exercise.question_type || exercise.section) + '</p><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2>' + (!isWriting ? '<p class="view-description">' + escapeHtml(exercise.instructions || "Choose the correct answer.") + '</p>' : '') + '<form id="studentExerciseForm">' +
+        audioMarkup + (isWriting ? '<section class="question-card writing-instructions-box"><h3>Instructions</h3><p>' + escapeHtml(exercise.instructions || "Write your response on the topic below.") + '</p><p class="writing-topic-text">' + escapeHtml(task.prompt || task.text || "") + '</p>' + (guides.length ? '<div class="writing-ideas"><strong>Ideas</strong><ul>' + guides.map(x => '<li>' + escapeHtml(x) + '</li>').join("") + '</ul></div>' : '') + '</section>' +
+        '<section class="question-card writing-answer-box"><h3>Write Your Answer Here</h3><textarea class="writing-answer-area" name="writingResponse" rows="24" required aria-label="Write your answer here" placeholder="Write your answer here"></textarea></section>' :
+        (isGrade12Reading1Student ? reading1StudentMarkup : isGrade12Reading2Student ? reading2StudentMarkup : isGrade12Reading3Student ? reading3StudentMarkup : isGrade12VocabularyPassage ? vocabularyStudentMarkup : isGrade12GrammarDialogue(exercise.grade, exercise.section, exercise.question_type)
+          ? '<div class="listening-questions grammar-dialogue-student" dir="ltr"><section class="question-card"><h3>Complete the dialogue</h3>' +
+            (Array.isArray(questions[0]?.dialogue_turns) ? questions[0].dialogue_turns : []).map((turn, turnIndex) => {
+              const speaker = ["A","B","A","B","A","B","A"][turnIndex];
+              const inline = escapeHtml(turn).replace(/\{([1-5])\}/g, (_, number) => {
+                const itemIndex = Number(number) - 1, item = questions[itemIndex] || {};
+                return '<span class="grammar-item-number">(' + number + ')</span> <span class="grammar-inline-choices" role="group" aria-label="Item ' + number + '">' +
+                  (item.options || []).slice(0,2).map((option, optionIndex) => '<label class="grammar-inline-choice" style="display:inline-flex;vertical-align:middle;margin:0 3px;cursor:pointer"><input required type="radio" name="q' + itemIndex + '" value="' + optionIndex + '" style="position:absolute;opacity:0;width:1px;height:1px"><span style="display:inline-block;border:1px solid #8b95a5;border-radius:6px;padding:3px 9px;background:#fff;color:#243044">' + escapeHtml(option) + '</span></label>').join("") + '</span>';
+              });
+              return '<p class="grammar-dialogue-line"><strong>SPEAKER ' + speaker + ':</strong> ' + inline + '</p>';
+            }).join("") + '</section></div>'
+          : '<div class="listening-questions" dir="ltr">' + questions.map((q,i) => ([11, 12].includes(Number(exercise.grade)) && exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type) && !(Number(exercise.grade) === 12 && exercise.question_type === "Listening 1") && i === 4 ? '<div class="listening-part-two-title">' + (Number(exercise.grade) === 12 && exercise.question_type === "Listening 2" ? "Listen to Part 2 and choose the correct answer." : "Now listen to Part Two and for each item, choose the correct option.") + '</div>' : '') + '<section class="question-card"><h3>' + ([11, 12].includes(Number(exercise.grade)) && exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type) && !(Number(exercise.grade) === 12 && exercise.question_type === "Listening 1") ? '' : (i+1) + '. ') + escapeHtml(normalizeGrade12QuestionText(q.text, exercise.grade, exercise.section, exercise.question_type)) + '</h3>' +
+          (q.type === "short_answer"
+            ? '<label class="short-answer-response">Your answer<textarea required rows="3" name="q' + i + '" autocomplete="off" placeholder="Write your answer here"></textarea></label>'
+            : '<div class="answer-options">' + (q.options || []).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</div>') +
+          '<div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") + '</div>')) +
+        '<button class="teacher-submit" type="submit">Submit answers</button><div id="studentExerciseResult" role="status"></div></form>');
+      const studentForm = document.getElementById("studentExerciseForm");
+      if (isGrade12GrammarDialogue(exercise.grade, exercise.section, exercise.question_type) || isGrade12Reading1Student) {
+        studentForm?.addEventListener("change", event => {
+          const radio = event.target.closest('input[type="radio"][name^="q"]');
+          if (!radio) return;
+          studentForm.querySelectorAll('input[name="' + radio.name + '"]').forEach(input => {
+            const chip = input.nextElementSibling;
+            if (!chip) return;
+            chip.style.background = input.checked ? "#dbeafe" : "#fff";
+            chip.style.borderColor = input.checked ? "#2563eb" : "#8b95a5";
+            chip.style.color = "#243044";
+          });
+        });
+      }
+      if (isGrade12ListeningAudio) {
+        const audio = document.getElementById("studentListeningAudio");
+        const counter = document.getElementById("studentListeningCount");
+        let sessionStarted = false;
+        let playbackBusy = false;
+        let used = 0;
+        const max = Math.max(1, Math.min(10, Number(exercise.max_listens || 2)));
+        audio?.addEventListener("play", async () => {
+          if (sessionStarted || playbackBusy) return;
+          playbackBusy = true; audio.pause();
+          try {
+            const { data: listenResult, error: listenError } = await supabaseClient.functions.invoke("play-listening-audio", { body: { exercise_id: exerciseId } });
+            if (listenError) throw listenError;
+            if (listenResult?.error) throw new Error(listenResult.error);
+            used = Number(listenResult?.listens_used || used);
+            if (!listenResult?.allowed || !listenResult?.signed_url) { audio.pause(); audio.currentTime = 0; audio.controls = false; if (counter) counter.textContent = "You have used all " + max + " listening attempts."; return; }
+            sessionStarted = true;
+            audio.src = listenResult.signed_url;
+            if (counter) counter.textContent = "Listening " + used + " of " + max + ". Remaining: " + Number(listenResult.remaining || 0) + ".";
+            await audio.play();
+          } catch (error) { audio.pause(); if (counter) counter.textContent = error.message || "Audio playback is unavailable. Please try again."; }
+          finally { playbackBusy = false; }
+        });
+        audio?.addEventListener("ended", () => {
+          sessionStarted = false;
+          if (used >= max) { audio.controls = false; if (counter) counter.textContent = "You have used all " + max + " listening attempts."; }
+          else if (counter) counter.textContent = "Listening completed. " + (max - used) + " attempt(s) remaining.";
+        });
+      }
+      if (studentForm && Number(exercise.time_limit_minutes) > 0) {
+        const timerBox = document.createElement("p");
+        timerBox.className = "student-countdown-timer";
+        timerBox.setAttribute("role", "timer");
+        studentForm.prepend(timerBox);
+        const endAt = Date.now() + Number(exercise.time_limit_minutes) * 60000;
+        let timer;
+        const updateTimer = () => {
+          const remaining = endAt - Date.now();
+          timerBox.textContent = remaining > 0
+            ? "Time remaining: " + formatRemainingTime(remaining)
+            : "Time is up. Please submit your answers.";
+          if (remaining <= 0) window.clearInterval(timer);
+        };
+        updateTimer();
+        timer = window.setInterval(updateTimer, 1000);
+      }
+      studentForm?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector('button[type="submit"]');
+      const resultBox = document.getElementById("studentExerciseResult");
+      const answers = {};
+      if (isWriting) {
+        const response = form.querySelector('[name="writingResponse"]')?.value.trim() || "";
+        const wordCount = response.split(/\s+/).filter(Boolean).length;
+        const minimum = Number(questions[0]?.min_words || 100);
+        if (!response || wordCount < minimum) {
+          resultBox.textContent = "Please write at least " + minimum + " words. Your current response has " + wordCount + " words.";
+          return;
+        }
+        answers.response = response;
+      } else {
+        for (let i=0; i<questions.length; i++) {
+          if (questions[i]?.type === "short_answer") {
+            const typed = form.querySelector('[name="q' + i + '"]')?.value.trim() || "";
+            if (!typed) { resultBox.textContent = "Please answer every question before submitting."; return; }
+            answers[String(i)] = typed;
+          } else {
+            const selected = form.querySelector('input[name="q' + i + '"]:checked');
+            if (!selected) { resultBox.textContent = "Please answer every question before submitting."; return; }
+            answers[String(i)] = Number(selected.value);
+          }
+        }
+      }
+      button.disabled = true; button.textContent = "Submitting...";
+      try {
+        const { data: result, error: submitError } = isWriting
+          ? await supabaseClient.rpc("submit_writing_exercise", { p_exercise_id: exerciseId, p_answers: answers })
+          : await supabaseClient.rpc("submit_exercise_answers", { p_exercise_id: exerciseId, p_answers: answers });
+        if (submitError) throw submitError;
+        if (isWriting) {
+          form.querySelectorAll("input,textarea,button").forEach(input => { input.disabled = true; });
+          resultBox.innerHTML = '<div class="question-card"><h3>Your answers have been submitted.</h3><p>Your result is awaiting teacher review.</p></div>';
+        button.textContent = "Submitted";
+          const retryTimestamp = result?.retry_available_at ? new Date(result.retry_available_at).getTime() : NaN;
+          if (Number.isFinite(retryTimestamp)) {
+            const retryCountdown = document.createElement("p");
+            retryCountdown.className = "result-retry";
+            resultBox.appendChild(retryCountdown);
+            let retryTimer;
+            const updateRetryCountdown = () => {
+              const remaining = retryTimestamp - Date.now();
+              retryCountdown.textContent = remaining > 0
+                ? "You can try again in: " + formatRemainingTime(remaining)
+                : "You can try this activity again now.";
+              if (remaining <= 0) window.clearInterval(retryTimer);
+            };
+            updateRetryCountdown();
+            if (retryTimestamp > Date.now()) retryTimer = window.setInterval(updateRetryCountdown, 1000);
+          }
+          return;
+        }
+        form.querySelectorAll("input, textarea, select").forEach(input => { input.disabled = true; });
+        const feedback = result.feedback || [];
+        feedback.forEach(item => {
+          const q = questions[item.index];
+          const box = form.querySelector('[data-student-feedback="' + item.index + '"]');
+          if (!box || !q) return;
+          const correctAnswerText = q.type === "short_answer" ? item.correct : (q.options?.[item.correct] || "Not available");
+          if (isGrade12GrammarDialogue(exercise.grade, exercise.section, exercise.question_type)) {
+            const selected = form.querySelector('input[name="q' + item.index + '"]:checked');
+            const yourAnswer = selected ? (q.options?.[Number(selected.value)] || "Not available") : "No answer";
+            box.innerHTML = '<div class="grammar-feedback-card"><div class="grammar-feedback-heading"><strong>(' + (Number(item.index) + 1) + ')</strong><span class="' + (item.is_correct ? 'grammar-feedback-status is-correct' : 'grammar-feedback-status is-incorrect') + '">' + (item.is_correct ? '✓ Correct' : '✗ Incorrect') + '</span></div><p>Your answer: <strong>' + escapeHtml(yourAnswer) + '</strong></p>' + (item.is_correct ? '' : '<p>Correct answer: <strong class="grammar-correct-answer">' + escapeHtml(correctAnswerText || "Not available") + '</strong></p>') + '</div>';
+          } else {
+            box.innerHTML = item.is_correct ? '<p class="preview-correct">✓ Correct answer</p>' : '<p class="preview-incorrect">✗ Incorrect. Correct answer: <strong>' + escapeHtml(correctAnswerText || "Not available") + '</strong></p>';
+          }
+        });
+        const retryDate = new Date(result.retry_available_at);
+        resultBox.innerHTML = '<div class="question-card"><h3>Your result: ' + result.score + ' / ' + result.total_questions + '</h3><p>Score: ' + result.percentage + '%</p><p>' +
+          (Number(result.retry_delay_minutes) > 0 ? 'You can try again after ' + escapeHtml(formatRemainingTime(Number(result.retry_delay_minutes) * 60000)) + '.' : 'You can start another attempt now.') +
+          '</p><p>Next attempt: ' + retryDate.toLocaleString() + '</p></div>';
+        if (Number(exercise.grade) === 12 && ((exercise.section === "Grammar and Vocabulary" && ["Grammar", "Vocabulary"].includes(exercise.question_type)) || isGrade12Reading1(exercise.grade, exercise.section, exercise.question_type) || isGrade12Reading2(exercise.grade, exercise.section, exercise.question_type) || isGrade12Reading3(exercise.grade, exercise.section, exercise.question_type))) {
+          const score = Number(result.score);
+          const message = isGrade12Reading3(exercise.grade, exercise.section, exercise.question_type)
+            ? (score === 10 ? "Excellent!" : score >= 8 ? "Very well done!" : score >= 6 ? "Good job!" : score >= 4 ? "Keep practising!" : "Try harder!")
+            : isGrade12Reading2(exercise.grade, exercise.section, exercise.question_type)
+            ? (score === 8 ? "Excellent!" : score === 7 ? "Very well done!" : score === 6 ? "Good job!" : score === 5 ? "Well tried!" : score >= 3 ? "Keep practising!" : "Try harder!")
+            : isGrade12Reading1(exercise.grade, exercise.section, exercise.question_type)
+              ? (score === 7 ? "Excellent!" : score === 6 ? "Well done!" : score === 5 ? "Good job!" : score === 4 ? "Do your best!" : "Try harder!")
+              : (score === 5 ? "Excellent!" : score === 4 ? "Well done!" : score === 3 ? "Good job!" : score === 2 ? "Do your best!" : "Try harder!");
+          const motivation = document.createElement("p");
+          motivation.className = "result-motivation";
+          motivation.textContent = message;
+          resultBox.appendChild(motivation);
+        }
+        button.textContent = "Submitted";
+        if (Number(result.retry_delay_minutes) > 0) {
+          const countdown = document.createElement("p");
+          countdown.id = "studentResultCountdown";
+          countdown.textContent = "Time until next attempt: " + formatRemainingTime(retryDate.getTime() - Date.now());
+          resultBox.appendChild(countdown);
+          const timer = window.setInterval(() => {
+            if (!document.body.contains(countdown)) { window.clearInterval(timer); return; }
+            const remaining = retryDate.getTime() - Date.now();
+            countdown.textContent = remaining > 0 ? "Time until next attempt: " + formatRemainingTime(remaining) : "You can try this exercise again now.";
+            if (remaining <= 0) window.clearInterval(timer);
+          }, 1000);
+        }
+      } catch (submitError) {
+        console.error("Exercise submission failed:", submitError);
+        resultBox.textContent = submitError.message || "Your answers could not be submitted. Please try again.";
+        button.disabled = false; button.textContent = "Submit answers";
+      }
+      });
+    };
+
+    if(previous){
+      const status=String(previous.grading_status||"").toLowerCase(),pending=!["graded","marked","completed","not_required"].includes(status);
+      const scoreText=pending?"Your result is awaiting teacher review.":previous.score!==null&&previous.score!==undefined
+        ?"Your grade: "+previous.score+" / "+(previous.max_score??previous.total_questions??"—"):"Your answers have been submitted.";
+      let reviewQuestions=exercise.content||[];
+      if(typeof reviewQuestions==="string"){try{reviewQuestions=JSON.parse(reviewQuestions);}catch(_){reviewQuestions=[];}}
+      const answerText=previous.answers?.response||"";
+      const answersMarkup=answerText?'<div class="result-answer"><strong>Your answer</strong><p>'+escapeHtml(answerText)+'</p></div>':
+        (Array.isArray(reviewQuestions)?reviewQuestions.map((q,i)=>{
+          const selected=previous.answers?.[String(i)],fb=Array.isArray(previous.feedback)?previous.feedback.find(x=>Number(x.index)===i):null;
+          const selectedText=q.type === "short_answer" ? (selected ?? "No answer") : (Number.isInteger(Number(selected)) ? q.options?.[Number(selected)] : (selected ?? "No answer"));
+          const correctText=fb ? (q.type === "short_answer" ? fb.correct : (Number.isInteger(Number(fb.correct)) ? q.options?.[Number(fb.correct)] : null)) : null;
+          return '<div class="result-answer"><strong>Q'+(i+1)+'. '+escapeHtml(q.prompt||q.text||"")+'</strong><p>Your answer: '+escapeHtml(selectedText??"No answer")+'</p>'+
+            (correctText!==null?'<p>Correct answer: '+escapeHtml(correctText)+'</p><p>'+(fb.is_correct?'✓ Correct':'✗ Incorrect')+'</p>':'')+'</div>';
+        }).join(""):'<p>Answer details are not available.</p>');
+      const corrections=Array.isArray(previous.correction_items)&&previous.correction_items.length?'<ul class="result-comment-list">'+previous.correction_items.map(item=>'<li>'+escapeHtml(item)+'</li>').join("")+'</ul>':'';
+      const feedback=previous.teacher_feedback||corrections?'<div class="result-feedback"><strong>Teacher comments</strong>'+corrections+(previous.teacher_feedback?'<p>'+escapeHtml(previous.teacher_feedback)+'</p>':'')+'</div>':'';
+      const motivation=previous.motivational_message?'<div class="result-motivation"><strong>A message for you</strong><p>'+escapeHtml(previous.motivational_message)+'</p></div>':'';
+      const review='<div class="question-card"><h3>'+escapeHtml(scoreText)+'</h3><p>Submitted: '+escapeHtml(previous.submitted_at?new Date(previous.submitted_at).toLocaleString():"—")+'</p>'+answersMarkup+motivation+feedback+'</div>';
+      const timing=retryLocked?'<p>You can try this activity again in:</p><h2 id="retryCountdown">'+formatRemainingTime(retryAt.getTime()-Date.now())+'</h2><p>Next attempt available: '+retryAt.toLocaleString()+'</p>'
+        :'<p class="exercise-reopen-ready">You can start another attempt now.</p><button type="button" class="teacher-submit" id="startExerciseButton">Start another attempt</button>';
+      setView('<button class="back-link" data-action="types">← Back to activities</button><p class="eyebrow">ENGLISH CHECK · ACTIVITY REVIEW</p><h2 class="view-title">'+escapeHtml(exercise.title)+'</h2>'+review+'<div class="question-card">'+timing+'</div>');
+      if(retryLocked){const countdown=document.getElementById("retryCountdown");const timer=window.setInterval(()=>{if(!countdown||!document.body.contains(countdown)){window.clearInterval(timer);return;}
+        const remaining=retryAt.getTime()-Date.now();countdown.textContent=formatRemainingTime(remaining);if(remaining<=0){window.clearInterval(timer);showExercise(exerciseId);}},1000);}
+      else document.getElementById("startExerciseButton")?.addEventListener("click",startExercise);
+      return;
+    }
+    setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="eyebrow">ENGLISH CHECK · EXERCISE</p><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><p class="view-description">' + escapeHtml(exercise.instructions || "Read the instructions before you begin.") + '</p><div class="question-card"><p>Number of questions: <strong>' + questions.length + '</strong></p><p>Time limit: <strong>' + (exercise.time_limit_minutes ? exercise.time_limit_minutes + " minutes" : "No time limit") + '</strong></p><button type="button" class="teacher-submit" id="startExerciseButton">Start Exercise</button></div>');
+    document.getElementById("startExerciseButton")?.addEventListener("click", startExercise);
+  };
+
+  document.getElementById("teacherLoginButton")?.addEventListener("click", openTeacherArea);
+  document.getElementById("studentLoginButton")?.addEventListener("click", handleStudentHeaderClick);
+  setStudentHeader();
+  restoreSignedInUser();
+
+  main.addEventListener("click", (event) => {
+    const gradeChoice = event.target.closest("[data-preview-grade]");
+    if (gradeChoice) { showTeacherPreviewHome(gradeChoice.dataset.previewGrade); return; }
+    const previewSection = event.target.closest("[data-preview-section]");
+    if (previewSection) { showTeacherPreviewTypes(previewSection.dataset.previewSection); return; }
+    const previewExercise = event.target.closest("[data-preview-exercise]");
+    if (previewExercise) { showTeacherPreviewExercise(previewExercise.dataset.previewExercise); return; }
+    const card = event.target.closest("[data-section]");
+    if (card) {
+      event.preventDefault();
+      if (!currentStudentProfile && !teacherSessionActive) { showStudentLogin("Please log in with your student code to continue."); return; }
+      if (currentStudentProfile?.must_change_password) { showStudentPasswordChange(); return; }
+      if (card.dataset.section === "My Results") showStudentResults();
+      else if (card.dataset.section === "Listening") showListeningTypes();
+      else if (card.dataset.section === "Reading") showReadingTypes();
+      else if (card.dataset.section === "Exams Models") showModelExamTypes();
+      else showSectionExercises(card.dataset.section);
+      return;
+    }
+    const action = event.target.closest("[data-action]");
+    if (action) {
+      if (action.dataset.action === "home") showHome();
+      if (action.dataset.action === "teacher-panel") showTeacherPanel(TEACHER_EMAIL);
+      if (action.dataset.action === "all-exercises-current" && allExercisesCurrentGrade !== null && allExercisesCurrentSection) restoreAllExercisesView();
+      if (action.dataset.action === "deleted-items-current" && deletedCurrentGrade !== null && deletedCurrentSection) restoreDeletedItemsView();
+      if (action.dataset.action === "preview-grades") showTeacherPreviewGrades();
+      if (action.dataset.action === "preview-home") showTeacherPreviewHome(previewGrade);
+      if (action.dataset.action === "preview-section") showTeacherPreviewExercises(action.dataset.previewSection);
+      if (action.dataset.action === "types") showListeningTypes();
+      if (action.dataset.action === "reading-types") showReadingTypes();
+      if (action.dataset.action === "model-types") showModelExamTypes();
+      if (action.dataset.action === "exercises") showExercises(action.dataset.type);
+      return;
+    }
+    const exercise = event.target.closest("[data-exercise-id]");
+    if (exercise) { showExercise(exercise.dataset.exerciseId); return; }
+    const readingType = event.target.closest("[data-section-type]");
+    if (readingType) { showExercises(readingType.dataset.sectionType, readingType.dataset.parentSection); return; }
+    const type = event.target.closest("[data-type]:not([data-action])");
+    if (type) showExercises(type.dataset.type, type.dataset.parentSection || "Listening");
+  });
+});
     const grade=allExercisesCurrentGrade,section=allExercisesCurrentSection,type=allExercisesCurrentType;
     enterPracticeZonePage(TEACHER_EMAIL);
     await renderAllExercisesGrades();
