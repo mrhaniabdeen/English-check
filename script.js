@@ -46,7 +46,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   const teacherSections = ["Listening", "Grammar and Vocabulary", "Reading", "Writing", "Exams Models"];
   const getTeacherTypes = (grade, section) => {
-    if (section === "Writing") return ({10:["Chart Description","Email"],11:["Informative Essay","Email"],12:["Evaluative Writing","Narrative Writing"]}[Number(grade)] || ["Informative Essay"]);
+    if (section === "Writing") return ({10:["Chart Description","Email"],11:["Writing 1","Writing 2"],12:["Evaluative Writing","Narrative Writing"]}[Number(grade)] || ["Informative Essay"]);
     return getQuestionTypes(grade, section);
   };
   const getWritingTypeLabel = (grade, type) => type;
