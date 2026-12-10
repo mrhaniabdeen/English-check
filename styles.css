@@ -637,6 +637,23 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
   gap: 15px;
   width: 100%;
 }
+
+.all-exercise-title {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+.all-exercise-title:hover { color: var(--primary); }
+.all-exercises-actions .edit-exercise-button:disabled {
+  opacity: .58;
+  cursor: not-allowed;
+}
+
 .all-exercises-activity-info {
   display: flex;
   flex-direction: column;
