@@ -1400,8 +1400,8 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       ? '<div class="listening-questions grammar-dialogue-student" dir="ltr"><section class="question-card"><h3>Complete the dialogue</h3>'+
         items[0].dialogue_turns.map((turn,turnIndex)=>{
           const speaker=["A","B","A","B","A","B","A"][turnIndex];
-          const dialogueText=String(turn).replace(/^\\s*SPEAKER\\s+[AB]\\s*:\\s*/i,"");
-          const inline=escapeHtml(dialogueText).replace(/\\{([1-5])\\}/g,(_,number)=>{
+          const dialogueText=String(turn).replace(/^\s*SPEAKER\s+[AB]\s*:\s*/i,"");
+          const inline=escapeHtml(dialogueText).replace(/\{([1-5])\}/g,(_,number)=>{
             const itemIndex=Number(number)-1,item=items[itemIndex]||{};
             return '<span class="grammar-item-number">('+number+')</span> <span class="grammar-inline-choices" role="group" aria-label="Item '+number+'">'+
               (item.options||[]).slice(0,2).map(option=>'<span class="grammar-inline-choice"><span>'+escapeHtml(option)+'</span></span>').join("")+
