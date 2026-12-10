@@ -46,7 +46,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   const teacherSections = ["Listening", "Grammar and Vocabulary", "Reading", "Writing", "Exams Models"];
   const getTeacherTypes = (grade, section) => {
-    if (section === "Writing") return ({10:["Chart Description","Email"],11:["Writing 1","Writing 2"],12:["Evaluative Writing","Narrative Writing"]}[Number(grade)] || ["Informative Essay"]);
+    if (section === "Writing") return ({10:["Writing 1 - Describing Charts","Writing 2 - Interactive Essay"],11:["Writing 1","Writing 2"],12:["Evaluative Writing","Narrative Writing"]}[Number(grade)] || ["Informative Essay"]);
     return getQuestionTypes(grade, section);
   };
   const getWritingTypeLabel = (grade, type) => type;
@@ -1379,7 +1379,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const rows=allExercisesCache.filter(x=>Number(x.grade)===grade&&x.section===section);
     const presentTypes=[...new Set(rows.map(x=>x.question_type||section))];
     const standardTypes=getTeacherTypes(grade,section);
-    const types=[...standardTypes.filter(type=>presentTypes.includes(type)),...presentTypes.filter(type=>!standardTypes.includes(type))];
+    const types=grade===10&&section!=="Exams Models"?standardTypes:[...standardTypes.filter(type=>presentTypes.includes(type)),...presentTypes.filter(type=>!standardTypes.includes(type))];
     renderTeacherBreadcrumb("allExercisesPath",[{label:"Practice Zone",action:renderAllExercisesGrades},{label:"Grade "+grade,action:()=>renderAllExercisesSections(grade)},{label:section},{label:"Choose a subsection"}]);
     content.innerHTML='<div class="all-exercises-grid">'+types.map(type=>'<button class="type-card all-exercises-large-card" data-all-type="'+escapeHtml(type)+'"><span class="type-number">›</span><span><strong>'+escapeHtml(type)+'</strong><small>'+rows.filter(x=>(x.question_type||section)===type).length+' activities</small></span></button>').join("")+'</div>';
     content.querySelectorAll("[data-all-type]").forEach(b=>b.addEventListener("click",()=>renderAllExercisesActivities(grade,section,b.dataset.allType)));
