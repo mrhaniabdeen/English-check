@@ -334,11 +334,6 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
                 </select>
               </div>
             </label>
-            <label>Maximum audio listens
-              <select id="grade12MaxListens">
-                ${Array.from({ length: 10 }, (_, index) => { const number = index + 1; return '<option value="' + number + '" ' + (Number(exercise?.max_listens ?? 2) === number ? "selected" : "") + '>' + number + ' time' + (number === 1 ? "" : "s") + '</option>'; }).join("")}
-              </select>
-            </label>
           </section>
           <label>Exercise title
             <input name="title" type="text" value="Exercise ${Number(exercise?.exercise_number || 1)}" readonly required>
@@ -418,6 +413,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
             </label>
             <p id="grade12AudioFileName" class="editor-load-status">${escapeHtml(exercise?.audio_file_path ? exercise.audio_file_path.split("/").pop() : "No audio file selected.")}</p>
             <audio id="grade12AudioPreview" controls preload="metadata" ${exercise?.audio_file_path ? "" : "hidden"}></audio>
+            <label>Maximum audio listens
+              <select id="grade12MaxListens">
+                <option value="unlimited" ${exercise?.max_listens == null ? "selected" : ""}>Unlimited</option>
+                ${Array.from({ length: 10 }, (_, index) => { const number = index + 1; return '<option value="' + number + '" ' + (Number(exercise?.max_listens) === number ? "selected" : "") + '>' + number + ' time' + (number === 1 ? "" : "s") + '</option>'; }).join("")}
+              </select>
+            </label>
+            <p class="editor-load-status">Choose Unlimited or set a maximum number of listens per student.</p>
             <p class="editor-load-status">Upload an audio file for students to listen to during this activity.</p>
           </section>
           <label class="publish-toggle" id="standardPublishToggle"><input name="is_published" type="checkbox" ${exercise?.is_published ? "checked" : ""}> Publish this exercise for students</label>
@@ -495,7 +497,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if (specialSettings) specialSettings.hidden = !active;
       const listeningActivity = sectionSelect?.value === "Listening" && ["Listening 1", "Listening 2"].includes(typeSelect?.value);
       if (audioUploadSection) audioUploadSection.hidden = !listeningActivity;
-      if (maxListensSelect) maxListensSelect.value = String(exercise?.max_listens ?? 2);
+      if (maxListensSelect) maxListensSelect.value = exercise?.max_listens == null ? "unlimited" : String(exercise.max_listens);
       const editingSelectedListening = exercise && Number(exercise.grade) === Number(gradeSelect?.value) && exercise.section === "Listening" && exercise.question_type === typeSelect?.value;
       if (listeningActivity && editingSelectedListening && exercise?.audio_file_path && audioPreview && !audioPreview.dataset.loaded) {
         audioPreview.dataset.loaded = "loading";
@@ -1137,7 +1139,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         available_at: data.get("available_at") ? new Date(data.get("available_at")).toISOString() : null,
         semester: Number(data.get("semester")),
         content: contentData,
-        ...(customListening ? { max_listens: Number(maxListensSelect?.value || 2) } : {}),
+        ...(listeningActivity ? { max_listens: maxListensSelect?.value === "unlimited" ? null : Number(maxListensSelect?.value) } : {}),
         is_published: customListening ? publishNow : data.get("is_published") === "on",
         updated_at: new Date().toISOString(),
         ...(form.dataset.restoreAfterSave === "true" ? { is_deleted: false } : {})
@@ -2906,7 +2908,7 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
       const isListeningAudio = isListeningActivity && Boolean(exercise.audio_file_path);
       let audioMarkup = "";
       if (isListeningAudio) {
-        audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><audio id="studentListeningAudio" controls preload="none"></audio><p id="studentListeningCount" role="status">You can listen up to ' + Number(exercise.max_listens || 2) + ' times.</p></section>';
+        audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><button type="button" class="teacher-submit" id="studentLoadAudio">Play audio</button><audio id="studentListeningAudio" controls preload="none" hidden></audio><p id="studentListeningCount" role="status">' + (exercise.max_listens == null ? 'Unlimited listening.' : 'You can listen up to ' + Number(exercise.max_listens) + ' times.') + '</p></section>';
       } else if (isListeningActivity) {
         audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><p class="editor-error">No audio file is attached to this activity. Please contact your teacher.</p></section>';
       }
@@ -2965,30 +2967,62 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
       if (isListeningAudio) {
         const audio = document.getElementById("studentListeningAudio");
         const counter = document.getElementById("studentListeningCount");
-        let sessionStarted = false;
+        const loadButton = document.getElementById("studentLoadAudio");
+        const max = exercise.max_listens == null ? null : Math.max(1, Math.min(10, Number(exercise.max_listens)));
         let playbackBusy = false;
         let used = 0;
-        const max = Math.max(1, Math.min(10, Number(exercise.max_listens || 2)));
-        audio?.addEventListener("play", async () => {
-          if (sessionStarted || playbackBusy) return;
-          playbackBusy = true; audio.pause();
+        const updateReadyState = () => {
+          if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); audio.hidden = true; }
+          if (loadButton) { loadButton.hidden = false; loadButton.disabled = false; loadButton.textContent = "Play audio"; }
+        };
+        loadButton?.addEventListener("click", async () => {
+          if (playbackBusy) return;
+          playbackBusy = true;
+          loadButton.disabled = true;
+          loadButton.textContent = "Preparing audio...";
+          if (counter) counter.textContent = "Preparing the recording...";
           try {
             const { data: listenResult, error: listenError } = await supabaseClient.functions.invoke("play-listening-audio", { body: { exercise_id: exerciseId } });
             if (listenError) throw listenError;
             if (listenResult?.error) throw new Error(listenResult.error);
-            used = Number(listenResult?.listens_used || used);
-            if (!listenResult?.allowed || !listenResult?.signed_url) { audio.pause(); audio.currentTime = 0; audio.controls = false; if (counter) counter.textContent = "You have used all " + max + " listening attempts."; return; }
-            sessionStarted = true;
+            if (!listenResult?.allowed || !listenResult?.signed_url) {
+              throw new Error("You have used all " + max + " listening attempts.");
+            }
+            if (max !== null) {
+              used = Number(listenResult.listens_used || used);
+              if (counter) counter.textContent = "Listening " + used + " of " + max + ". Remaining: " + Number(listenResult.remaining || 0) + ".";
+            } else if (counter) {
+              counter.textContent = "Unlimited listening. Press Play in the audio player.";
+            }
             audio.src = listenResult.signed_url;
-            if (counter) counter.textContent = "Listening " + used + " of " + max + ". Remaining: " + Number(listenResult.remaining || 0) + ".";
-            await audio.play();
-          } catch (error) { audio.pause(); if (counter) counter.textContent = error.message || "Audio playback is unavailable. Please try again."; }
-          finally { playbackBusy = false; }
+            audio.hidden = false;
+            audio.controls = true;
+            loadButton.hidden = true;
+            audio.load();
+          } catch (error) {
+            if (counter) counter.textContent = error.message || "Audio playback is unavailable. Please try again.";
+            loadButton.disabled = false;
+            loadButton.textContent = "Try again";
+          } finally {
+            playbackBusy = false;
+          }
         });
         audio?.addEventListener("ended", () => {
-          sessionStarted = false;
-          if (used >= max) { audio.controls = false; if (counter) counter.textContent = "You have used all " + max + " listening attempts."; }
-          else if (counter) counter.textContent = "Listening completed. " + (max - used) + " attempt(s) remaining.";
+          updateReadyState();
+          if (max === null) {
+            if (counter) counter.textContent = "Listening completed. You can play the audio again.";
+          } else if (used >= max) {
+            if (counter) counter.textContent = "You have used all " + max + " listening attempts.";
+            if (loadButton) loadButton.hidden = true;
+          } else if (counter) {
+            counter.textContent = "Listening completed. " + (max - used) + " attempt(s) remaining.";
+          }
+        });
+        audio?.addEventListener("error", () => {
+          if (!audio.hidden) {
+            updateReadyState();
+            if (counter) counter.textContent = "The recording could not be loaded. Please try again.";
+          }
         });
       }
       if (studentForm && Number(exercise.time_limit_minutes) > 0) {
