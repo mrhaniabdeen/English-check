@@ -402,7 +402,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
               
             </section>
             <div class="editor-questions-heading"><h3>Questions</h3><button type="button" class="add-question-button" id="addQuestionButton">+ Add question</button></div>
-            <div id="editorQuestions">${content.map((question, index) => renderQuestionEditor(question, index, getEditorCorrectIndex(answerKey, index, initialGrade, initialSection, initialQuestionType), initialFixedLayout ? { ...initialFixedLayout[index], fixed: true, normalizePrompt: initialSection === "Listening", questionType: initialQuestionType, grade: initialGrade } : null, answerKey[String(index)] ?? "")).join("")}</div>
+            <div id="editorQuestions">${content.map((question, index) => (initialGrade === 11 && initialSection === "Listening" && initialQuestionType === "Listening 2" && index === 4 ? '<div class="grade12-listening2-part-instruction" data-part-two-instruction>Now, listen to part two and choose the correct answer.</div>' : "") + renderQuestionEditor(question, index, getEditorCorrectIndex(answerKey, index, initialGrade, initialSection, initialQuestionType), initialFixedLayout ? { ...initialFixedLayout[index], fixed: true, normalizePrompt: initialSection === "Listening", questionType: initialQuestionType, grade: initialGrade } : null, answerKey[String(index)] ?? "")).join("")}</div>
           </div>
           <section id="grade12AudioUpload" class="grade12-audio-upload" hidden>
             <label>Audio file
@@ -1007,7 +1007,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         if (kind === "short_answer") {
           const expected = card.querySelector("[data-short-answer]")?.value.trim() || "";
           if (!expected) { message.textContent = "Please enter the correct short answer."; return; }
-          contentData.push({ type: "short_answer", text });
+          contentData.push({ type: "short_answer", text, ...(selectedGrade === 11 && selectedSection === "Listening" && selectedType === "Listening 2" && index === 4 ? { part_two_instruction_before: "Now, listen to part two and choose the correct answer." } : {}) });
           answerData[String(index)] = expected;
         } else {
           const optionCount = questionConfig?.optionCount || 3;
@@ -2871,7 +2871,7 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
               });
               return '<p class="grammar-dialogue-line"><strong>SPEAKER ' + speaker + ':</strong> ' + inline + '</p>';
             }).join("") + '</section></div>'
-          : '<div class="listening-questions" dir="ltr">' + questions.map((q,i) => '<section class="question-card"><h3>' + (i + 1) + '. ' + escapeHtml(normalizeGrade12QuestionText(q.text, exercise.grade, exercise.section, exercise.question_type)) + '</h3>' + (q.type === "short_answer" ? '<label class="short-answer-response">Your answer<textarea required rows="3" name="q' + i + '" autocomplete="off" placeholder="Write your answer here"></textarea></label>' : '<div class="answer-options">' + (q.options || []).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</div>') + '<div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") + '</div>')) +
+          : '<div class="listening-questions" dir="ltr">' + questions.map((q,i) => (q.part_two_instruction_before ? '<div class="grade12-listening2-part-instruction">' + escapeHtml(q.part_two_instruction_before) + '</div>' : "") + '<section class="question-card"><h3>' + (i + 1) + '. ' + escapeHtml(normalizeGrade12QuestionText(q.text, exercise.grade, exercise.section, exercise.question_type)) + '</h3>' + (q.type === "short_answer" ? '<label class="short-answer-response">Your answer<textarea required rows="3" name="q' + i + '" autocomplete="off" placeholder="Write your answer here"></textarea></label>' : '<div class="answer-options">' + (q.options || []).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</div>') + '<div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") + '</div>')) +
         '<button class="teacher-submit" type="submit">Submit answers</button><div id="studentExerciseResult" role="status"></div></form>');
       const studentForm = document.getElementById("studentExerciseForm");
       if (isGrade12GrammarDialogue(exercise.grade, exercise.section, exercise.question_type) || isGrade12Reading1Student) {
