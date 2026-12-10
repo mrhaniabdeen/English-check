@@ -339,7 +339,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
             <input name="title" type="text" value="Exercise ${Number(exercise?.exercise_number || 1)}" readonly required>
           </label>
           <label id="standardInstructionsLabel">Instructions
-            <textarea name="instructions" rows="2" placeholder="Write the instructions shown to students">${escapeHtml(exercise?.instructions || "")}</textarea>
+            <textarea name="instructions" rows="2" placeholder="Write the instructions shown to students">${escapeHtml(exercise?.instructions || (initialGrade === 10 && initialSection === "Listening" && initialQuestionType === "Listening 1" ? "You are going to hear a conversation between ______ and ______. Listen and for each item, choose the correct option." : ""))}</textarea>
           </label>
           <div id="grade12VocabularyInstruction" class="grade12-listening2-part-instruction" hidden>Read the following text. For each item, choose the correct answer.</div>
           <div id="grade12Reading1Instruction" class="grade12-listening2-part-instruction" hidden>Read the following texts. For each statement, choose True or False.</div>
@@ -480,7 +480,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const isGrade12Reading1Selected = () => isGrade12Reading1(gradeSelect?.value, sectionSelect?.value, typeSelect?.value);
     const isGrade12Listening1 = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 1";
     const isGrade12Listening2 = () => Number(gradeSelect?.value) === 12 && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 2";
-    const isGrade12ListeningSpecial = () => isGrade12Listening1() || isGrade12Listening2();
+    const isGrade12ListeningSpecial = () => isGrade12Listening1() || isGrade12Listening2() || (Number(gradeSelect?.value) === 10 && sectionSelect?.value === "Listening" && typeSelect?.value === "Listening 1");
     const retryUnits = { minutes: 1, hours: 60, days: 1440, months: 43200 };
     const setSpecialRetryInitialValue = () => {
       const minutes = Number(exercise?.retry_delay_minutes || 0);
@@ -494,6 +494,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const configureGrade12Listening1 = async () => {
       const active = isGrade12ListeningSpecial();
       const listening2 = isGrade12Listening2();
+      const selectedListeningGrade = Number(gradeSelect?.value || 12);
       if (specialSettings) specialSettings.hidden = !active;
       const listeningActivity = sectionSelect?.value === "Listening" && ["Listening 1", "Listening 2"].includes(typeSelect?.value);
       if (audioUploadSection) audioUploadSection.hidden = !listeningActivity;
@@ -545,14 +546,14 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         editorForm.appendChild(specialExerciseNumberInput);
       }
       const requestId = ++specialNumberRequest;
-      const editingThisExercise = exercise && Number(exercise.grade) === 12 && exercise.section === "Listening" && exercise.question_type === typeSelect?.value;
+      const editingThisExercise = exercise && Number(exercise.grade) === selectedListeningGrade && exercise.section === "Listening" && exercise.question_type === typeSelect?.value;
       if (editingThisExercise) {
         specialExerciseNumberInput.value = String(exercise.exercise_number);
       } else {
         const semester = Number(editorForm.querySelector('[name="semester"]')?.value || 1);
         const { data: usedRows, error: usedError } = await supabaseClient.from("exercises")
           .select("exercise_number")
-          .eq("grade", 12).eq("semester", semester).eq("section", "Listening").eq("question_type", typeSelect.value).eq("is_deleted", false);
+          .eq("grade", selectedListeningGrade).eq("semester", semester).eq("section", "Listening").eq("question_type", typeSelect.value).eq("is_deleted", false);
         if (requestId !== specialNumberRequest || !isGrade12ListeningSpecial()) return;
         if (usedError) {
           if (questionLoadStatus) questionLoadStatus.textContent = "Could not determine the next available activity number. Please try again.";
@@ -952,7 +953,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     document.getElementById("exerciseEditorForm")?.addEventListener("submit", async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
-      const customListening1 = Number(form.querySelector('[name="grade"]')?.value) === 12
+      const customListening1 = [10, 12].includes(Number(form.querySelector('[name="grade"]')?.value))
         && form.querySelector('[name="section"]')?.value === "Listening"
         && form.querySelector('[name="question_type"]')?.value === "Listening 1";
       const customListening2 = Number(form.querySelector('[name="grade"]')?.value) === 12
