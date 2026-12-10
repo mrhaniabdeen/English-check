@@ -1395,6 +1395,21 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const writingLayout=isWriting
       ? '<section class="question-card writing-instructions-box"><h3>Instructions</h3><p>'+escapeHtml(ex.instructions||"Write your response on the topic below.")+'</p><p class="writing-topic-text">'+escapeHtml(writingTask.prompt||writingTask.text||"")+'</p>'+(writingGuides.length?'<div class="writing-ideas"><strong>Ideas</strong><ul>'+writingGuides.map(idea=>'<li>'+escapeHtml(idea)+'</li>').join("")+'</ul></div>':'')+'</section><section class="question-card writing-answer-box"><h3>Write Your Answer Here</h3><textarea class="writing-answer-area" rows="24" readonly aria-label="Student writing answer area" placeholder="Student writing area"></textarea></section>'
       : "";
+    const isGrammarDialogue=isGrade12GrammarDialogue(ex.grade,ex.section,ex.question_type)&&Array.isArray(items[0]?.dialogue_turns);
+    const grammarDialogueLayout=isGrammarDialogue
+      ? '<div class="listening-questions grammar-dialogue-student" dir="ltr"><section class="question-card"><h3>Complete the dialogue</h3>'+
+        items[0].dialogue_turns.map((turn,turnIndex)=>{
+          const speaker=["A","B","A","B","A","B","A"][turnIndex];
+          const dialogueText=String(turn).replace(/^\\s*SPEAKER\\s+[AB]\\s*:\\s*/i,"");
+          const inline=escapeHtml(dialogueText).replace(/\\{([1-5])\\}/g,(_,number)=>{
+            const itemIndex=Number(number)-1,item=items[itemIndex]||{};
+            return '<span class="grammar-item-number">('+number+')</span> <span class="grammar-inline-choices" role="group" aria-label="Item '+number+'">'+
+              (item.options||[]).slice(0,2).map(option=>'<span class="grammar-inline-choice"><span>'+escapeHtml(option)+'</span></span>').join("")+
+              '</span>';
+          });
+          return '<p class="grammar-dialogue-line"><strong>SPEAKER '+speaker+':</strong> '+inline+'</p>';
+        }).join("")+'</section></div>'
+      : "";
     const questions=items.map((q,i)=>{
       const prompt=q.prompt||q.text||"Writing task";
       const individualPassage=isReading1&&typeof q.passage_text==="string"&&q.passage_text.trim()?'<div class="reading1-passage-box"><strong>Text '+(i+1)+'</strong><div class="reading1-passage-text">'+escapeHtml(q.passage_text)+'</div></div>':"";
@@ -1402,7 +1417,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       return '<section class="question-card">'+individualPassage+'<h3>'+(i+1)+'. '+escapeHtml(prompt)+'</h3>'+options+'</section>';
     }).join("");
     const readingLayout=(isReading2||isReading3)?'<div class="'+(isReading2?"reading2-activity":"reading3-activity")+'">'+passageBlock+'<div class="'+(isReading2?"reading2-question-list":"reading3-question-group")+'">'+questions+'</div></div>':questions;
-    const detailContent=isWriting?writingLayout:('<p class="view-description">'+escapeHtml(ex.instructions||"")+'</p>'+readingLayout);
+    const detailContent=isWriting?writingLayout:(isGrammarDialogue?grammarDialogueLayout:('<p class="view-description">'+escapeHtml(ex.instructions||"")+'</p>'+readingLayout));
     setView('<nav id="allExerciseDetailBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><h2 class="view-title">'+escapeHtml(ex.title||"Exercise")+'</h2>'+detailContent+'<div class="all-exercises-actions all-exercises-detail-actions"><button type="button" class="edit-exercise-button" id="detailDeleteActivity">Delete</button><button type="button" class="edit-exercise-button" id="detailToggleActivity">'+(ex.is_active?"Deactivate":"Activate")+'</button><button type="button" class="edit-exercise-button" id="detailEditActivity">Edit</button><button type="button" class="edit-exercise-button" id="detailPublishActivity" '+(ex.is_published?"disabled":"")+'>'+(ex.is_published?"Published":"Publish Now")+'</button></div>');
     renderTeacherBreadcrumb("allExerciseDetailBreadcrumb",[{label:"Teacher Panel",action:()=>showTeacherPanel(TEACHER_EMAIL)},{label:"Practice Zone",action:()=>navigatePracticeZoneTo()},{label:"Grade "+allExercisesCurrentGrade,action:()=>navigatePracticeZoneTo(allExercisesCurrentGrade)},{label:allExercisesCurrentSection,action:()=>navigatePracticeZoneTo(allExercisesCurrentGrade,allExercisesCurrentSection)},{label:allExercisesCurrentType,action:()=>navigatePracticeZoneTo(allExercisesCurrentGrade,allExercisesCurrentSection,allExercisesCurrentType)},{label:ex.title||"Exercise"}]);
     document.getElementById("detailDeleteActivity")?.addEventListener("click",async()=>{
