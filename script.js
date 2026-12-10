@@ -157,8 +157,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const g = Number(grade);
     const mcq = (count, optionCount = 3) => Array.from({ length: count }, () => ({ type: "multiple_choice", optionCount }));
     const shortAnswers = (count) => Array.from({ length: count }, () => ({ type: "short_answer" }));
-    if (g === 12 && section === "Listening" && questionType === "Listening 1") return mcq(7, 3);
-    if ((g === 11 && section === "Listening" && (questionType === "Listening 1" || questionType === "Listening 2")) || (g === 12 && section === "Listening" && questionType === "Listening 2")) return [...shortAnswers(4), ...mcq(4, 3)];
+    if ([10, 11, 12].includes(g) && section === "Listening" && questionType === "Listening 1") return mcq(7, 3);
+    if ((g === 11 || g === 12) && section === "Listening" && questionType === "Listening 2") return [...shortAnswers(4), ...mcq(4, 3)];
     if ((g === 11 || g === 12) && section === "Grammar and Vocabulary" && questionType === "Grammar") return mcq(5, 2);
     if ((g === 11 || g === 12) && section === "Grammar and Vocabulary" && questionType === "Vocabulary") return mcq(5, 3);
     if (g === 10 && section === "Listening" && questionType === "Listening 1") return mcq(7, 3);
