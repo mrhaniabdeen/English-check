@@ -931,3 +931,7 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .student-countdown-timer[role="timer"] {
   font-variant-numeric: tabular-nums;
 }
+
+.all-exercises-detail-actions {
+  margin-top: 20px;
+}
