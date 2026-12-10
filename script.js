@@ -351,7 +351,6 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           <div id="grade12Reading1Instruction" class="grade12-listening2-part-instruction" hidden>Read the following texts. For each statement, choose True or False.</div>
           <div id="grade12Reading2Instruction" class="grade12-listening2-part-instruction" hidden>Read the following text, then choose the correct answer.</div>
           <div id="grade12Reading3Instruction" class="grade12-listening2-part-instruction" hidden>Read the following text, then answer the questions.</div>
-          <div id="grade12Listening2PartOneInstruction" class="grade12-listening2-part-instruction" hidden>Listen to Part 1 and write a short answer.</div>
           <div class="editor-meta-grid">
             <label>Time limit (minutes) · Leave blank for no limit
               <input name="time_limit_minutes" type="number" min="1" step="1" placeholder="No time limit" value="${exercise?.time_limit_minutes ?? (!exercise?.id && Number(initialGrade) === 12 && initialSection === "Reading" && initialQuestionType === "Reading 3" ? 15 : "")}">
@@ -455,7 +454,6 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const standardRetryUnit = document.getElementById("standardRetryDelayUnit");
     const retryDelayFactors = { minutes: 1, hours: 60, days: 1440, months: 43200 };
     const standardInstructionsLabel = document.getElementById("standardInstructionsLabel");
-    const listening2PartOneInstruction = document.getElementById("grade12Listening2PartOneInstruction");
     let specialExerciseNumberInput = null;
     let specialNumberRequest = 0;
     let vocabularyExerciseNumberInput = null;
@@ -498,8 +496,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           audioPreview.src = data.signedUrl; audioPreview.hidden = false; audioPreview.dataset.loaded = "true";
         }).catch(() => { audioPreview.dataset.loaded = ""; });
       }
-      if (standardInstructionsLabel) standardInstructionsLabel.hidden = listening2;
-      if (listening2PartOneInstruction) listening2PartOneInstruction.hidden = !listening2;
+      if (standardInstructionsLabel) standardInstructionsLabel.hidden = false;
       if (specialRetryUnit) {
         const unitLabels = listening2 ? ["Minute", "Hours", "Days", "Month"] : ["Minute", "Hour", "Day", "Month"];
         Array.from(specialRetryUnit.options).forEach((option, index) => { option.textContent = unitLabels[index] || option.textContent; });
@@ -835,8 +832,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         const sameKind = draft.type === config.type;
         const question = { text: draft.text || "", passage_text: draft.passage_text || "", options: config.fixedOptions || (sameKind && Array.isArray(draft.options) ? draft.options : Array(config.optionCount || 3).fill("")) };
         const answer = config.type === "short_answer" && sameKind ? draft.answer : "";
-        const partTwoHeading = isGrade12Listening2() && index === 4 ? '<div class="grade12-listening2-part-instruction">Listen to Part 2 and choose the correct answer.</div>' : "";
-        return partTwoHeading + renderQuestionEditor(question, index, sameKind ? draft.correct : 0, fixedLayout ? { ...config, fixed: true, normalizePrompt: sectionSelect.value === "Listening", questionType: typeSelect.value, grade: Number(gradeSelect.value) } : config, answer);
+        return renderQuestionEditor(question, index, sameKind ? draft.correct : 0, fixedLayout ? { ...config, fixed: true, normalizePrompt: sectionSelect.value === "Listening", questionType: typeSelect.value, grade: Number(gradeSelect.value) } : config, answer);
       }).join("");
       const addButton = document.getElementById("addQuestionButton");
       if (addButton) addButton.hidden = Boolean(fixedLayout);
@@ -1504,7 +1500,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         '</div>'
       : "";
     const standardPreviewQuestions = isWritingPreview ? writingPreviewMarkup : isGrade12Reading1Preview ? reading1PreviewMarkup : isGrade12Reading2Preview ? reading2PreviewMarkup : isGrade12Reading3Preview ? reading3PreviewMarkup : isGrade12VocabularyPassage ? vocabularyPassageMarkup : '<div class="listening-questions">' +
-      questions.map((q,i) => ([11, 12].includes(Number(ex.grade)) && ex.section === "Listening" && ["Listening 1", "Listening 2"].includes(ex.question_type) && !(Number(ex.grade) === 12 && ex.question_type === "Listening 1") && i === 4 ? '<div class="listening-part-two-title">' + (Number(ex.grade) === 12 && ex.question_type === "Listening 2" ? "Listen to Part 2 and choose the correct answer." : "Now listen to Part Two and for each item, choose the correct option.") + '</div>' : '') + '<section class="question-card"><h3>' + ([11, 12].includes(Number(ex.grade)) && ex.section === "Listening" && ["Listening 1", "Listening 2"].includes(ex.question_type) && !(Number(ex.grade) === 12 && ex.question_type === "Listening 1") ? '' : (i+1) + '. ') + escapeHtml(normalizeGrade12QuestionText(q.text, ex.grade, ex.section, ex.question_type)) + '</h3>' + (q.type === "short_answer" ? '<label class="short-answer-response">Your answer<textarea required rows="3" name="q' + i + '" autocomplete="off" placeholder="Write your answer here"></textarea></label>' : '<div class="answer-options">' + (q.options || []).map((opt,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(opt) + '</span></label>').join("") + '</div>') + '<div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") +
+      questions.map((q,i) => '<section class="question-card"><h3>' + (i + 1) + '. ' + escapeHtml(normalizeGrade12QuestionText(q.text, ex.grade, ex.section, ex.question_type)) + '</h3>' + (q.type === "short_answer" ? '<label class="short-answer-response">Your answer<textarea required rows="3" name="q' + i + '" autocomplete="off" placeholder="Write your answer here"></textarea></label>' : '<div class="answer-options">' + (q.options || []).map((opt,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(opt) + '</span></label>').join("") + '</div>') + '<div class="preview-question-feedback" data-preview-feedback="' + i + '" aria-live="polite"></div></section>').join("") +
       '</div>';
     const practiceZoneControls = practiceZoneMode
       ? '<div class="all-exercises-actions all-exercises-detail-actions"><button type="button" class="edit-exercise-button" id="detailDeleteActivity">Delete</button><button type="button" class="edit-exercise-button" id="detailToggleActivity">' + (ex.is_active ? 'Deactivate' : 'Activate') + '</button><button type="button" class="edit-exercise-button" id="detailEditActivity">Edit</button><button type="button" class="edit-exercise-button" id="detailPublishActivity" ' + (ex.is_published ? 'disabled' : '') + '>' + (ex.is_published ? 'Published' : 'Publish Now') + '</button></div>'
@@ -2875,11 +2871,7 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
               });
               return '<p class="grammar-dialogue-line"><strong>SPEAKER ' + speaker + ':</strong> ' + inline + '</p>';
             }).join("") + '</section></div>'
-          : '<div class="listening-questions" dir="ltr">' + questions.map((q,i) => ([11, 12].includes(Number(exercise.grade)) && exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type) && !(Number(exercise.grade) === 12 && exercise.question_type === "Listening 1") && i === 4 ? '<div class="listening-part-two-title">' + (Number(exercise.grade) === 12 && exercise.question_type === "Listening 2" ? "Listen to Part 2 and choose the correct answer." : "Now listen to Part Two and for each item, choose the correct option.") + '</div>' : '') + '<section class="question-card"><h3>' + ([11, 12].includes(Number(exercise.grade)) && exercise.section === "Listening" && ["Listening 1", "Listening 2"].includes(exercise.question_type) && !(Number(exercise.grade) === 12 && exercise.question_type === "Listening 1") ? '' : (i+1) + '. ') + escapeHtml(normalizeGrade12QuestionText(q.text, exercise.grade, exercise.section, exercise.question_type)) + '</h3>' +
-          (q.type === "short_answer"
-            ? '<label class="short-answer-response">Your answer<textarea required rows="3" name="q' + i + '" autocomplete="off" placeholder="Write your answer here"></textarea></label>'
-            : '<div class="answer-options">' + (q.options || []).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</div>') +
-          '<div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") + '</div>')) +
+          : '<div class="listening-questions" dir="ltr">' + questions.map((q,i) => '<section class="question-card"><h3>' + (i + 1) + '. ' + escapeHtml(normalizeGrade12QuestionText(q.text, exercise.grade, exercise.section, exercise.question_type)) + '</h3>' + (q.type === "short_answer" ? '<label class="short-answer-response">Your answer<textarea required rows="3" name="q' + i + '" autocomplete="off" placeholder="Write your answer here"></textarea></label>' : '<div class="answer-options">' + (q.options || []).map((option,j) => '<label class="answer-option"><input required type="radio" name="q' + i + '" value="' + j + '"><span>' + escapeHtml(option) + '</span></label>').join("") + '</div>') + '<div class="preview-question-feedback" data-student-feedback="' + i + '"></div></section>').join("") + '</div>')) +
         '<button class="teacher-submit" type="submit">Submit answers</button><div id="studentExerciseResult" role="status"></div></form>');
       const studentForm = document.getElementById("studentExerciseForm");
       if (isGrade12GrammarDialogue(exercise.grade, exercise.section, exercise.question_type) || isGrade12Reading1Student) {
