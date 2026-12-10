@@ -2986,7 +2986,11 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
             if (listenError) throw listenError;
             if (listenResult?.error) throw new Error(listenResult.error);
             if (!listenResult?.allowed || !listenResult?.signed_url) {
-              throw new Error("You have used all " + max + " listening attempts.");
+              if (counter) counter.textContent = max === null
+                ? "The recording is currently unavailable."
+                : "You have used all " + max + " listening attempts.";
+              loadButton.hidden = true;
+              return;
             }
             if (max !== null) {
               used = Number(listenResult.listens_used || used);
