@@ -310,7 +310,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const initialGrammarTurns = Array.isArray(rawContent[0]?.dialogue_turns) ? rawContent[0].dialogue_turns : [];
     const initialGrammarItems = content.map((item, index) => ({ options: item.options || ["",""], correct: Number(answerKey[String(index)] || 0) }));
     setView(`
-      <button class="back-link" data-action="${deletedItemsReturnToList && exercise?.id ? "deleted-items-current" : allExercisesReturnToList && exercise?.id ? "all-exercises-current" : "teacher-panel"}">← ${deletedItemsReturnToList && exercise?.id ? "Back to Deleted Items" : allExercisesReturnToList && exercise?.id ? "Back to exercises" : "Back to Teacher Panel"}</button>
+      <button class="back-link" data-action="${deletedItemsReturnToList && exercise?.id ? "deleted-items-current" : allExercisesReturnToList ? "all-exercises-current" : "teacher-panel"}">← ${deletedItemsReturnToList && exercise?.id ? "Back to Deleted Items" : allExercisesReturnToList && exercise?.id ? "Back to exercises" : "Back to Teacher Panel"}</button>
       <div class="teacher-panel">
         <p class="eyebrow">ENGLISH CHECK · EXERCISE EDITOR</p>
         <nav id="exerciseEditorBreadcrumb" class="teacher-breadcrumb" aria-label="Navigation path"></nav><h2 class="view-title">${isEditing ? "Edit exercise" : "Add a new exercise"}</h2>
@@ -1348,6 +1348,14 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const rows=allExercisesCache.filter(x=>Number(x.grade)===grade&&x.section===section&&(x.question_type||section)===type);
     renderTeacherBreadcrumb("allExercisesPath",[{label:"All Items",action:renderAllExercisesGrades},{label:"Grade "+grade,action:()=>renderAllExercisesSections(grade)},{label:section,action:()=>renderAllExercisesTypes(grade,section)},{label:type}]);
     content.innerHTML=rows.map(x=>'<article class="teacher-exercise-row all-exercises-activity"><strong>'+escapeHtml(x.title||"Exercise "+x.exercise_number)+'</strong><small>Exercise '+x.exercise_number+' · Semester '+(x.semester||1)+'</small>'+(allExercisesEditMode?'<button class="edit-exercise-button" data-all-edit="'+x.id+'">Edit activity</button>':'<button class="edit-exercise-button" data-all-preview="'+x.id+'">View full exercise</button>')+'</article>').join("")||"<p class='editor-empty'>No exercises in this type.</p>";
+    const allowAddQuestion = grade === 12 && section === "Listening" && type === "Listening 1" && !allExercisesEditMode;
+    if (allowAddQuestion) {
+      content.insertAdjacentHTML("beforeend", '<div class="all-exercises-add-question"><button type="button" class="teacher-submit" id="addGrade12Listening1Question">Add Question</button></div>');
+      document.getElementById("addGrade12Listening1Question")?.addEventListener("click", () => {
+        allExercisesReturnToList = true;
+        showExerciseEditor({ grade: 12, semester: 1, section: "Listening", question_type: "Listening 1" }, {});
+      });
+    }
     content.querySelectorAll("[data-all-preview]").forEach(b=>b.addEventListener("click",()=>{allExercisesReturnToList=true;showAllExerciseDetail(b.dataset.allPreview);}));
     content.querySelectorAll("[data-all-edit]").forEach(b=>b.addEventListener("click",async()=>{
       b.disabled=true;
