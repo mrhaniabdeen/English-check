@@ -942,3 +942,10 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
 .teacher-grammar-dialogue .teacher-grammar-choice input { appearance:auto; position:static; width:15px; height:15px; margin:0; opacity:1; accent-color:#6254cb; }
 .teacher-grammar-dialogue .teacher-grammar-choice:has(input:checked) { border-color:#6254cb; background:#eeeaff; color:#4436a7; }
 .teacher-grammar-dialogue .teacher-grammar-choice:focus-within { outline:2px solid #7565e8; outline-offset:2px; }
+
+/* Grade 12 Writing 1 teacher detail layout */
+.writing-topic-line { display:block; padding:10px 12px; margin:12px 0 8px; border:1px solid #d5dbe5; border-radius:7px; background:#f8fafc; }
+.writing-agree-line { display:block; margin:8px 0 12px; font-weight:600; }
+.writing-ideas-exam-note { display:block; margin:12px 0 0; padding:12px 14px; border:1px solid #d5dbe5; border-radius:8px; background:#f8fafc; }
+.writing-ideas-exam-note strong { display:block; margin-bottom:8px; }
+.writing-ideas-exam-note ul { margin:6px 0 0; padding-left:22px; }
