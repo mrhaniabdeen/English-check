@@ -1395,16 +1395,21 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const writingLayout=isWriting
       ? '<section class="question-card writing-instructions-box"><h3>Instructions</h3><p>'+escapeHtml(ex.instructions||"Write your response on the topic below.")+'</p><p class="writing-topic-text">'+escapeHtml(writingTask.prompt||writingTask.text||"")+'</p>'+(writingGuides.length?'<div class="writing-ideas"><strong>Ideas</strong><ul>'+writingGuides.map(idea=>'<li>'+escapeHtml(idea)+'</li>').join("")+'</ul></div>':'')+'</section><section class="question-card writing-answer-box"><h3>Write Your Answer Here</h3><textarea class="writing-answer-area" rows="24" readonly aria-label="Student writing answer area" placeholder="Student writing area"></textarea></section>'
       : "";
-    const isGrammarDialogue=isGrade12GrammarDialogue(ex.grade,ex.section,ex.question_type)&&Array.isArray(items[0]?.dialogue_turns);
+    const isGrammarDialogue=Number(ex.grade)===12
+      &&String(ex.section||"").trim().toLowerCase()==="grammar and vocabulary"
+      &&String(ex.question_type||"").trim().toLowerCase()==="grammar"
+      &&Array.isArray(items[0]?.dialogue_turns)
+      &&items[0].dialogue_turns.length===7;
     const grammarDialogueLayout=isGrammarDialogue
-      ? '<div class="listening-questions grammar-dialogue-student" dir="ltr"><section class="question-card"><h3>Complete the dialogue</h3>'+
+      ? '<div class="listening-questions grammar-dialogue-student teacher-grammar-dialogue" dir="ltr"><section class="question-card"><h3>Complete the dialogue</h3>'+
         items[0].dialogue_turns.map((turn,turnIndex)=>{
           const speaker=["A","B","A","B","A","B","A"][turnIndex];
-          const dialogueText=String(turn).replace(/^\s*SPEAKER\s+[AB]\s*:\s*/i,"");
-          const inline=escapeHtml(dialogueText).replace(/\{([1-5])\}/g,(_,number)=>{
+          const dialogueText=String(turn).replace(/^\\s*SPEAKER\\s+[AB]\\s*:\\s*/i,"");
+          const inline=escapeHtml(dialogueText).replace(/\\{([1-5])\\}/g,(_,number)=>{
             const itemIndex=Number(number)-1,item=items[itemIndex]||{};
+            const choices=Array.isArray(item.options)?item.options.slice(0,2):[];
             return '<span class="grammar-item-number">('+number+')</span> <span class="grammar-inline-choices" role="group" aria-label="Item '+number+'">'+
-              (item.options||[]).slice(0,2).map((option,optionIndex)=>'<label class="grammar-inline-choice" style="display:inline-flex;vertical-align:middle;margin:0 3px;cursor:pointer"><input type="radio" name="teacher-grammar-q'+itemIndex+'" value="'+optionIndex+'" style="position:absolute;opacity:0;width:1px;height:1px"><span style="display:inline-block;border:1px solid #8b95a5;border-radius:6px;padding:3px 9px;background:#fff;color:#243044">'+escapeHtml(option)+'</span></label>').join("")+
+              choices.map((option,optionIndex)=>'<label class="grammar-inline-choice teacher-grammar-choice"><input type="radio" name="teacher-grammar-q'+itemIndex+'" value="'+optionIndex+'"><span>'+escapeHtml(option)+'</span></label>').join("")+
               '</span>';
           });
           return '<p class="grammar-dialogue-line"><strong>SPEAKER '+speaker+':</strong> '+inline+'</p>';
