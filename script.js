@@ -1426,9 +1426,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       : "";
     const isGrade12VocabularyPassage=Number(ex.grade)===12&&ex.section==="Grammar and Vocabulary"&&ex.question_type==="Vocabulary"&&typeof items[0]?.passage_text==="string";
     const vocabularyLayout=isGrade12VocabularyPassage
-      ? '<div class="vocabulary-activity" dir="ltr"><section class="vocabulary-passage-box"><p>'+escapeHtml(items[0].passage_text).replace(/\{([1-5])\}/g,'($1) ____')+'</p></section><div class="vocabulary-choice-list">'+
+      ? '<div class="vocabulary-activity teacher-vocabulary-activity" dir="ltr"><section class="vocabulary-passage-box"><p>'+escapeHtml(items[0].passage_text).replace(/\{([1-5])\}/g,'($1) ____')+'</p></section><div class="vocabulary-choice-list">'+
         items.map((item,index)=>'<div class="vocabulary-choice-row"><strong class="vocabulary-item-number">('+(index+1)+')</strong><div class="vocabulary-choice-options">'+
-          (item.options||[]).slice(0,3).map(option=>'<span class="vocabulary-choice"><span>'+escapeHtml(option)+'</span></span>').join("")+
+          (item.options||[]).slice(0,3).map((option,optionIndex)=>'<label class="vocabulary-choice teacher-vocabulary-choice"><input type="radio" name="teacher-vocabulary-q'+index+'" value="'+optionIndex+'"><span>'+escapeHtml(option)+'</span></label>').join("")+
           '</div></div>').join("")+'</div></div>'
       : "";
     const questions=items.map((q,i)=>{
