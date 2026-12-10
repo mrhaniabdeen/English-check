@@ -261,7 +261,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const initialGrade = Number(exercise?.grade || 11);
     const writingTypesForGrade = (grade) => ({
       10: ["Chart Description", "Email"],
-      11: ["Informative Essay", "Email"],
+      11: ["Writing 1", "Writing 2"],
       12: ["Evaluative Writing", "Narrative Writing"]
     }[Number(grade)] || ["Informative Essay"]);
     const allowedWritingTypes = writingTypesForGrade(initialGrade);
@@ -372,12 +372,14 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           <section id="writingSetup" ${isWriting ? "" : "hidden"} class="question-card">
             <h3>Writing task setup</h3>
             <label id="writingChartLabel">Chart / Visual information<textarea name="writing_chart" rows="5" placeholder="Enter chart data or information to display to students">${escapeHtml(writingTask.chart || "")}</textarea></label>
-            <label id="writingPromptLabel">Writing task / Topic<textarea name="writing_prompt" rows="3" placeholder="Write the topic shown to students">${escapeHtml(writingTask.prompt || writingTask.text || "")}</textarea></label>
+            <label id="writingPromptLabel">Writing 1 topic<textarea name="writing_prompt" rows="3" placeholder="Enter the topic (_______)">${escapeHtml(writingTask.prompt || writingTask.text || "")}</textarea></label>
+            <label id="writingSituationLabel" hidden>Situation<textarea name="writing_situation" rows="2" placeholder="Imagine you are __________.">${escapeHtml(writingTask.situation || "")}</textarea></label>
+            <label id="writingTaskLabel" hidden>Task<textarea name="writing_task" rows="3" placeholder="Write an email to __________ telling him / her about __________.">${escapeHtml(writingTask.task || "")}</textarea></label>
             <div class="editor-meta-grid">
               <label>Minimum words<input name="writing_min_words" type="number" min="1" max="2000" value="${Number(writingTask.min_words || 100)}"></label>
               <label>Total marks<input name="writing_max_score" type="number" min="1" max="100" value="${Number(writingTask.max_score || 10)}"></label>
             </div>
-            <label>Ideas (optional · one per line)<textarea name="writing_guides" rows="4" placeholder="Enter optional ideas to help students">${escapeHtml(Array.isArray(writingTask.guiding_questions) ? writingTask.guiding_questions.join("\n") : "")}</textarea></label>
+            <label id="writingIdeasLabel">Ideas (optional · one per line; not included in the final exam)<textarea name="writing_guides" rows="4" placeholder="Enter optional ideas to help students">${escapeHtml(Array.isArray(writingTask.guiding_questions) ? writingTask.guiding_questions.join("\n") : "")}</textarea></label>
           </section>
           <div id="grammarDialogueSetup" hidden></div>
           <div id="mcqSetup" ${isWriting ? "hidden" : ""}>
@@ -667,6 +669,28 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if (display) display.value = reading3ExerciseNumberInput.value ? "Exercise " + reading3ExerciseNumberInput.value : "Loading...";
       if (exerciseTitleInput) exerciseTitleInput.value = "Exercise " + reading3ExerciseNumberInput.value;
     };
+    const configureGrade11Writing = () => {
+      const active = Number(gradeSelect?.value) === 11 && sectionSelect?.value === "Writing";
+      const writing1 = active && typeSelect?.value === "Writing 1";
+      const writing2 = active && typeSelect?.value === "Writing 2";
+      const chartLabel = document.getElementById("writingChartLabel");
+      const promptLabel = document.getElementById("writingPromptLabel");
+      const situationLabel = document.getElementById("writingSituationLabel");
+      const taskLabel = document.getElementById("writingTaskLabel");
+      const ideasLabel = document.getElementById("writingIdeasLabel");
+      const minWords = editorForm?.querySelector('[name="writing_min_words"]');
+      const instructions = editorForm?.querySelector('[name="instructions"]');
+      if (chartLabel) chartLabel.hidden = true;
+      if (promptLabel) { promptLabel.hidden = !writing1; promptLabel.firstChild.textContent = "Topic"; }
+      if (situationLabel) situationLabel.hidden = !writing2;
+      if (taskLabel) taskLabel.hidden = !writing2;
+      if (ideasLabel) ideasLabel.hidden = !active;
+      if (minWords) { minWords.value = writing1 ? "85" : "100"; minWords.readOnly = active; }
+      if (instructions) {
+        instructions.value = writing1 ? "Write at least 85 words on the following topic. Your writing must be informative and well organised." : writing2 ? "Write at least 100 words to complete the following task." : instructions.value;
+        instructions.readOnly = active;
+      }
+    };
     const configureGrade12Writing = async () => {
       const active = isGrade12WritingSelected();
       const settings = document.getElementById("grade12WritingNumberSettings");
@@ -874,13 +898,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       document.getElementById("writingSetup").hidden = !writing;
       document.getElementById("mcqSetup").hidden = writing;
       refreshQuestionTypes();
-      configureGrade12Listening1();
+      configureGrade11Writing(); configureGrade12Listening1();
       configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing();
     });
-    gradeSelect?.addEventListener("change", () => { refreshQuestionTypes(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing(); });
-    typeSelect?.addEventListener("change", () => { renderQuestionCardsForSelection(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing(); });
+    gradeSelect?.addEventListener("change", () => { refreshQuestionTypes(); configureGrade11Writing(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing(); });
+    typeSelect?.addEventListener("change", () => { renderQuestionCardsForSelection(); configureGrade11Writing(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing(); });
     editorForm?.querySelector('[name="semester"]')?.addEventListener("change", () => { configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing(); });
-    renderQuestionCardsForSelection(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing();
+    renderQuestionCardsForSelection(); configureGrade11Writing(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing();
     document.getElementById("addQuestionButton")?.addEventListener("click", () => {
       if (getFixedQuestionLayout(gradeSelect?.value, sectionSelect?.value, typeSelect?.value)) return;
       questionContainer.insertAdjacentHTML("beforeend", renderQuestionEditor({}, questionContainer.children.length, 0, null, ""));
@@ -983,17 +1007,21 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         }
       }
       if (writing) {
+        const grade11Writing1 = selectedGrade === 11 && selectedType === "Writing 1";
+        const grade11Writing2 = selectedGrade === 11 && selectedType === "Writing 2";
         const prompt = form.querySelector('[name="writing_prompt"]').value.trim();
+        const situation = form.querySelector('[name="writing_situation"]').value.trim();
+        const task = form.querySelector('[name="writing_task"]').value.trim();
         const grade12Writing = selectedGrade === 12 && ["Evaluative Writing", "Narrative Writing"].includes(selectedType);
-        const minWords = grade12Writing ? 100 : Number(form.querySelector('[name="writing_min_words"]').value);
+        const minWords = grade11Writing1 ? 85 : (grade11Writing2 || grade12Writing ? 100 : Number(form.querySelector('[name="writing_min_words"]').value));
         const maxScore = grade12Writing ? 10 : Number(form.querySelector('[name="writing_max_score"]').value);
         const guides = form.querySelector('[name="writing_guides"]').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
-        const chart = grade12Writing ? "" : form.querySelector('[name="writing_chart"]').value.trim();
-        if (!prompt || !Number.isInteger(minWords) || minWords < 1 || !Number.isInteger(maxScore) || maxScore < 1) {
-          message.textContent = "Enter the writing topic, minimum word count and total marks.";
+        const chart = grade12Writing || selectedGrade === 11 ? "" : form.querySelector('[name="writing_chart"]').value.trim();
+        if ((grade11Writing1 && !prompt) || (grade11Writing2 && (!situation || !task)) || (!grade11Writing1 && !grade11Writing2 && !prompt) || !Number.isInteger(minWords) || minWords < 1 || !Number.isInteger(maxScore) || maxScore < 1) {
+          message.textContent = grade11Writing2 ? "Enter both the situation and the task, and check the writing marks." : "Enter the writing topic, minimum word count and total marks.";
           return;
         }
-        contentData.push({ type: "writing", prompt, chart, min_words: minWords, max_score: maxScore, guiding_questions: guides });
+        contentData.push({ type: "writing", prompt, situation, task, chart, min_words: minWords, max_score: maxScore, guiding_questions: guides });
       }
       const vocabularyPassageMode = [11, 12].includes(selectedGrade) && selectedSection === "Grammar and Vocabulary" && selectedType === "Vocabulary";
       const reading1Mode = isGrade12Reading1(selectedGrade, selectedSection, selectedType);
@@ -1066,6 +1094,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         contentData[0].passage_text = passage;
       }
       const data = new FormData(form);
+      if (selectedGrade === 11 && selectedSection === "Writing") {
+        data.set("instructions", selectedType === "Writing 1" ? "Write at least 85 words on the following topic. Your writing must be informative and well organised." : "Write at least 100 words to complete the following task.");
+      }
       if (selectedGrade === 12 && selectedSection === "Writing" && ["Evaluative Writing", "Narrative Writing"].includes(selectedType)) {
         data.set("instructions", "Write at least 100 words on the following topic.");
         data.set("title", "Exercise " + (writingExerciseNumberInput?.value || data.get("exercise_number") || "1"));
