@@ -1488,7 +1488,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const isWritingPreview = ex.section === "Writing" || questions[0]?.type === "writing";
     const isWriting1Preview = Number(ex.grade) === 12 && String(ex.section || "").trim().toLowerCase() === "writing" && String(ex.title || "").trim().toLowerCase() === "writing 1";
     const writing1Topic = String(questions[0].prompt || questions[0].text || "")
-      .replace(/\\s*Do you agree or disagree\\?\\s*Give reasons(?: to support your opinion)?\\.?\\s*$/i, "")
+      .replace(/\s*Do you agree or disagree\?\s*Give reasons(?: to support your opinion)?\.?\s*$/i, "")
       .trim();
     const writingPreviewMarkup = isWritingPreview
       ? '<div class="writing-preview-stack"><section class="question-card writing-instructions-box writing-prompt-box"><h3>Instructions</h3><p>' + escapeHtml(ex.instructions || "Write your response on the topic below.") + '</p>' +
