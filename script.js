@@ -2908,7 +2908,7 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
       const isListeningAudio = isListeningActivity && Boolean(exercise.audio_file_path);
       let audioMarkup = "";
       if (isListeningAudio) {
-        audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><button type="button" class="teacher-submit" id="studentLoadAudio">Load audio</button><audio id="studentListeningAudio" controls preload="none" hidden></audio><p id="studentListeningCount" role="status">' + (exercise.max_listens == null ? 'Unlimited listening.' : 'You can listen up to ' + Number(exercise.max_listens) + ' times.') + '</p></section>';
+        audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><audio id="studentListeningAudio" controls preload="none"></audio><p id="studentListeningCount" role="status">Preparing the recording...</p></section>';
       } else if (isListeningActivity) {
         audioMarkup = '<section class="question-card student-audio-player"><h3>Listening audio</h3><p class="editor-error">No audio file is attached to this activity. Please contact your teacher.</p></section>';
       }
@@ -2967,67 +2967,55 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
       if (isListeningAudio) {
         const audio = document.getElementById("studentListeningAudio");
         const counter = document.getElementById("studentListeningCount");
-        const loadButton = document.getElementById("studentLoadAudio");
         const max = exercise.max_listens == null ? null : Math.max(1, Math.min(10, Number(exercise.max_listens)));
         let playbackBusy = false;
         let used = 0;
-        const updateReadyState = () => {
-          if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); audio.hidden = true; }
-          if (loadButton) { loadButton.hidden = false; loadButton.disabled = false; loadButton.textContent = "Load audio"; }
-        };
-        loadButton?.addEventListener("click", async () => {
-          if (playbackBusy) return;
+        const loadAudio = async () => {
+          if (playbackBusy || !audio) return;
           playbackBusy = true;
-          loadButton.disabled = true;
-          loadButton.textContent = "Loading audio...";
           if (counter) counter.textContent = "Preparing the recording...";
           try {
             const { data: listenResult, error: listenError } = await supabaseClient.functions.invoke("play-listening-audio", { body: { exercise_id: exerciseId } });
             if (listenError) throw listenError;
             if (listenResult?.error) throw new Error(listenResult.error);
             if (!listenResult?.allowed || !listenResult?.signed_url) {
+              audio.pause();
+              audio.removeAttribute("src");
+              audio.load();
+              audio.hidden = true;
               if (counter) counter.textContent = max === null
                 ? "The recording is currently unavailable."
                 : "You have used all " + max + " listening attempts.";
-              loadButton.hidden = true;
               return;
             }
             if (max !== null) {
               used = Number(listenResult.listens_used || used);
               if (counter) counter.textContent = "Listening " + used + " of " + max + ". Remaining: " + Number(listenResult.remaining || 0) + ".";
             } else if (counter) {
-              counter.textContent = "Unlimited listening. Press Play in the audio player.";
+              counter.textContent = "Unlimited listening.";
             }
             audio.src = listenResult.signed_url;
             audio.hidden = false;
             audio.controls = true;
-            loadButton.hidden = true;
             audio.load();
           } catch (error) {
-            if (counter) counter.textContent = error.message || "Audio playback is unavailable. Please try again.";
-            loadButton.disabled = false;
-            loadButton.textContent = "Try again";
+            console.error("Listening audio preparation failed:", error);
+            if (counter) counter.textContent = error.message || "Audio playback is unavailable. Please refresh and try again.";
           } finally {
             playbackBusy = false;
           }
-        });
+        };
         audio?.addEventListener("ended", () => {
-          updateReadyState();
-          if (max === null) {
-            if (counter) counter.textContent = "Listening completed. You can play the audio again.";
-          } else if (used >= max) {
+          if (max !== null && used >= max) {
             if (counter) counter.textContent = "You have used all " + max + " listening attempts.";
-            if (loadButton) loadButton.hidden = true;
-          } else if (counter) {
-            counter.textContent = "Listening completed. " + (max - used) + " attempt(s) remaining.";
+            return;
           }
+          loadAudio();
         });
         audio?.addEventListener("error", () => {
-          if (!audio.hidden) {
-            updateReadyState();
-            if (counter) counter.textContent = "The recording could not be loaded. Please try again.";
-          }
+          if (counter) counter.textContent = "The recording could not be loaded. Please refresh and try again.";
         });
+        loadAudio();
       }
       if (studentForm && Number(exercise.time_limit_minutes) > 0) {
         const timerBox = document.createElement("p");
