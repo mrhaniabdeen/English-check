@@ -1005,7 +1005,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       const contentData = [];
       const answerData = {};
       if (grammarMode) {
-        const turns = Array.from(form.querySelectorAll("[data-grammar-turn]")).map(input => input.value.trim().replace(/\{([1-5])\}/g, "($1)"));
+        const turns = Array.from(form.querySelectorAll("[data-grammar-turn]")).map(input => input.value.trim());
         if (turns.length !== 7 || turns.some(turn => !turn)) { message.textContent = "Complete all seven dialogue turns."; return; }
         const markerText = turns.join(" ");
         const markers = markerText.match(/\([1-5]\)/g) || [];
