@@ -3180,18 +3180,19 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
         resultBox.innerHTML = '<div class="question-card"><h3>Your result: ' + result.score + ' / ' + result.total_questions + '</h3><p>Score: ' + result.percentage + '%</p><p>' +
           (Number(result.retry_delay_minutes) > 0 ? 'You can try again after ' + escapeHtml(formatRemainingTime(Number(result.retry_delay_minutes) * 60000)) + '.' : 'You can start another attempt now.') +
           '</p><p>Next attempt: ' + retryDate.toLocaleString() + '</p></div>';
-        if (Number(exercise.grade) === 12 && ((exercise.section === "Grammar and Vocabulary" && ["Grammar", "Vocabulary"].includes(exercise.question_type)) || isGrade12Reading1(exercise.grade, exercise.section, exercise.question_type) || isGrade12Reading2(exercise.grade, exercise.section, exercise.question_type) || isGrade12Reading3(exercise.grade, exercise.section, exercise.question_type))) {
-          const score = Number(result.score);
-          const message = isGrade12Reading3(exercise.grade, exercise.section, exercise.question_type)
-            ? (score === 10 ? "Excellent!" : score >= 8 ? "Very well done!" : score >= 6 ? "Good job!" : score >= 4 ? "Keep practising!" : "Try harder!")
-            : isGrade12Reading2(exercise.grade, exercise.section, exercise.question_type)
-            ? (score === 8 ? "Excellent!" : score === 7 ? "Very well done!" : score === 6 ? "Good job!" : score === 5 ? "Well tried!" : score >= 3 ? "Keep practising!" : "Try harder!")
-            : isGrade12Reading1(exercise.grade, exercise.section, exercise.question_type)
-              ? (score === 7 ? "Excellent!" : score === 6 ? "Well done!" : score === 5 ? "Good job!" : score === 4 ? "Do your best!" : "Try harder!")
-              : (score === 5 ? "Excellent!" : score === 4 ? "Well done!" : score === 3 ? "Good job!" : score === 2 ? "Do your best!" : "Try harder!");
+        {
+          const percentage = Number(result.percentage ?? (Number(result.total_questions) > 0 ? Number(result.score) / Number(result.total_questions) * 100 : 0));
+          const motivationMessages = [
+            { min: 90, en: "Excellent work! You should be proud of yourself.", ar: "عمل ممتاز! من حقك أن تفخر بنفسك." },
+            { min: 80, en: "Very good work! Keep up the good effort.", ar: "عمل جيد جدًا! واصل هذا المجهود." },
+            { min: 65, en: "Good effort! You are making progress.", ar: "مجهود جيد! أنت تحقق تقدمًا." },
+            { min: 50, en: "You can do better. Keep practising!", ar: "يمكنك تقديم الأفضل. واصل التدريب!" },
+            { min: 0, en: "Don't give up! Keep practising, and you will improve.", ar: "لا تستسلم! واصل التدريب وستتحسن." }
+          ];
+          const message = motivationMessages.find(item => percentage >= item.min) || motivationMessages[motivationMessages.length - 1];
           const motivation = document.createElement("p");
           motivation.className = "result-motivation";
-          motivation.textContent = message;
+          motivation.textContent = message.en + " — " + message.ar;
           resultBox.appendChild(motivation);
         }
         button.textContent = "Submitted";
