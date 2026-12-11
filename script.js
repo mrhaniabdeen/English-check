@@ -2770,6 +2770,13 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
 
   const showSectionExercises = async (section) => {
     if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
+    if (section === "Grammar and Vocabulary") {
+      setView('<button class="back-link" data-action="home">← Back to home</button><p class="eyebrow">ENGLISH CHECK · STUDENT AREA</p><h2 class="view-title">Grammar and Vocabulary</h2><p class="view-description">Choose what you want to practise.</p><div class="type-grid">' +
+        ["Grammar", "Vocabulary"].map(type =>
+          '<button type="button" class="type-card" data-section-type="' + type + '" data-parent-section="Grammar and Vocabulary"><strong>' + type + '</strong><span>Open exercises →</span></button>'
+        ).join("") + '</div>');
+      return;
+    }
     setView('<button class="back-link" data-action="home">← Back to home</button><p class="eyebrow">ENGLISH CHECK · ' + escapeHtml(section) + '</p><h2 class="view-title">' + escapeHtml(section) + '</h2><div id="sectionExerciseList">Loading activities...</div>');
     const target = document.getElementById("sectionExerciseList");
     const { data, error } = await supabaseClient.from("exercises").select("id,title,exercise_number,question_type,available_at,time_limit_minutes")
@@ -2811,7 +2818,7 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
 
   const showExercises = async (type, section = "Listening") => {
     if (!currentStudentProfile) { showStudentLogin("Please log in to continue."); return; }
-    setView('<button class="back-link" data-action="' + (section === "Reading" ? "reading-types" : section === "Exams Models" ? "model-types" : "types") + '">← Back to ' + escapeHtml(section) + '</button><p class="eyebrow">' + escapeHtml(section.toUpperCase()) + ' PRACTICE</p><h2 class="view-title">' + escapeHtml(type) + '</h2><p class="view-description">Loading published exercises...</p><div id="studentExerciseList"></div>');
+    setView('<button class="back-link" data-action="' + (section === "Reading" ? "reading-types" : section === "Exams Models" ? "model-types" : section === "Grammar and Vocabulary" ? "grammar-types" : "types") + '">← Back to ' + escapeHtml(section) + '</button><p class="eyebrow">' + escapeHtml(section.toUpperCase()) + ' PRACTICE</p><h2 class="view-title">' + escapeHtml(type) + '</h2><p class="view-description">Loading published exercises...</p><div id="studentExerciseList"></div>');
     const target=document.getElementById("studentExerciseList");
     const {data,error}=await supabaseClient.from("exercises").select("id,title,exercise_number,available_at,time_limit_minutes")
       .eq("grade",currentStudentProfile.grade).eq("semester",currentStudentProfile.semester).eq("section",section).eq("question_type",type)
@@ -3263,6 +3270,7 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
       if (action.dataset.action === "preview-home") showTeacherPreviewHome(previewGrade);
       if (action.dataset.action === "preview-section") showTeacherPreviewExercises(action.dataset.previewSection);
       if (action.dataset.action === "types") showListeningTypes();
+      if (action.dataset.action === "grammar-types") showSectionExercises("Grammar and Vocabulary");
       if (action.dataset.action === "reading-types") showReadingTypes();
       if (action.dataset.action === "model-types") showModelExamTypes();
       if (action.dataset.action === "exercises") showExercises(action.dataset.type);
