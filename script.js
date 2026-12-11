@@ -199,16 +199,16 @@ document.addEventListener("DOMContentLoaded", () => {
       return `
         <section class="editor-question grammar-choice-item">
           <strong>Item ${i + 1} · Marker (${i + 1})</strong>
-          <div class="grammar-teacher-options">
-            <div class="grammar-teacher-option">
-              <span>Choice 1</span>
-              <input type="text" data-grammar-option="${i}-0" value="${option1}" placeholder="Enter the first choice">
-              <label class="grammar-correct-pick"><input type="radio" name="grammar-correct-${i}" data-grammar-correct="${i}" value="0" ${correct === 0 ? "checked" : ""}><span>Mark this choice as correct</span></label>
+          <div class="grammar-teacher-options" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch">
+            <div class="grammar-teacher-option" style="min-width:0;border:1px solid #aab4c2;border-radius:8px;padding:7px;background:#fff;display:flex;flex-direction:column;gap:5px">
+              <span style="font-size:12px;color:#526174">Choice 1</span>
+              <input type="text" data-grammar-option="${i}-0" value="${option1}" placeholder="First choice" style="width:100%;min-width:0;box-sizing:border-box;border:0;background:transparent;padding:3px;font-size:14px">
+              <label class="grammar-correct-pick" style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="radio" name="grammar-correct-${i}" data-grammar-correct="${i}" value="0" ${correct === 0 ? "checked" : ""}><span>Correct answer</span></label>
             </div>
-            <div class="grammar-teacher-option">
-              <span>Choice 2</span>
-              <input type="text" data-grammar-option="${i}-1" value="${option2}" placeholder="Enter the second choice">
-              <label class="grammar-correct-pick"><input type="radio" name="grammar-correct-${i}" data-grammar-correct="${i}" value="1" ${correct === 1 ? "checked" : ""}><span>Mark this choice as correct</span></label>
+            <div class="grammar-teacher-option" style="min-width:0;border:1px solid #aab4c2;border-radius:8px;padding:7px;background:#fff;display:flex;flex-direction:column;gap:5px">
+              <span style="font-size:12px;color:#526174">Choice 2</span>
+              <input type="text" data-grammar-option="${i}-1" value="${option2}" placeholder="Second choice" style="width:100%;min-width:0;box-sizing:border-box;border:0;background:transparent;padding:3px;font-size:14px">
+              <label class="grammar-correct-pick" style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="radio" name="grammar-correct-${i}" data-grammar-correct="${i}" value="1" ${correct === 1 ? "checked" : ""}><span>Correct answer</span></label>
             </div>
           </div>
         </section>`;
@@ -341,6 +341,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           <label id="standardInstructionsLabel">Instructions
             <textarea name="instructions" rows="2" placeholder="Write the instructions shown to students">${escapeHtml(exercise?.instructions || (initialGrade === 10 && initialSection === "Listening" && initialQuestionType === "Listening 1" ? "You are going to hear a conversation between ______ and ______. Listen and for each item, choose the correct option." : ""))}</textarea>
           </label>
+          <div id="grammarFixedInstruction" class="grade12-listening2-part-instruction" hidden>Read the following dialogue. For each item, choose the correct answer.</div>
           <div id="grade12VocabularyInstruction" class="grade12-listening2-part-instruction" hidden>Read the following text. For each item, choose the correct answer.</div>
           <div id="grade12Reading1Instruction" class="grade12-listening2-part-instruction" hidden>Read the following texts. For each statement, choose True or False.</div>
           <div id="grade12Reading2Instruction" class="grade12-listening2-part-instruction" hidden>Read the following text, then choose the correct answer.</div>
@@ -839,7 +840,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       if (reading3Instruction) reading3Instruction.hidden = !reading3Mode;
       const reading2Instruction = document.getElementById("grade12Reading2Instruction");
       if (reading2Instruction) reading2Instruction.hidden = !reading2Mode;
-      if (standardInstructionsLabel) standardInstructionsLabel.hidden = vocabularyPassageMode || isGrade12Listening2() || reading2Mode || (reading3Mode && Number(gradeSelect?.value) === 12);
+      if (standardInstructionsLabel) standardInstructionsLabel.hidden = grammarMode || vocabularyPassageMode || isGrade12Listening2() || reading2Mode || (reading3Mode && Number(gradeSelect?.value) === 12);
+      const grammarFixedInstruction = document.getElementById("grammarFixedInstruction");
+      if (grammarFixedInstruction) grammarFixedInstruction.hidden = !grammarMode;
       if (grammarDialogueSetup) {
         grammarDialogueSetup.hidden = !grammarMode;
         if (grammarMode) {
@@ -1164,7 +1167,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         question_type: data.get("question_type")?.trim() || null,
         exercise_number: selectedExerciseNumber,
         title: data.get("title").trim(),
-        instructions: customListening2
+        instructions: grammarMode
+          ? "Read the following dialogue. For each item, choose the correct answer."
+          : customListening2
           ? "Listen to Part 1 and write a short answer."
           : vocabularyPassageMode
             ? "Read the following text. For each item, choose the correct answer."
