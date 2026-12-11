@@ -2801,19 +2801,28 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
       .select("exercise_id,score,max_score,grading_status,submitted_at,retry_available_at")
       .eq("student_id", currentStudentProfile.id).in("exercise_id", data.map(item => item.id)).order("submitted_at", { ascending: false });
     if (submissionError) { target.textContent = "Unable to load your activity status."; return; }
-    const latest = new Map();
-    (submissions || []).forEach(row => { if (!latest.has(row.exercise_id)) latest.set(row.exercise_id, row); });
+    const attemptsByExercise = new Map();
+    (submissions || []).forEach(row => {
+      if (!attemptsByExercise.has(row.exercise_id)) attemptsByExercise.set(row.exercise_id, []);
+      attemptsByExercise.get(row.exercise_id).push(row);
+    });
     target.innerHTML = '<div class="exercise-list">' + data.map(item => {
-      const row = latest.get(item.id), opensAt = item.available_at ? new Date(item.available_at).getTime() : 0;
-      const opensLater = opensAt > Date.now(), retryAt = row?.retry_available_at ? new Date(row.retry_available_at).getTime() : 0;
-      const retryLater = Boolean(row) && retryAt > Date.now();
-      const pending = row && !["graded","marked","completed","not_required"].includes(String(row.grading_status || "").toLowerCase());
-      const grade = pending ? "Awaiting teacher review" : row && row.score !== null && row.score !== undefined
-        ? "Your grade: " + row.score + (row.max_score !== null ? " / " + row.max_score : "") : row ? "Submitted" : "Not attempted";
+      const attempts = attemptsByExercise.get(item.id) || [];
+      const latestAttempt = attempts[0];
+      const opensAt = item.available_at ? new Date(item.available_at).getTime() : 0;
+      const opensLater = opensAt > Date.now();
+      const retryAt = latestAttempt?.retry_available_at ? new Date(latestAttempt.retry_available_at).getTime() : 0;
+      const retryLater = Boolean(latestAttempt) && retryAt > Date.now();
+      const grade = attempts.length ? attempts.slice().reverse().map((attempt, index) => {
+        const pending = !["graded","marked","completed","not_required"].includes(String(attempt.grading_status || "").toLowerCase());
+        const score = pending ? "Awaiting review" : attempt.score !== null && attempt.score !== undefined
+          ? attempt.score + " / " + (attempt.max_score ?? attempt.total_questions ?? "—") : "Submitted";
+        return "Attempt " + (index + 1) + ": " + score;
+      }).join(" · ") : "Not attempted";
       const timing = opensLater ? '<small>Opens in <span data-open-countdown="' + opensAt + '">' + formatRemainingTime(opensAt-Date.now()) + '</span></small>'
         : retryLater ? '<small>Reopens in <span data-retry-countdown="' + retryAt + '">' + formatRemainingTime(retryAt-Date.now()) + '</span></small><small>Next attempt: ' + new Date(retryAt).toLocaleString() + '</small>'
-        : row ? '<small class="exercise-reopen-ready">Available to try again now</small>' : '';
-      return '<button type="button" class="exercise-card' + (row ? ' has-submission' : '') + '" data-exercise-id="' + item.id + '"><strong>' +
+        : latestAttempt ? '<small class="exercise-reopen-ready">Available to try again now</small>' : '';
+      return '<button type="button" class="exercise-card' + (attempts.length ? ' has-submission' : '') + '" data-exercise-id="' + item.id + '"><strong>' +
         escapeHtml(item.title) + '</strong><span>' + escapeHtml(item.question_type || section) + '</span><span class="exercise-grade">' +
         escapeHtml(grade) + '</span>' + timing + (opensLater ? '<small>Not open yet</small>' : '') + '</button>';
     }).join("") + '</div>';
@@ -2841,17 +2850,22 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
       .select("exercise_id,score,max_score,grading_status,submitted_at,retry_available_at").eq("student_id",currentStudentProfile.id)
       .in("exercise_id",data.map(ex=>ex.id)).order("submitted_at",{ascending:false});
     if(submissionError){target.textContent="Unable to load your results. Please refresh and try again.";return;}
-    const latestByExercise=new Map();(submissions||[]).forEach(row=>{if(!latestByExercise.has(row.exercise_id))latestByExercise.set(row.exercise_id,row);});
+    const attemptsByExercise=new Map();
+    (submissions||[]).forEach(row=>{if(!attemptsByExercise.has(row.exercise_id))attemptsByExercise.set(row.exercise_id,[]);attemptsByExercise.get(row.exercise_id).push(row);});
     target.innerHTML='<div class="exercise-list">'+data.map(ex=>{
-      const submission=latestByExercise.get(ex.id),opensAt=ex.available_at?new Date(ex.available_at).getTime():0,opensLater=opensAt>Date.now();
-      const retryAt=submission?.retry_available_at?new Date(submission.retry_available_at).getTime():0,retryLater=Boolean(submission)&&retryAt>Date.now();
-      const pending=submission&&!["graded","marked","completed","not_required"].includes(String(submission.grading_status||"").toLowerCase());
-      const resultLabel=!submission?"Not attempted":pending?"Awaiting teacher review":submission.score!==null&&submission.score!==undefined
-        ?"Your grade: "+submission.score+(submission.max_score!==null?" / "+submission.max_score:""):"Submitted";
+      const attempts=attemptsByExercise.get(ex.id)||[],latestAttempt=attempts[0];
+      const opensAt=ex.available_at?new Date(ex.available_at).getTime():0,opensLater=opensAt>Date.now();
+      const retryAt=latestAttempt?.retry_available_at?new Date(latestAttempt.retry_available_at).getTime():0,retryLater=Boolean(latestAttempt)&&retryAt>Date.now();
+      const resultLabel=attempts.length?attempts.slice().reverse().map((attempt,index)=>{
+        const pending=!["graded","marked","completed","not_required"].includes(String(attempt.grading_status||"").toLowerCase());
+        const score=pending?"Awaiting review":attempt.score!==null&&attempt.score!==undefined
+          ?attempt.score+" / "+(attempt.max_score??attempt.total_questions??"—"):"Submitted";
+        return "Attempt "+(index+1)+": "+score;
+      }).join(" · "):"Not attempted";
       const timing=opensLater?'<small>Opens in <span data-open-countdown="'+opensAt+'">'+formatRemainingTime(opensAt-Date.now())+'</span></small>'
         :retryLater?'<small style="color:#b91c1c;font-weight:700">Reopen in <span data-retry-countdown="'+retryAt+'">'+formatRemainingTime(retryAt-Date.now())+'</span></small>'
-        :submission?'<small class="exercise-reopen-ready" style="color:#15803d;font-weight:700">You can reopen this exercise now.</small>':'';
-      return '<button type="button" class="exercise-row'+(submission?' has-submission':'')+'" data-exercise-id="'+ex.id+'"'+(opensLater||retryLater?' disabled aria-disabled="true"':'')+'><strong>'+
+        :latestAttempt?'<small class="exercise-reopen-ready" style="color:#15803d;font-weight:700">You can reopen this exercise now.</small>':'';
+      return '<button type="button" class="exercise-row'+(attempts.length?' has-submission':'')+'" data-exercise-id="'+ex.id+'"'+(opensLater||retryLater?' disabled aria-disabled="true"':'')+'><strong>'+
         escapeHtml(ex.title||("Exercise "+ex.exercise_number))+'</strong><small class="exercise-grade">'+escapeHtml(resultLabel+(ex.time_limit_minutes?" · "+ex.time_limit_minutes+" minutes":""))+
         '</small>'+timing+(opensLater?'<small>Not open yet</small>':'<span class="exercise-arrow">→</span>')+'</button>';
     }).join("")+'</div>';
@@ -3219,30 +3233,8 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
     };
 
     if(previous){
-      const status=String(previous.grading_status||"").toLowerCase(),pending=!["graded","marked","completed","not_required"].includes(status);
-      const scoreText=pending?"Your result is awaiting teacher review.":previous.score!==null&&previous.score!==undefined
-        ?"Your grade: "+previous.score+" / "+(previous.max_score??previous.total_questions??"—"):"Your answers have been submitted.";
-      let reviewQuestions=exercise.content||[];
-      if(typeof reviewQuestions==="string"){try{reviewQuestions=JSON.parse(reviewQuestions);}catch(_){reviewQuestions=[];}}
-      const answerText=previous.answers?.response||"";
-      const answersMarkup=answerText?'<div class="result-answer"><strong>Your answer</strong><p>'+escapeHtml(answerText)+'</p></div>':
-        (Array.isArray(reviewQuestions)?reviewQuestions.map((q,i)=>{
-          const selected=previous.answers?.[String(i)],fb=Array.isArray(previous.feedback)?previous.feedback.find(x=>Number(x.index)===i):null;
-          const selectedText=q.type === "short_answer" ? (selected ?? "No answer") : (Number.isInteger(Number(selected)) ? q.options?.[Number(selected)] : (selected ?? "No answer"));
-          const correctText=fb ? (q.type === "short_answer" ? fb.correct : (Number.isInteger(Number(fb.correct)) ? q.options?.[Number(fb.correct)] : null)) : null;
-          return '<div class="result-answer"><strong>Q'+(i+1)+'. '+escapeHtml(q.prompt||q.text||"")+'</strong><p>Your answer: '+escapeHtml(selectedText??"No answer")+'</p>'+
-            (correctText!==null?'<p>Correct answer: '+escapeHtml(correctText)+'</p><p>'+(fb.is_correct?'✓ Correct':'✗ Incorrect')+'</p>':'')+'</div>';
-        }).join(""):'<p>Answer details are not available.</p>');
-      const corrections=Array.isArray(previous.correction_items)&&previous.correction_items.length?'<ul class="result-comment-list">'+previous.correction_items.map(item=>'<li>'+escapeHtml(item)+'</li>').join("")+'</ul>':'';
-      const feedback=previous.teacher_feedback||corrections?'<div class="result-feedback"><strong>Teacher comments</strong>'+corrections+(previous.teacher_feedback?'<p>'+escapeHtml(previous.teacher_feedback)+'</p>':'')+'</div>':'';
-      const motivation=previous.motivational_message?'<div class="result-motivation"><strong>A message for you</strong><p>'+escapeHtml(previous.motivational_message)+'</p></div>':'';
-      const review='<div class="question-card"><h3>'+escapeHtml(scoreText)+'</h3><p>Submitted: '+escapeHtml(previous.submitted_at?new Date(previous.submitted_at).toLocaleString():"—")+'</p>'+answersMarkup+motivation+feedback+'</div>';
-      const timing=retryLocked?'<p style="color:#b91c1c;font-weight:700">Reopen in: <span id="retryCountdown">'+formatRemainingTime(retryAt.getTime()-Date.now())+'</span></p><p>Next attempt available: '+retryAt.toLocaleString()+'</p>'
-        :'<p class="exercise-reopen-ready" style="color:#15803d;font-weight:700">You can reopen this exercise now.</p><button type="button" class="teacher-submit" id="startExerciseButton">Start another attempt</button>';
-      setView('<button class="back-link" data-action="types">← Back to activities</button><p class="eyebrow">ENGLISH CHECK · ACTIVITY REVIEW</p><h2 class="view-title">'+escapeHtml(exercise.title)+'</h2>'+review+'<div class="question-card">'+timing+'</div>');
-      if(retryLocked){const countdown=document.getElementById("retryCountdown");const timer=window.setInterval(()=>{if(!countdown||!document.body.contains(countdown)){window.clearInterval(timer);return;}
-        const remaining=retryAt.getTime()-Date.now();countdown.textContent=formatRemainingTime(remaining);if(remaining<=0){window.clearInterval(timer);showExercise(exerciseId);}},1000);}
-      else document.getElementById("startExerciseButton")?.addEventListener("click",startExercise);
+      // A reopened activity must always start as a clean attempt; never render the previous answers or feedback here.
+      startExercise();
       return;
     }
     setView('<button class="back-link" data-action="types">← Back to Listening</button><p class="eyebrow">ENGLISH CHECK · EXERCISE</p><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><p class="view-description">' + escapeHtml(exercise.instructions || "Read the instructions before you begin.") + '</p><div class="question-card"><p>Number of questions: <strong>' + questions.length + '</strong></p><p>Time limit: <strong>' + (exercise.time_limit_minutes ? exercise.time_limit_minutes + " minutes" : "No time limit") + '</strong></p><button type="button" class="teacher-submit" id="startExerciseButton">Start Exercise</button></div>');
