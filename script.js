@@ -879,6 +879,17 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         const sameKind = draft.type === config.type;
         const question = { text: draft.text || "", passage_text: draft.passage_text || "", options: config.fixedOptions || (sameKind && Array.isArray(draft.options) ? draft.options : Array(config.optionCount || 3).fill("")) };
         const answer = config.type === "short_answer" && sameKind ? draft.answer : "";
+        if (vocabularyPassageMode) {
+          const choices = Array.from({ length: 3 }, (_, optionIndex) => {
+            const value = escapeHtml(question.options[optionIndex] || "");
+            const selected = Number(draft.correct) === optionIndex;
+            return '<input type="text" data-option-index="' + optionIndex + '" data-vocabulary-choice="' + index + '-' + optionIndex + '" value="' + value + '" placeholder="Choice ' + (optionIndex + 1) + '" aria-label="Choice ' + (optionIndex + 1) + ' for item ' + (index + 1) + '" style="width:112px;max-width:30%;height:34px;box-sizing:border-box;border:2px solid ' + (selected ? '#2563eb' : '#aab4c2') + ';border-radius:6px;padding:5px 7px;background:' + (selected ? '#dbeafe' : '#fff') + '">';
+          }).join("");
+          return '<section class="editor-question vocabulary-editor-item" data-question-card data-fixed-kind="multiple_choice" data-option-count="3">' +
+            '<input type="hidden" data-question-text value="Item ' + (index + 1) + '">' +
+            '<div style="display:flex;align-items:center;gap:8px;margin:8px 0"><strong style="min-width:24px">' + (index + 1) + '.</strong>' + choices + '</div>' +
+            '<select data-correct-answer required aria-label="Correct answer for item ' + (index + 1) + '" style="display:none"><option value="" ' + (draft.correct === undefined ? 'selected' : '') + '></option><option value="0" ' + (Number(draft.correct) === 0 ? 'selected' : '') + '>1</option><option value="1" ' + (Number(draft.correct) === 1 ? 'selected' : '') + '>2</option><option value="2" ' + (Number(draft.correct) === 2 ? 'selected' : '') + '>3</option></select></section>';
+        }
         const transition = Number(gradeSelect.value) === 11 && sectionSelect.value === "Listening" && typeSelect.value === "Listening 2" && index === 4
           ? '<div class="grade12-listening2-part-instruction" data-part-two-instruction>Now, listen to part two and choose the correct answer.</div>'
           : "";
@@ -891,6 +902,24 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           : "";
         return transition + reading3TaskHeading + renderQuestionEditor(question, index, sameKind ? draft.correct : 0, fixedLayout ? { ...config, fixed: true, normalizePrompt: sectionSelect.value === "Listening", questionType: typeSelect.value, grade: Number(gradeSelect.value) } : config, answer);
       }).join("");
+      if (vocabularyPassageMode) {
+        questionContainer.onclick = event => {
+          const choice = event.target.closest("[data-vocabulary-choice]");
+          if (!choice) return;
+          const [itemIndex, optionIndex] = choice.dataset.vocabularyChoice.split("-").map(Number);
+          const card = choice.closest("[data-question-card]");
+          const correct = card?.querySelector("[data-correct-answer]");
+          if (!correct) return;
+          correct.value = String(optionIndex);
+          card.querySelectorAll("[data-vocabulary-choice]").forEach(box => {
+            const selected = box.dataset.vocabularyChoice.endsWith("-" + optionIndex);
+            box.style.borderColor = selected ? "#2563eb" : "#aab4c2";
+            box.style.background = selected ? "#dbeafe" : "#fff";
+          });
+        };
+      } else {
+        questionContainer.onclick = null;
+      }
       const addButton = document.getElementById("addQuestionButton");
       if (addButton) addButton.hidden = Boolean(fixedLayout);
       if (questionLoadStatus) questionLoadStatus.textContent = fixedLayout
