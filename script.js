@@ -888,7 +888,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           return '<section class="editor-question vocabulary-editor-item" data-question-card data-fixed-kind="multiple_choice" data-option-count="3">' +
             '<input type="hidden" data-question-text value="Item ' + (index + 1) + '">' +
             '<div style="display:flex;align-items:center;gap:8px;margin:8px 0"><strong style="min-width:24px">' + (index + 1) + '.</strong>' + choices + '</div>' +
-            '<select data-correct-answer required aria-label="Correct answer for item ' + (index + 1) + '" style="display:none"><option value="" ' + (draft.correct === undefined ? 'selected' : '') + '></option><option value="0" ' + (Number(draft.correct) === 0 ? 'selected' : '') + '>1</option><option value="1" ' + (Number(draft.correct) === 1 ? 'selected' : '') + '>2</option><option value="2" ' + (Number(draft.correct) === 2 ? 'selected' : '') + '>3</option></select></section>';
+            '<select data-correct-answer aria-label="Correct answer for item ' + (index + 1) + '" style="display:none"><option value="" ' + (draft.correct === undefined ? 'selected' : '') + '></option><option value="0" ' + (Number(draft.correct) === 0 ? 'selected' : '') + '>1</option><option value="1" ' + (Number(draft.correct) === 1 ? 'selected' : '') + '>2</option><option value="2" ' + (Number(draft.correct) === 2 ? 'selected' : '') + '>3</option></select></section>';
         }
         const transition = Number(gradeSelect.value) === 11 && sectionSelect.value === "Listening" && typeSelect.value === "Listening 2" && index === 4
           ? '<div class="grade12-listening2-part-instruction" data-part-two-instruction>Now, listen to part two and choose the correct answer.</div>'
@@ -1106,7 +1106,12 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           const options = Array.from({ length: optionCount }, (_, optionIndex) => card.querySelector(`[data-option-index="${optionIndex}"]`)?.value.trim() || "");
           if (options.some(option => !option)) { message.textContent = "Please complete all " + optionCount + " options for question " + (index + 1) + "."; return; }
           contentData.push(questionConfig?.fixedOptions ? { type: "multiple_choice", text, options: questionConfig.fixedOptions } : (fixedQuestionLayout ? { type: "multiple_choice", text, options } : { text, options }));
-          answerData[String(index)] = Number(card.querySelector("[data-correct-answer]").value);
+          const correctAnswer = card.querySelector("[data-correct-answer]");
+          if (vocabularyPassageMode && (!correctAnswer || correctAnswer.value === "")) {
+            message.textContent = "Click the correct word for item " + (index + 1) + ".";
+            return;
+          }
+          answerData[String(index)] = Number(correctAnswer?.value || 0);
         }
       }
       if (reading2Mode) {
