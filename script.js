@@ -197,23 +197,15 @@ document.addEventListener("DOMContentLoaded", () => {
       const option2 = escapeHtml(q.options?.[1] || "");
       const correct = q.correct === undefined || q.correct === null ? -1 : Number(q.correct);
       return `
-        <section class="editor-question grammar-choice-item">
-          <strong>Item ${i + 1} · Marker (${i + 1})</strong>
-          <div class="grammar-teacher-options" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch">
-            <div class="grammar-teacher-option" style="min-width:0;border:1px solid #aab4c2;border-radius:8px;padding:7px;background:#fff;display:flex;flex-direction:column;gap:5px">
-              <span style="font-size:12px;color:#526174">Choice 1</span>
-              <input type="text" data-grammar-option="${i}-0" value="${option1}" placeholder="First choice" style="width:100%;min-width:0;box-sizing:border-box;border:0;background:transparent;padding:3px;font-size:14px">
-              <label class="grammar-correct-pick" style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="radio" name="grammar-correct-${i}" data-grammar-correct="${i}" value="0" ${correct === 0 ? "checked" : ""}><span>Correct answer</span></label>
-            </div>
-            <div class="grammar-teacher-option" style="min-width:0;border:1px solid #aab4c2;border-radius:8px;padding:7px;background:#fff;display:flex;flex-direction:column;gap:5px">
-              <span style="font-size:12px;color:#526174">Choice 2</span>
-              <input type="text" data-grammar-option="${i}-1" value="${option2}" placeholder="Second choice" style="width:100%;min-width:0;box-sizing:border-box;border:0;background:transparent;padding:3px;font-size:14px">
-              <label class="grammar-correct-pick" style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="radio" name="grammar-correct-${i}" data-grammar-correct="${i}" value="1" ${correct === 1 ? "checked" : ""}><span>Correct answer</span></label>
-            </div>
-          </div>
+        <section class="grammar-choice-item" style="display:flex;align-items:center;gap:8px;margin:6px 0">
+          <strong style="font-size:14px;font-weight:600">${i + 1}.</strong>
+          <input type="text" data-grammar-option="${i}-0" data-grammar-choice-box="${i}-0" value="${option1}" aria-label="Choice 1 for item ${i + 1}" style="width:105px;height:30px;box-sizing:border-box;border:1px solid ${correct === 0 ? "#2563eb" : "#aab4c2"};border-radius:5px;padding:3px 6px;background:${correct === 0 ? "#dbeafe" : "#fff"};font-size:13px">
+          <input type="text" data-grammar-option="${i}-1" data-grammar-choice-box="${i}-1" value="${option2}" aria-label="Choice 2 for item ${i + 1}" style="width:105px;height:30px;box-sizing:border-box;border:1px solid ${correct === 1 ? "#2563eb" : "#aab4c2"};border-radius:5px;padding:3px 6px;background:${correct === 1 ? "#dbeafe" : "#fff"};font-size:13px">
+          <input type="radio" name="grammar-correct-${i}" data-grammar-correct="${i}" value="0" ${correct === 0 ? "checked" : ""} hidden>
+          <input type="radio" name="grammar-correct-${i}" data-grammar-correct="${i}" value="1" ${correct === 1 ? "checked" : ""} hidden>
         </section>`;
     }).join("");
-    return '<section class="question-card grammar-dialogue-editor"><h3>Dialogue · 7 turns</h3><p>Enter the seven turns in order. Insert (1), (2), (3), (4) and (5) in the dialogue where choices are needed. A turn without a number has no choice.</p>' + turnFields + '<h3>Choices · 5 items</h3><p>Enter two choices for each number, then click the correct choice to mark it.</p>' + itemFields + '</section>';
+    return '<section class="question-card grammar-dialogue-editor"><h3>Dialogue · 7 turns</h3><p>Enter the seven turns in order. Insert (1), (2), (3), (4) and (5) in the dialogue where choices are needed. A turn without a number has no choice.</p>' + turnFields + itemFields + '</section>';
   };
   const renderQuestionEditor = (question = {}, index = 0, correctIndex = 0, questionConfig = null, answerValue = "") => {
     if (questionConfig?.reading1) return `
@@ -852,6 +844,19 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
             correct: Number(grammarDialogueSetup.querySelector('[data-grammar-correct="' + i + '"]:checked')?.value ?? -1)
           }));
           grammarDialogueSetup.innerHTML = renderGrade12GrammarEditor(oldTurns.length ? oldTurns : initialGrammarTurns, oldItems.some(item => item.options.some(Boolean)) ? oldItems : initialGrammarItems);
+          grammarDialogueSetup.onclick = event => {
+            const choice = event.target.closest("[data-grammar-choice-box]");
+            if (!choice) return;
+            const [itemIndex, optionIndex] = choice.dataset.grammarChoiceBox.split("-").map(Number);
+            const radio = grammarDialogueSetup.querySelector('[data-grammar-correct="' + itemIndex + '"][value="' + optionIndex + '"]');
+            if (!radio) return;
+            radio.checked = true;
+            grammarDialogueSetup.querySelectorAll('[data-grammar-choice-box^="' + itemIndex + '-"]').forEach(box => {
+              const selected = box.dataset.grammarChoiceBox.endsWith("-" + optionIndex);
+              box.style.borderColor = selected ? "#2563eb" : "#aab4c2";
+              box.style.background = selected ? "#dbeafe" : "#fff";
+            });
+          };
         }
       }
       if (standardQuestionSetup) {
