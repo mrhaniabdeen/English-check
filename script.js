@@ -334,7 +334,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
             <textarea name="instructions" rows="2" placeholder="Write the instructions shown to students">${escapeHtml(exercise?.instructions || (initialGrade === 10 && initialSection === "Listening" && initialQuestionType === "Listening 1" ? "You are going to hear a conversation between ______ and ______. Listen and for each item, choose the correct option." : ""))}</textarea>
           </label>
           <div id="grammarFixedInstruction" class="grade12-listening2-part-instruction" hidden>Read the following dialogue. For each item, choose the correct answer.</div>
-          <div id="grade12VocabularyInstruction" class="grade12-listening2-part-instruction" hidden>Read the following text. For each item, choose the correct answer.</div>
+          <div id="grade12VocabularyInstruction" class="grade12-listening2-part-instruction" hidden>Read the following text. For each item, choose the correct word.</div>
           <div id="grade12Reading1Instruction" class="grade12-listening2-part-instruction" hidden>Read the following texts. For each statement, choose True or False.</div>
           <div id="grade12Reading2Instruction" class="grade12-listening2-part-instruction" hidden>Read the following text, then choose the correct answer.</div>
           <div id="grade12Reading3Instruction" class="grade12-listening2-part-instruction" hidden>Read the following text, then answer the questions.</div>
