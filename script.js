@@ -195,21 +195,21 @@ document.addEventListener("DOMContentLoaded", () => {
       const q = items[i] || {};
       const option1 = escapeHtml(q.options?.[0] || "");
       const option2 = escapeHtml(q.options?.[1] || "");
-      const correct = Number(q.correct || 0);
+      const correct = q.correct === undefined || q.correct === null ? -1 : Number(q.correct);
       return `
         <section class="editor-question grammar-choice-item">
           <strong>Item ${i + 1} · Marker (${i + 1})</strong>
           <div class="grammar-teacher-options">
-            <label class="grammar-teacher-option">
+            <div class="grammar-teacher-option">
               <span>Choice 1</span>
               <input type="text" data-grammar-option="${i}-0" value="${option1}" placeholder="Enter the first choice">
               <label class="grammar-correct-pick"><input type="radio" name="grammar-correct-${i}" data-grammar-correct="${i}" value="0" ${correct === 0 ? "checked" : ""}><span>Mark this choice as correct</span></label>
-            </label>
-            <label class="grammar-teacher-option">
+            </div>
+            <div class="grammar-teacher-option">
               <span>Choice 2</span>
               <input type="text" data-grammar-option="${i}-1" value="${option2}" placeholder="Enter the second choice">
               <label class="grammar-correct-pick"><input type="radio" name="grammar-correct-${i}" data-grammar-correct="${i}" value="1" ${correct === 1 ? "checked" : ""}><span>Mark this choice as correct</span></label>
-            </label>
+            </div>
           </div>
         </section>`;
     }).join("");
@@ -846,7 +846,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           const oldTurns = Array.from(grammarDialogueSetup.querySelectorAll("[data-grammar-turn]")).map(x => x.value);
           const oldItems = Array.from({length:5}, (_, i) => ({
             options: [0,1].map(j => grammarDialogueSetup.querySelector('[data-grammar-option="' + i + '-' + j + '"]')?.value || ""),
-            correct: Number(grammarDialogueSetup.querySelector('[data-grammar-correct="' + i + '"]:checked')?.value || 0)
+            correct: Number(grammarDialogueSetup.querySelector('[data-grammar-correct="' + i + '"]:checked')?.value ?? -1)
           }));
           grammarDialogueSetup.innerHTML = renderGrade12GrammarEditor(oldTurns.length ? oldTurns : initialGrammarTurns, oldItems.some(item => item.options.some(Boolean)) ? oldItems : initialGrammarItems);
         }
@@ -1007,7 +1007,9 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         for (let index = 0; index < 5; index++) {
           const options = [0,1].map(option => form.querySelector('[data-grammar-option="' + index + '-' + option + '"]')?.value.trim() || "");
           if (options.some(option => !option)) { message.textContent = "Complete both choices for item " + (index + 1) + "."; return; }
-          const correct = Number(form.querySelector('[data-grammar-correct="' + index + '"]:checked')?.value || 0);
+          const correctInput = form.querySelector('[data-grammar-correct="' + index + '"]:checked');
+          if (!correctInput) { message.textContent = "Click the correct choice for item " + (index + 1) + "."; return; }
+          const correct = Number(correctInput.value);
           contentData.push({ type: "multiple_choice", text: "Dialogue item " + (index + 1), options, ...(index === 0 ? { dialogue_turns: turns } : {}) });
           answerData[String(index)] = correct;
         }
