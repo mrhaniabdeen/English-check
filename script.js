@@ -2830,9 +2830,9 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
       const resultLabel=!submission?"Not attempted":pending?"Awaiting teacher review":submission.score!==null&&submission.score!==undefined
         ?"Your grade: "+submission.score+(submission.max_score!==null?" / "+submission.max_score:""):"Submitted";
       const timing=opensLater?'<small>Opens in <span data-open-countdown="'+opensAt+'">'+formatRemainingTime(opensAt-Date.now())+'</span></small>'
-        :retryLater?'<small>Reopens in <span data-retry-countdown="'+retryAt+'">'+formatRemainingTime(retryAt-Date.now())+'</span></small>'
-        :submission?'<small class="exercise-reopen-ready">Available to try again now</small>':'';
-      return '<button type="button" class="exercise-row'+(submission?' has-submission':'')+'" data-exercise-id="'+ex.id+'"><strong>'+
+        :retryLater?'<small style="color:#b91c1c;font-weight:700">Reopen in <span data-retry-countdown="'+retryAt+'">'+formatRemainingTime(retryAt-Date.now())+'</span></small>'
+        :submission?'<small class="exercise-reopen-ready" style="color:#15803d;font-weight:700">You can reopen this exercise now.</small>':'';
+      return '<button type="button" class="exercise-row'+(submission?' has-submission':'')+'" data-exercise-id="'+ex.id+'"'+(opensLater||retryLater?' disabled aria-disabled="true"':'')+'><strong>'+
         escapeHtml(ex.title||("Exercise "+ex.exercise_number))+'</strong><small class="exercise-grade">'+escapeHtml(resultLabel+(ex.time_limit_minutes?" · "+ex.time_limit_minutes+" minutes":""))+
         '</small>'+timing+(opensLater?'<small>Not open yet</small>':'<span class="exercise-arrow">→</span>')+'</button>';
     }).join("")+'</div>';
@@ -2933,6 +2933,17 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
     const previous = submissions?.[0];
     const retryAt = previous?.retry_available_at ? new Date(previous.retry_available_at) : null;
     const retryLocked = Boolean(retryAt && retryAt.getTime() > Date.now());
+    if (retryLocked) {
+      setView('<button class="back-link" data-action="types">← Back to activities</button><p class="eyebrow">ENGLISH CHECK · ACTIVITY LOCKED</p><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2><div class="question-card"><p style="color:#b91c1c;font-weight:700">Reopen in: <span id="retryCountdown">' + formatRemainingTime(retryAt.getTime()-Date.now()) + '</span></p><p>The activity is locked until the retry time has passed.</p></div>');
+      const countdown = document.getElementById("retryCountdown");
+      const timer = window.setInterval(() => {
+        if (!countdown || !document.body.contains(countdown)) { window.clearInterval(timer); return; }
+        const remaining = retryAt.getTime() - Date.now();
+        if (remaining > 0) countdown.textContent = formatRemainingTime(remaining);
+        else { window.clearInterval(timer); showExercise(exerciseId); }
+      }, 1000);
+      return;
+    }
     let questions = exercise.content;
     if (typeof questions === "string") { try { questions = JSON.parse(questions); } catch (_) { questions = []; } }
     if (!Array.isArray(questions) || !questions.length) {
@@ -3119,9 +3130,11 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
             let retryTimer;
             const updateRetryCountdown = () => {
               const remaining = retryTimestamp - Date.now();
+              retryCountdown.style.color = remaining > 0 ? "#b91c1c" : "#15803d";
+              retryCountdown.style.fontWeight = "700";
               retryCountdown.textContent = remaining > 0
-                ? "You can try again in: " + formatRemainingTime(remaining)
-                : "You can try this activity again now.";
+                ? "Reopen in: " + formatRemainingTime(remaining)
+                : "You can reopen this exercise now.";
               if (remaining <= 0) window.clearInterval(retryTimer);
             };
             updateRetryCountdown();
@@ -3166,12 +3179,14 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
         if (Number(result.retry_delay_minutes) > 0) {
           const countdown = document.createElement("p");
           countdown.id = "studentResultCountdown";
-          countdown.textContent = "Time until next attempt: " + formatRemainingTime(retryDate.getTime() - Date.now());
+          countdown.style.color = "#b91c1c"; countdown.style.fontWeight = "700";
+          countdown.textContent = "Reopen in: " + formatRemainingTime(retryDate.getTime() - Date.now());
           resultBox.appendChild(countdown);
           const timer = window.setInterval(() => {
             if (!document.body.contains(countdown)) { window.clearInterval(timer); return; }
             const remaining = retryDate.getTime() - Date.now();
-            countdown.textContent = remaining > 0 ? "Time until next attempt: " + formatRemainingTime(remaining) : "You can try this exercise again now.";
+            countdown.style.color = remaining > 0 ? "#b91c1c" : "#15803d";
+            countdown.textContent = remaining > 0 ? "Reopen in: " + formatRemainingTime(remaining) : "You can reopen this exercise now.";
             if (remaining <= 0) window.clearInterval(timer);
           }, 1000);
         }
@@ -3202,8 +3217,8 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
       const feedback=previous.teacher_feedback||corrections?'<div class="result-feedback"><strong>Teacher comments</strong>'+corrections+(previous.teacher_feedback?'<p>'+escapeHtml(previous.teacher_feedback)+'</p>':'')+'</div>':'';
       const motivation=previous.motivational_message?'<div class="result-motivation"><strong>A message for you</strong><p>'+escapeHtml(previous.motivational_message)+'</p></div>':'';
       const review='<div class="question-card"><h3>'+escapeHtml(scoreText)+'</h3><p>Submitted: '+escapeHtml(previous.submitted_at?new Date(previous.submitted_at).toLocaleString():"—")+'</p>'+answersMarkup+motivation+feedback+'</div>';
-      const timing=retryLocked?'<p>You can try this activity again in:</p><h2 id="retryCountdown">'+formatRemainingTime(retryAt.getTime()-Date.now())+'</h2><p>Next attempt available: '+retryAt.toLocaleString()+'</p>'
-        :'<p class="exercise-reopen-ready">You can start another attempt now.</p><button type="button" class="teacher-submit" id="startExerciseButton">Start another attempt</button>';
+      const timing=retryLocked?'<p style="color:#b91c1c;font-weight:700">Reopen in: <span id="retryCountdown">'+formatRemainingTime(retryAt.getTime()-Date.now())+'</span></p><p>Next attempt available: '+retryAt.toLocaleString()+'</p>'
+        :'<p class="exercise-reopen-ready" style="color:#15803d;font-weight:700">You can reopen this exercise now.</p><button type="button" class="teacher-submit" id="startExerciseButton">Start another attempt</button>';
       setView('<button class="back-link" data-action="types">← Back to activities</button><p class="eyebrow">ENGLISH CHECK · ACTIVITY REVIEW</p><h2 class="view-title">'+escapeHtml(exercise.title)+'</h2>'+review+'<div class="question-card">'+timing+'</div>');
       if(retryLocked){const countdown=document.getElementById("retryCountdown");const timer=window.setInterval(()=>{if(!countdown||!document.body.contains(countdown)){window.clearInterval(timer);return;}
         const remaining=retryAt.getTime()-Date.now();countdown.textContent=formatRemainingTime(remaining);if(remaining<=0){window.clearInterval(timer);showExercise(exerciseId);}},1000);}
