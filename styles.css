@@ -992,3 +992,12 @@ h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
   outline: 2px solid #2563eb;
   outline-offset: 2px;
 }
+
+
+/* Grade 10 Reading 2: keep each True/False statement and its choices on one row */
+.reading2-truefalse-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:12px; text-align:left; }
+.reading2-truefalse-number { white-space:nowrap; color:#26344f; }
+.reading2-truefalse-statement { min-width:0; line-height:1.55; }
+.reading2-truefalse-row .preview-question-feedback { grid-column:1 / -1; }
+.reading2-truefalse-row .reading1-answer-options { flex-wrap:nowrap; }
+@media (max-width:560px) { .reading2-truefalse-row { grid-template-columns:auto minmax(0,1fr) auto; gap:7px; padding:12px; } .reading2-truefalse-row .reading1-answer-choice span { min-width:54px; padding:7px 8px; } }
