@@ -225,6 +225,22 @@ document.addEventListener("DOMContentLoaded", () => {
     const shortAnswer = Array.isArray(answerValue) ? answerValue.join(" / ") : (typeof answerValue === "string" ? answerValue : (question.answer || ""));
     const markingHints = question.marking_hints || "";
     const prompt = questionConfig?.normalizePrompt ? normalizeGrade12QuestionText(question.prompt || question.text || "", questionConfig.grade || 12, "Listening", questionConfig.questionType || "Listening 2") : (question.prompt || question.text || "");
+    const trueFalseEditor = questionConfig?.fixedOptions?.length === 2
+      && questionConfig.fixedOptions[0] === "True" && questionConfig.fixedOptions[1] === "False";
+    if (trueFalseEditor) return `
+      <section class="editor-question true-false-editor-item" data-question-card data-fixed-kind="multiple_choice" data-option-count="2">
+        <div class="editor-question-heading"><strong>Statement <span data-question-number>${index + 1}</span></strong></div>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <textarea data-question-text rows="2" required placeholder="Enter the statement" style="flex:1 1 300px;min-width:220px;margin:0">${escapeHtml(prompt)}</textarea>
+          <div role="group" aria-label="Choose the correct answer for statement ${index + 1}" style="display:flex;align-items:center;gap:8px;flex:0 0 auto">
+            ${["True","False"].map((label, optionIndex) => `<button type="button" data-tf-choice="${optionIndex}" aria-pressed="${Number(correctIndex) === optionIndex ? "true" : "false"}" style="border:2px solid ${Number(correctIndex) === optionIndex ? "#2563eb" : "#aab4c2"};border-radius:7px;padding:8px 14px;background:${Number(correctIndex) === optionIndex ? "#dbeafe" : "#fff"};color:#243044;font-weight:600;cursor:pointer">${label}</button>`).join("")}
+          </div>
+        </div>
+        <select data-correct-answer aria-label="Correct answer" hidden>
+          <option value="0" ${Number(correctIndex) === 0 ? "selected" : ""}>True</option>
+          <option value="1" ${Number(correctIndex) === 1 ? "selected" : ""}>False</option>
+        </select>
+      </section>`;
     return `
       <section class="editor-question" data-question-card data-fixed-kind="${kind}" data-option-count="${optionCount}">
         <div class="editor-question-heading"><strong>Question <span data-question-number>${index + 1}</span></strong><button type="button" class="remove-question" data-remove-question ${questionConfig?.fixed ? "hidden" : ""}>Remove</button></div>
@@ -909,24 +925,36 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           : "";
         return transition + reading3TaskHeading + renderQuestionEditor(question, index, sameKind ? draft.correct : 0, fixedLayout ? { ...config, fixed: true, normalizePrompt: sectionSelect.value === "Listening", questionType: typeSelect.value, grade: Number(gradeSelect.value) } : config, answer);
       }).join("");
-      if (vocabularyPassageMode) {
-        questionContainer.onclick = event => {
-          const choice = event.target.closest("[data-vocabulary-choice]");
-          if (!choice) return;
-          const [itemIndex, optionIndex] = choice.dataset.vocabularyChoice.split("-").map(Number);
-          const card = choice.closest("[data-question-card]");
+      questionContainer.onclick = event => {
+        const trueFalseChoice = event.target.closest("[data-tf-choice]");
+        if (trueFalseChoice) {
+          const card = trueFalseChoice.closest("[data-question-card]");
           const correct = card?.querySelector("[data-correct-answer]");
           if (!correct) return;
+          const optionIndex = Number(trueFalseChoice.dataset.tfChoice);
           correct.value = String(optionIndex);
-          card.querySelectorAll("[data-vocabulary-choice]").forEach(box => {
-            const selected = box.dataset.vocabularyChoice.endsWith("-" + optionIndex);
-            box.style.borderColor = selected ? "#2563eb" : "#aab4c2";
-            box.style.background = selected ? "#dbeafe" : "#fff";
+          card.querySelectorAll("[data-tf-choice]").forEach(button => {
+            const selected = Number(button.dataset.tfChoice) === optionIndex;
+            button.setAttribute("aria-pressed", selected ? "true" : "false");
+            button.style.borderColor = selected ? "#2563eb" : "#aab4c2";
+            button.style.background = selected ? "#dbeafe" : "#fff";
           });
-        };
-      } else {
-        questionContainer.onclick = null;
-      }
+          return;
+        }
+        if (!vocabularyPassageMode) return;
+        const choice = event.target.closest("[data-vocabulary-choice]");
+        if (!choice) return;
+        const [itemIndex, optionIndex] = choice.dataset.vocabularyChoice.split("-").map(Number);
+        const card = choice.closest("[data-question-card]");
+        const correct = card?.querySelector("[data-correct-answer]");
+        if (!correct) return;
+        correct.value = String(optionIndex);
+        card.querySelectorAll("[data-vocabulary-choice]").forEach(box => {
+          const selected = box.dataset.vocabularyChoice.endsWith("-" + optionIndex);
+          box.style.borderColor = selected ? "#2563eb" : "#aab4c2";
+          box.style.background = selected ? "#dbeafe" : "#fff";
+        });
+      };
       const addButton = document.getElementById("addQuestionButton");
       if (addButton) addButton.hidden = Boolean(fixedLayout);
       if (questionLoadStatus) questionLoadStatus.textContent = fixedLayout
