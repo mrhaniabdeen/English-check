@@ -1245,7 +1245,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
             ? "Read the following text. For each item, choose the correct word."
             : grade10Reading1Mode ? "Read the text. Then, complete the tasks."
             : reading1Mode ? "Read the following texts. For each statement, choose True or False."
-            : reading2Mode ? "Read the following text, then choose the correct answer."
+            : reading2Mode ? (selectedGrade === 10 ? "Read the text about the Maya civilization. Then, complete the tasks." : "Read the following text, then choose the correct answer.")
             : reading3Mode && selectedGrade === 12 ? "Read the following text, then answer the questions."
             : (data.get("instructions").trim() || null),
         retry_delay_minutes: retryAmount * (customListening ? retryFactors[retryUnit] : retryDelayFactors[retryUnit]),
