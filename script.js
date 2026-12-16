@@ -378,7 +378,12 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
           </label>
           <section id="writingSetup" ${isWriting ? "" : "hidden"} class="question-card">
             <h3>Writing task setup</h3>
-            <label id="writingChartLabel">Chart / Visual information<textarea name="writing_chart" rows="5" placeholder="Enter chart data or information to display to students">${escapeHtml(writingTask.chart || "")}</textarea></label>
+            <label id="writingChartLabel">Chart / Visual information<textarea name="writing_chart" rows="5" placeholder="Optional chart details or text alternative">${escapeHtml(writingTask.chart || "")}</textarea></label>
+            <label id="writingChartImageLabel">Chart image (PNG, JPG or WEBP · up to 10 MB)
+              <input id="writingChartImageFile" type="file" accept="image/png,image/jpeg,image/webp">
+            </label>
+            <p id="writingChartImageStatus" class="editor-load-status">${escapeHtml(writingTask.chart_image_path ? "A chart image is already attached. Choose another image to replace it." : "No chart image uploaded yet.")}</p>
+            ${writingTask.chart_image_path ? '<img class="writing-chart-preview" id="writingChartImagePreview" src="' + supabaseClient.storage.from("writing-charts").getPublicUrl(writingTask.chart_image_path).data.publicUrl + '" alt="Chart preview">' : '<img class="writing-chart-preview" id="writingChartImagePreview" alt="Chart preview" hidden>'}
             <label id="writingPromptLabel">Writing 1 topic<textarea name="writing_prompt" rows="3" placeholder="Enter the topic (_______)">${escapeHtml(writingTask.prompt || writingTask.text || "")}</textarea></label>
             <label id="writingSituationLabel" hidden>Situation<textarea name="writing_situation" rows="2" placeholder="Imagine you are __________.">${escapeHtml(writingTask.situation || "")}</textarea></label>
             <label id="writingTaskLabel" hidden>Task<textarea name="writing_task" rows="3" placeholder="Write an email to __________ telling him / her about __________.">${escapeHtml(writingTask.task || "")}</textarea></label>
@@ -472,6 +477,28 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
     const audioPreview = document.getElementById("grade12AudioPreview");
     let selectedAudioFile = null;
     let audioPreviewObjectUrl = null;
+    let selectedWritingChartFile = null;
+    const writingChartFileInput = document.getElementById("writingChartImageFile");
+    const writingChartImageStatus = document.getElementById("writingChartImageStatus");
+    const writingChartImagePreview = document.getElementById("writingChartImagePreview");
+    writingChartFileInput?.addEventListener("change", () => {
+      selectedWritingChartFile = writingChartFileInput.files?.[0] || null;
+      if (!selectedWritingChartFile) return;
+      if (!["image/png","image/jpeg","image/webp"].includes(selectedWritingChartFile.type) || selectedWritingChartFile.size > 10 * 1024 * 1024) {
+        selectedWritingChartFile = null;
+        writingChartFileInput.value = "";
+        if (writingChartImageStatus) writingChartImageStatus.textContent = "Choose a PNG, JPG or WEBP image no larger than 10 MB.";
+        return;
+      }
+      if (writingChartImageStatus) writingChartImageStatus.textContent = "Selected: " + selectedWritingChartFile.name + " · Save the activity to upload it.";
+      if (writingChartImagePreview) {
+        if (writingChartImagePreview.dataset.objectUrl) URL.revokeObjectURL(writingChartImagePreview.dataset.objectUrl);
+        const objectUrl = URL.createObjectURL(selectedWritingChartFile);
+        writingChartImagePreview.src = objectUrl;
+        writingChartImagePreview.dataset.objectUrl = objectUrl;
+        writingChartImagePreview.hidden = false;
+      }
+    });
     const standardRetryLabel = document.getElementById("standardRetryDelayLabel");
     const standardRetryValue = document.getElementById("standardRetryDelayValue");
     const standardRetryUnit = document.getElementById("standardRetryDelayUnit");
@@ -1097,11 +1124,12 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         const maxScore = grade12Writing ? 10 : Number(form.querySelector('[name="writing_max_score"]').value);
         const guides = form.querySelector('[name="writing_guides"]').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
         const chart = grade12Writing || selectedGrade === 11 ? "" : form.querySelector('[name="writing_chart"]').value.trim();
-        if ((grade11Writing1 && !prompt) || (grade11Writing2 && (!situation || !task)) || (!grade11Writing1 && !grade11Writing2 && !prompt) || !Number.isInteger(minWords) || minWords < 1 || !Number.isInteger(maxScore) || maxScore < 1) {
+        const grade10ChartWriting = selectedGrade === 10 && selectedSection === "Writing" && selectedType === "Chart Description";
+        if ((grade11Writing1 && !prompt) || (grade11Writing2 && (!situation || !task)) || (!grade11Writing1 && !grade11Writing2 && !grade10ChartWriting && !prompt) || !Number.isInteger(minWords) || minWords < 1 || !Number.isInteger(maxScore) || maxScore < 1) {
           message.textContent = grade11Writing2 ? "Enter both the situation and the task, and check the writing marks." : "Enter the writing topic, minimum word count and total marks.";
           return;
         }
-        contentData.push({ type: "writing", prompt, situation, task, chart, min_words: minWords, max_score: maxScore, guiding_questions: guides });
+        contentData.push({ type: "writing", prompt, situation, task, chart, ...(writingTask.chart_image_path ? { chart_image_path: writingTask.chart_image_path } : {}), min_words: minWords, max_score: maxScore, guiding_questions: guides });
       }
       const vocabularyPassageMode = [10, 11, 12].includes(selectedGrade) && selectedSection === "Grammar and Vocabulary" && selectedType === "Vocabulary";
       const reading1Mode = isGrade12Reading1(selectedGrade, selectedSection, selectedType);
@@ -1303,6 +1331,17 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         }
         // Keep the new record ID in the form so a retry updates it instead of creating a duplicate.
         form.dataset.exerciseId = savedExercise.id;
+        if (writing && selectedGrade === 10 && selectedSection === "Writing" && selectedType === "Chart Description" && selectedWritingChartFile) {
+          const safeName = selectedWritingChartFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const chartPath = "grade10/" + savedExercise.id + "/" + Date.now() + "-" + safeName;
+          const chartUpload = await supabaseClient.storage.from("writing-charts").upload(chartPath, selectedWritingChartFile, { contentType: selectedWritingChartFile.type, upsert: false });
+          if (chartUpload.error) throw chartUpload.error;
+          contentData[0].chart_image_path = chartPath;
+          const chartUpdate = await supabaseClient.from("exercises").update({ content: contentData }).eq("id", savedExercise.id);
+          if (chartUpdate.error) throw chartUpdate.error;
+          selectedWritingChartFile = null;
+          if (writingChartImageStatus) writingChartImageStatus.textContent = "Chart image uploaded and saved successfully.";
+        }
         if (listeningActivity && selectedAudioFile) {
           const safeName = selectedAudioFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
           const audioPath = "grade" + selectedGrade + "/" + savedExercise.id + "/" + Date.now() + "-" + safeName;
@@ -2347,21 +2386,43 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         const autoScore = Number(submission.auto_score || 0);
         const linkedExercise = exerciseMap.get(submission.exercise_id) || {};
         const isGrade12Writing = Number(linkedExercise.grade) === 12 && linkedExercise.section === "Writing";
-        const commentOptions = isGrade12Writing
+        const isGrade10ChartWriting = Number(linkedExercise.grade) === 10 && linkedExercise.section === "Writing" && linkedExercise.question_type === "Chart Description";
+        const chartDescriptionComments = [
+          { en: "Excellent description with clear and accurate details.", ar: "وصف ممتاز يتضمن تفاصيل واضحة ودقيقة." },
+          { en: "You have identified the main trends successfully.", ar: "نجحت في تحديد الاتجاهات الرئيسية." },
+          { en: "Good use of figures to support your description.", ar: "استخدام جيد للأرقام لدعم الوصف." },
+          { en: "Your ideas are well-organised and easy to follow.", ar: "أفكارك منظمة ويسهل متابعتها." },
+          { en: "You need to include more important figures from the chart.", ar: "تحتاج إلى تضمين مزيد من الأرقام المهمة من الرسم البياني." },
+          { en: "Try to compare the highest and lowest figures.", ar: "حاول المقارنة بين أعلى وأقل القيم." },
+          { en: "Some important information from the chart is missing.", ar: "بعض المعلومات المهمة من الرسم البياني غير موجودة." },
+          { en: "Pay more attention to grammar and sentence structure.", ar: "اهتم أكثر بالقواعد وبناء الجمل." },
+          { en: "Use linking words to connect your ideas.", ar: "استخدم أدوات الربط لربط أفكارك." },
+          { en: "Check your spelling and punctuation carefully.", ar: "راجع الإملاء وعلامات الترقيم بعناية." }
+        ];
+        const commentOptions = isGrade10ChartWriting ? chartDescriptionComments : isGrade12Writing
           ? (linkedExercise.question_type === "Narrative Writing" ? narrativeCommentOptions : evaluativeCommentOptions)
           : generalCommentOptions;
+        const chartMotivationOptions = [
+          { range: "0/5", en: "Every attempt is a chance to learn. Keep going!", ar: "كل محاولة فرصة للتعلم. واصل المحاولة!" },
+          { range: "1/5", en: "Keep trying! You can make progress with practice.", ar: "واصل المحاولة! يمكنك التقدم بالتدريب." },
+          { range: "2/5", en: "You are on your way. Focus on the chart details.", ar: "أنت في الطريق الصحيح. ركز على تفاصيل الرسم البياني." },
+          { range: "3/5", en: "Good effort! Keep practising to improve your description.", ar: "مجهود جيد! واصل التدريب لتحسين وصفك." },
+          { range: "4/5", en: "Great work! Your description is clear and informative.", ar: "عمل رائع! وصفك واضح وغني بالمعلومات." },
+          { range: "5/5", en: "Outstanding work! You have described the chart excellently.", ar: "أداء متميز! لقد وصفت الرسم البياني بإتقان." }
+        ];
         const motivationForScore = score => {
           const value = Number(score);
+          if (isGrade10ChartWriting) { const item = chartMotivationOptions[Math.max(0, Math.min(5, Math.round(value)))]; return item.en + " — " + item.ar; }
           const band = value <= 2 ? 0 : value <= 4 ? 1 : value <= 6 ? 2 : value <= 8 ? 3 : 4;
           const item = motivationOptions[band];
           return item.en + " — " + item.ar;
         };
         const currentManualScore = submission.manual_score ?? "";
-        const currentMotivation = submission.motivational_message || (isGrade12Writing && currentManualScore !== "" ? motivationForScore(currentManualScore) : "");
+        const currentMotivation = submission.motivational_message || ((isGrade12Writing || isGrade10ChartWriting) && currentManualScore !== "" ? motivationForScore(currentManualScore) : "");
         host.innerHTML = `
           <form class="teacher-grading-form" data-grading-form="${escapeHtml(submission.id)}">
             <h4>Teacher marking</h4>
-            <p class="grading-auto-score">Automatic score already earned: <strong>${autoScore}</strong></p>
+${isGrade10ChartWriting ? '<p class="grading-auto-score">Manual marking · Student writing is marked by the teacher.</p>' : '<p class="grading-auto-score">Automatic score already earned: <strong>' + autoScore + '</strong></p>'}
             <div class="grading-score-grid">
               <label>Total maximum score
                 <input type="number" min="1" max="1000" step="0.5" data-grade-max value="${escapeHtml(submission.max_score ?? submission.total_questions ?? 10)}" required>
@@ -2373,13 +2434,13 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
             <label class="grading-field-label">Motivational message / رسالة تشجيعية
               <select data-grade-motivation>
                 <option value="">Choose a message / اختر رسالة</option>
-${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en + " — " + item.ar) : [
+${((isGrade10ChartWriting ? chartMotivationOptions.map(item => item.range + ": " + item.en + " — " + item.ar) : isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en + " — " + item.ar) : [
                   "Excellent effort! Keep it up. — مجهود ممتاز، استمر.",
                   "Good work. Keep practising. — عمل جيد، واصل التدريب.",
                   "You are making progress. — أنت تتقدم، استمر.",
                   "Well done! Focus on the corrections. — أحسنت، ركّز على التصحيحات.",
                   "Keep trying. You can do better. — استمر في المحاولة، يمكنك تقديم الأفضل."
-                ]).map(message => {
+                ])).map(message => {
                   const value = isGrade12Writing ? message.slice(message.indexOf(": ") + 2) : message;
                   return '<option value="' + escapeHtml(value) + '" ' + (currentMotivation === value ? "selected" : "") + '>' + escapeHtml(message) + '</option>';
                 }).join("")}
@@ -2398,7 +2459,7 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
             </div>
             <p class="grading-save-status" role="status"></p>
           </form>`;
-        if (isGrade12Writing) {
+        if (isGrade12Writing || isGrade10ChartWriting) {
           const scoreInput = host.querySelector("[data-grade-manual]");
           const motivationSelect = host.querySelector("[data-grade-motivation]");
           scoreInput?.addEventListener("input", () => {
@@ -3107,6 +3168,9 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
         : "";
       const task = questions[0] || {};
       const guides = Array.isArray(task.guiding_questions) ? task.guiding_questions : [];
+      const isGrade10ChartWritingStudent = Number(exercise.grade) === 10 && exercise.section === "Writing" && exercise.question_type === "Chart Description";
+      const chartImagePath = isGrade10ChartWritingStudent ? task.chart_image_path : null;
+      const chartImageUrl = chartImagePath ? supabaseClient.storage.from("writing-charts").getPublicUrl(chartImagePath).data.publicUrl : "";
       const isGrade11Writing1Student = Number(exercise.grade) === 11 && exercise.section === "Writing" && exercise.question_type === "Writing 1";
       const isGrade11Writing2Student = Number(exercise.grade) === 11 && exercise.section === "Writing" && exercise.question_type === "Writing 2";
       const writingIdeasStudentMarkup = guides.length ? '<section class="writing-ideas-box writing-ideas writing-ideas-exam-note"><strong>Here are some ideas to help you. (Not included in the final exam)</strong><ul>' + guides.map(x => '<li>' + escapeHtml(x) + '</li>').join("") + '</ul></section>' : "";
@@ -3115,9 +3179,9 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
           ? '<section class="writing-ideas-box"><strong>Topic</strong><p>' + escapeHtml(task.prompt || "") + '</p></section>'
           : isGrade11Writing2Student
             ? '<section class="writing-ideas-box"><strong>Situation</strong><p>' + escapeHtml(task.situation || "") + '</p></section><section class="writing-ideas-box"><strong>Task</strong><p>' + escapeHtml(task.task || "") + '</p></section>'
-            : '<p class="writing-topic-text">' + escapeHtml(task.prompt || task.text || "") + '</p>') +
+            : (isGrade10ChartWritingStudent ? (chartImageUrl ? '<img class="writing-chart-student-image" src="' + escapeHtml(chartImageUrl) + '" alt="Chart for the writing task">' : (task.chart ? '<pre class="writing-chart-text">' + escapeHtml(task.chart) + '</pre>' : '<p class="editor-error">The chart image has not been added yet.</p>')) : '<p class="writing-topic-text">' + escapeHtml(task.prompt || task.text || "") + '</p>')) +
         ((isGrade11Writing1Student || isGrade11Writing2Student) ? writingIdeasStudentMarkup : (guides.length ? '<div class="writing-ideas"><strong>Ideas</strong><ul>' + guides.map(x => '<li>' + escapeHtml(x) + '</li>').join("") + '</ul></div>' : '')) +
-        '</section><section class="question-card writing-answer-box"><h3>Write Your Answer Here</h3><textarea class="writing-answer-area" name="writingResponse" rows="24" required aria-label="Write your answer here" placeholder="Write your answer here"></textarea></section>';
+        '</section><section class="question-card writing-answer-box"><h3>Write Your Answer Here</h3><textarea class="writing-answer-area" name="writingResponse" rows="24" ' + (isGrade10ChartWritingStudent ? '' : 'required') + ' aria-label="Write your answer here" placeholder="Write your answer here"></textarea>' + (isGrade10ChartWritingStudent ? '<p class="writing-word-counter" id="writingWordCounter">Word count: <strong>0</strong></p><p class="editor-load-status">100 words is a guide, not a submission requirement.</p>' : '') + '</section>';
       setView('<button class="back-link" data-action="types">← Back to activities</button><p class="eyebrow">' + escapeHtml(exercise.question_type || exercise.section) + '</p><h2 class="view-title">' + escapeHtml(exercise.title) + '</h2>' + (!isWriting ? '<p class="view-description">' + escapeHtml(exercise.instructions || "Choose the correct answer.") + '</p>' : '') + '<form id="studentExerciseForm">' +
         audioMarkup + (isWriting ? writingStudentMarkup :
         (isGrade10Reading1Student ? grade10Reading1PassageMarkup + grade10Reading1QuestionsMarkup : isGrade12Reading1Student ? reading1StudentMarkup : isGrade12Reading2Student ? reading2StudentMarkup : isGrade12Reading3Student ? reading3StudentMarkup : isGrade12VocabularyPassage ? vocabularyStudentMarkup : isGrammarDialogue(exercise.grade, exercise.section, exercise.question_type)
@@ -3217,6 +3281,16 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
         updateTimer();
         timer = window.setInterval(updateTimer, 1000);
       }
+      if (isGrade10ChartWritingStudent) {
+        const writingInput = studentForm?.querySelector('[name="writingResponse"]');
+        const counter = document.getElementById("writingWordCounter");
+        const updateWordCount = () => {
+          const count = (writingInput?.value.trim().match(/\\S+/g) || []).length;
+          if (counter) counter.innerHTML = "Word count: <strong>" + count + "</strong>";
+        };
+        writingInput?.addEventListener("input", updateWordCount);
+        updateWordCount();
+      }
       studentForm?.addEventListener("submit", async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -3227,8 +3301,9 @@ ${(isGrade12Writing ? motivationOptions.map(item => item.range + ": " + item.en 
         const response = form.querySelector('[name="writingResponse"]')?.value.trim() || "";
         const wordCount = response.split(/\s+/).filter(Boolean).length;
         const minimum = Number(questions[0]?.min_words || 100);
-        if (!response || wordCount < minimum) {
-          resultBox.textContent = "Please write at least " + minimum + " words. Your current response has " + wordCount + " words.";
+        const isOptionalWordTarget = Number(exercise.grade) === 10 && exercise.section === "Writing" && exercise.question_type === "Chart Description";
+        if (!response || (!isOptionalWordTarget && wordCount < minimum)) {
+          resultBox.textContent = isOptionalWordTarget ? "Please write your description before submitting." : "Please write at least " + minimum + " words. Your current response has " + wordCount + " words.";
           return;
         }
         answers.response = response;
