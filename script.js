@@ -389,7 +389,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
             <label id="writingTaskLabel" hidden>Task<textarea name="writing_task" rows="3" placeholder="Write an email to __________ telling him / her about __________.">${escapeHtml(writingTask.task || "")}</textarea></label>
             <div class="editor-meta-grid">
               <label>Minimum words<input name="writing_min_words" type="number" min="1" max="2000" value="${Number(writingTask.min_words || 100)}"></label>
-              <label>Total marks<input name="writing_max_score" type="number" min="1" max="100" value="${Number(writingTask.max_score || 10)}"></label>
+              <label>Total marks<input name="writing_max_score" type="number" min="1" max="${initialGrade === 10 && initialSection === "Writing" && initialQuestionType === "Chart Description" ? 5 : 100}" value="${Number(writingTask.max_score || (initialGrade === 10 && initialSection === "Writing" && initialQuestionType === "Chart Description" ? 5 : 10))}"></label>
             </div>
             <label id="writingIdeasLabel">Ideas (optional · one per line; not included in the final exam)<textarea name="writing_guides" rows="4" placeholder="Enter optional ideas to help students">${escapeHtml(Array.isArray(writingTask.guiding_questions) ? writingTask.guiding_questions.join("\n") : "")}</textarea></label>
           </section>
@@ -1125,7 +1125,7 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         const guides = form.querySelector('[name="writing_guides"]').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
         const chart = grade12Writing || selectedGrade === 11 ? "" : form.querySelector('[name="writing_chart"]').value.trim();
         const grade10ChartWriting = selectedGrade === 10 && selectedSection === "Writing" && selectedType === "Chart Description";
-        if ((grade11Writing1 && !prompt) || (grade11Writing2 && (!situation || !task)) || (!grade11Writing1 && !grade11Writing2 && !grade10ChartWriting && !prompt) || !Number.isInteger(minWords) || minWords < 1 || !Number.isInteger(maxScore) || maxScore < 1) {
+        if ((grade11Writing1 && !prompt) || (grade11Writing2 && (!situation || !task)) || (!grade11Writing1 && !grade11Writing2 && !grade10ChartWriting && !prompt) || !Number.isInteger(minWords) || minWords < 1 || !Number.isInteger(maxScore) || maxScore < 1 || (grade10ChartWriting && maxScore > 5)) {
           message.textContent = grade11Writing2 ? "Enter both the situation and the task, and check the writing marks." : "Enter the writing topic, minimum word count and total marks.";
           return;
         }
@@ -2425,10 +2425,10 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
 ${isGrade10ChartWriting ? '<p class="grading-auto-score">Manual marking · Student writing is marked by the teacher.</p>' : '<p class="grading-auto-score">Automatic score already earned: <strong>' + autoScore + '</strong></p>'}
             <div class="grading-score-grid">
               <label>Total maximum score
-                <input type="number" min="1" max="1000" step="0.5" data-grade-max value="${escapeHtml(submission.max_score ?? submission.total_questions ?? 10)}" required>
+                <input type="number" min="1" max="${isGrade10ChartWriting ? 5 : 1000}" step="0.5" data-grade-max value="${isGrade10ChartWriting ? 5 : escapeHtml(submission.max_score ?? submission.total_questions ?? 10)}" ${isGrade10ChartWriting ? "readonly" : ""} required>
               </label>
               <label>Manual score
-                <input type="number" min="0" max="1000" step="0.5" data-grade-manual value="${submission.manual_score === null || submission.manual_score === undefined ? "" : escapeHtml(submission.manual_score)}" required>
+                <input type="number" min="0" max="${isGrade10ChartWriting ? 5 : 1000}" step="0.5" data-grade-manual value="${submission.manual_score === null || submission.manual_score === undefined ? "" : escapeHtml(submission.manual_score)}" required>
               </label>
             </div>
             <label class="grading-field-label">Motivational message / رسالة تشجيعية
@@ -2981,7 +2981,7 @@ ${((isGrade10ChartWriting ? chartMotivationOptions.map(item => item.range + ": "
         : latestAttempt ? '<small class="exercise-reopen-ready">Available to try again now</small>' : '';
       return '<button type="button" class="exercise-card' + (attempts.length ? ' has-submission' : '') + '" data-exercise-id="' + item.id + '"><strong>' +
         escapeHtml(item.title) + '</strong><span>' + escapeHtml(item.question_type || section) + '</span><span class="exercise-grade">' +
-        escapeHtml(grade) + '</span>' + timing + (opensLater ? '<small>Not open yet</small>' : '') + '</button>';
+        escapeHtml(grade) + '</span><small>Attempts used: ' + attempts.length + '</small>' + timing + (opensLater ? '<small>Not open yet</small>' : '') + '</button>';
     }).join("") + '</div>';
     const timers = target.querySelectorAll("[data-open-countdown],[data-retry-countdown]");
     if (timers.length) {
@@ -3024,7 +3024,7 @@ ${((isGrade10ChartWriting ? chartMotivationOptions.map(item => item.range + ": "
         :latestAttempt?'<small class="exercise-reopen-ready" style="color:#15803d;font-weight:700">You can reopen this exercise now.</small>':'';
       return '<button type="button" class="exercise-row'+(attempts.length?' has-submission':'')+'" data-exercise-id="'+ex.id+'"'+(opensLater||retryLater?' disabled aria-disabled="true"':'')+'><strong>'+
         escapeHtml(ex.title||("Exercise "+ex.exercise_number))+'</strong><small class="exercise-grade">'+escapeHtml(resultLabel+(ex.time_limit_minutes?" · "+ex.time_limit_minutes+" minutes":""))+
-        '</small>'+timing+(opensLater?'<small>Not open yet</small>':'<span class="exercise-arrow">→</span>')+'</button>';
+        '</small><small>Attempts used: '+attempts.length+'</small>'+timing+(opensLater?'<small>Not open yet</small>':'<span class="exercise-arrow">→</span>')+'</button>';
     }).join("")+'</div>';
     const timers=target.querySelectorAll("[data-open-countdown],[data-retry-countdown]");
     if(timers.length){const timer=window.setInterval(()=>{if(!document.body.contains(target)){window.clearInterval(timer);return;}let refresh=false;
@@ -3285,7 +3285,7 @@ ${((isGrade10ChartWriting ? chartMotivationOptions.map(item => item.range + ": "
         const writingInput = studentForm?.querySelector('[name="writingResponse"]');
         const counter = document.getElementById("writingWordCounter");
         const updateWordCount = () => {
-          const count = (writingInput?.value.trim().match(/\\S+/g) || []).length;
+          const count = (writingInput?.value.trim().match(/\S+/g) || []).length;
           if (counter) counter.innerHTML = "Word count: <strong>" + count + "</strong>";
         };
         writingInput?.addEventListener("input", updateWordCount);
