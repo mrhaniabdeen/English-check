@@ -737,6 +737,38 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
         instructions.readOnly = active;
       }
     };
+    const configureGrade10ChartWriting = () => {
+      const grade10 = Number(gradeSelect?.value) === 10 && sectionSelect?.value === "Writing";
+      const active = grade10 && typeSelect?.value === "Chart Description";
+      const chartLabel = document.getElementById("writingChartLabel");
+      const imageLabel = document.getElementById("writingChartImageLabel");
+      const promptLabel = document.getElementById("writingPromptLabel");
+      const situationLabel = document.getElementById("writingSituationLabel");
+      const taskLabel = document.getElementById("writingTaskLabel");
+      const ideasLabel = document.getElementById("writingIdeasLabel");
+      const minWords = editorForm?.querySelector('[name="writing_min_words"]');
+      const maxScore = editorForm?.querySelector('[name="writing_max_score"]');
+      const instructions = editorForm?.querySelector('[name="instructions"]');
+      if (imageLabel) imageLabel.hidden = !active;
+      if (!grade10) return;
+      if (chartLabel) chartLabel.hidden = !active;
+      if (promptLabel) promptLabel.hidden = active;
+      if (situationLabel) situationLabel.hidden = true;
+      if (taskLabel) taskLabel.hidden = true;
+      if (ideasLabel) ideasLabel.hidden = true;
+      if (active) {
+        if (minWords) { minWords.value = "100"; minWords.readOnly = true; }
+        if (maxScore) { maxScore.value = "5"; maxScore.readOnly = true; }
+        if (instructions) {
+          instructions.value = "Write a description of the chart below. Include the main trends and important figures. Write at least 100 words.";
+          instructions.readOnly = true;
+        }
+      } else {
+        if (minWords) minWords.readOnly = false;
+        if (maxScore) maxScore.readOnly = false;
+        if (instructions) instructions.readOnly = false;
+      }
+    };
     const configureGrade12Writing = async () => {
       const active = isGrade12WritingSelected();
       const settings = document.getElementById("grade12WritingNumberSettings");
@@ -1006,10 +1038,10 @@ ${(isWriting ? allowedWritingTypes : getQuestionTypes(initialGrade, exercise?.se
       configureGrade11Writing(); configureGrade12Listening1();
       configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing();
     });
-    gradeSelect?.addEventListener("change", () => { refreshQuestionTypes(); configureGrade11Writing(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing(); });
-    typeSelect?.addEventListener("change", () => { renderQuestionCardsForSelection(); configureGrade11Writing(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing(); });
+    gradeSelect?.addEventListener("change", () => { refreshQuestionTypes(); configureGrade11Writing(); configureGrade10ChartWriting(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing(); });
+    typeSelect?.addEventListener("change", () => { renderQuestionCardsForSelection(); configureGrade11Writing(); configureGrade10ChartWriting(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing(); });
     editorForm?.querySelector('[name="semester"]')?.addEventListener("change", () => { configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing(); });
-    renderQuestionCardsForSelection(); configureGrade11Writing(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing();
+    renderQuestionCardsForSelection(); configureGrade11Writing(); configureGrade10ChartWriting(); configureGrade12Listening1(); configureGrade12Vocabulary(); configureGrade12Reading1(); configureGrade12Reading2(); configureGrade12Reading3(); configureGrade12Writing();
     document.getElementById("addQuestionButton")?.addEventListener("click", () => {
       if (getFixedQuestionLayout(gradeSelect?.value, sectionSelect?.value, typeSelect?.value)) return;
       questionContainer.insertAdjacentHTML("beforeend", renderQuestionEditor({}, questionContainer.children.length, 0, null, ""));
